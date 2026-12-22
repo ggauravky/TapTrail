@@ -12,7 +12,12 @@ Short links with honest click counts. Shorten an address, share it or print its 
 
 - **Short links and aliases.** A random 7-character code, or a name you choose.
 - **Changeable after sharing.** Point a link somewhere new or turn it off. The short address stays the same.
-- **QR codes** for every link, as PNG or SVG.
+- **QR codes** for every link, as PNG or SVG. Scans are counted apart from other clicks.
+- **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
+- **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
+- **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
+- **Tags and search** to find links by name, address or tag.
+- **CSV export** of one link or all of them, for any period, without IP addresses or visitor hashes.
 - **Click stats.** Clicks and unique visitors by day, with country, device and referring site.
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
 - **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
@@ -72,8 +77,8 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | --- | --- |
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
-| `npm test` | Link rules, bot detection, visitor hashing, chart math |
-| `npm run test:db` | Click counting and ownership, against the database in `.env.local` |
+| `npm test` | Link rules, passwords, UTM and CSV output, bot detection, visitor hashing, chart math |
+| `npm run test:db` | Redirects, limits, expiry, passwords, export and ownership, against the database in `.env.local` |
 | `npm run build` | Production build |
 
 ## Deploy it
@@ -83,6 +88,10 @@ Vercel deploys `main` to production and gives every other branch a preview. Prod
 ## How it works
 
 - `app/[code]/route.ts` answers short links: Redis first, then Postgres, then a `302`. The click is saved after the response, so visitors don't wait for it.
+- Links with a password or a click limit are never answered from Redis. Postgres checks the rules and counts the click in one `UPDATE`, and only then is the address sent.
+- On a link with a click limit, bots and previews see a TapTrail page instead of the address. They use up no clicks, and nobody can pass the limit by pretending to be a bot.
+- `?via=` names the copy of a link that was opened: `/menu?via=whatsapp`. QR codes use `?via=qr`. Codes made before that still work and count as the plain link.
 - `lib/links/actions.ts` creates and changes links. Every query includes the owner, so nobody can reach another person's link.
 - `lib/clicks/record.ts` saves a click and its counters in one SQL statement.
+- `app/api/export/route.ts` streams CSV files. Cells that a spreadsheet would run as a formula are turned into plain text.
 - Unique visitors are counted with a keyed hash of link, day, IP address and browser. It changes every day, and the IP address itself is never stored.

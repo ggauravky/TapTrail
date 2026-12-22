@@ -1,10 +1,12 @@
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowUpRight, CalendarClock, ChevronRight, Lock, MousePointerClick } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ExportButton } from "@/components/export-button";
 import { LinkToolbar } from "@/components/link-actions";
 import { StatsSkeleton } from "@/components/links-states";
+import { LocalTime } from "@/components/local-time";
 import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
 import { requireUserId } from "@/lib/auth";
@@ -24,13 +26,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const number = new Intl.NumberFormat("en");
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
+const notices = {
+  off: { title: "This link is off.", text: "Visitors see “This trail ends here” until you turn it on." },
+  expired: {
+    title: "This link has expired.",
+    text: "Visitors see a page that says so. To open it again, edit the link and change or remove the date.",
+  },
+  full: {
+    title: "This link reached its click limit.",
+    text: "Visitors see a page that says so. To open it again, edit the link and raise or remove the limit.",
+  },
+};
+
 async function LinkDetail({ params, searchParams }: Props) {
   const userId = await requireUserId();
   const [{ id }, { days }] = await Promise.all([params, searchParams]);
   const range = parseRange(days);
   const [row, stats] = await Promise.all([getOwnLink(userId, id), getStats(userId, id, range)]);
   if (!row || !stats) notFound();
-  const link = toItem(row);
+  const link = toItem(row, new Date());
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -47,7 +61,7 @@ async function LinkDetail({ params, searchParams }: Props) {
             <span className="truncate">{link.code}</span>
           </nav>
           <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-4xl">
-            <TrailMarker active={link.active} className="h-7 w-3.5 sm:h-8 sm:w-4" />
+            <TrailMarker active={link.state === "on"} className="h-7 w-3.5 sm:h-8 sm:w-4" />
             <span className="min-w-0 break-words">
               <span className="font-normal text-muted-foreground">{appHost()}/</span>
               <wbr />
@@ -68,13 +82,46 @@ async function LinkDetail({ params, searchParams }: Props) {
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           </p>
+          {link.locked || link.expiresAt || link.clickLimit !== null ? (
+            <ul aria-label="Settings" className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
+              {link.locked ? (
+                <li className="flex items-center gap-1.5">
+                  <Lock aria-hidden="true" />
+                  Password
+                </li>
+              ) : null}
+              {link.expiresAt ? (
+                <li className="flex items-center gap-1.5">
+                  <CalendarClock aria-hidden="true" />
+                  <span>
+                    {link.state === "expired" ? "Expired" : "Expires"} <LocalTime iso={link.expiresAt} />
+                  </span>
+                </li>
+              ) : null}
+              {link.clickLimit !== null ? (
+                <li className="flex items-center gap-1.5 tabular-nums">
+                  <MousePointerClick aria-hidden="true" />
+                  {number.format(link.clicks)} of {number.format(link.clickLimit)} clicks used
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
+          {link.tags.length > 0 ? (
+            <ul aria-label="Tags" className="mt-3 flex flex-wrap gap-1.5">
+              {link.tags.map((tag) => (
+                <li key={tag} className="max-w-full truncate rounded-md bg-trail-tint px-1.5 pt-px">
+                  {tag}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
         <LinkToolbar link={link} />
       </div>
 
-      {link.active ? null : (
+      {link.state === "on" ? null : (
         <p className="rounded-xl border border-dashed border-input px-4 py-3">
-          <strong>This link is off.</strong> Visitors see “This trail ends here” until you turn it on.
+          <strong>{notices[link.state].title}</strong> {notices[link.state].text}
         </p>
       )}
 
@@ -83,7 +130,10 @@ async function LinkDetail({ params, searchParams }: Props) {
           <h2 id="trail" className="text-2xl font-bold tracking-tight">
             The trail
           </h2>
-          <RangePicker path={`/dashboard/links/${link.id}`} range={range} />
+          <div className="flex flex-wrap items-center gap-2">
+            <RangePicker path={`/dashboard/links/${link.id}`} range={range} />
+            <ExportButton linkId={link.id} name={`${appHost()}/${link.code}`} />
+          </div>
         </div>
         <StatStrip
           stats={[
@@ -107,10 +157,11 @@ async function LinkDetail({ params, searchParams }: Props) {
                 }
           }
         />
-        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+          <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
+          <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
           <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
           <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
-          <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
         </div>
         <CountingNote />
       </section>

@@ -2,11 +2,19 @@ import "server-only";
 import { after } from "next/server";
 import { redis, redisKey } from "@/lib/redis";
 
-export type CachedLink = { id: string; url: string } | { missing: true };
+/**
+ * "Guarded" links have a password or a click limit. Their destination is not
+ * cached, so every visit is checked in the database.
+ */
+export type CachedLink =
+  | { id: string; url: string; expiresAt: string | null }
+  | { id: string; guarded: true }
+  | { missing: true };
 
 const TTL_SECONDS = 600;
 const MISSING_TTL_SECONDS = 60;
-const key = (code: string) => redisKey(`link:${code}`);
+/** The number changes with the shape above, so old entries are never misread. */
+const key = (code: string) => redisKey(`link2:${code}`);
 
 export async function readCache(code: string): Promise<CachedLink | null> {
   return redis().get<CachedLink>(key(code));

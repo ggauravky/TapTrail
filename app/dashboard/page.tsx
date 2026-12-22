@@ -23,7 +23,7 @@ async function Overview() {
   ]);
   if (links.length === 0) return <NoLinks />;
 
-  const on = links.filter((link) => link.active).length;
+  const on = links.filter((link) => link.state === "on").length;
   const best = top[0];
   return (
     <div className="space-y-6">

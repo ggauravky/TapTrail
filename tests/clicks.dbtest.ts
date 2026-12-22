@@ -20,6 +20,7 @@ const click = (part: Partial<ClickInput> = {}): ClickInput => ({
   device: "DESKTOP",
   country: "IN",
   referrerHost: null,
+  source: null,
   ip: "203.0.113.1",
   agent: "test",
   ...part,

@@ -15,6 +15,10 @@ const rules = {
   miss: [60, "1 m"],
   /** Stored clicks per IP and link: stops inflated numbers, with room for shared networks. */
   click: [60, "1 m"],
+  /** Password tries per visitor and link. The right password starts the count again. */
+  password: [10, "10 m"],
+  /** CSV downloads per user. */
+  export: [10, "1 m"],
 } as const;
 
 const limiters = new Map<string, Ratelimit>();
@@ -37,4 +41,8 @@ function limiter(rule: keyof typeof rules): Ratelimit {
 /** Throws when Redis is unreachable; each caller decides what that means. */
 export async function allowed(rule: keyof typeof rules, key: string): Promise<boolean> {
   return (await limiter(rule).limit(key)).success;
+}
+
+export async function forget(rule: keyof typeof rules, key: string): Promise<void> {
+  await limiter(rule).resetUsedTokens(key);
 }

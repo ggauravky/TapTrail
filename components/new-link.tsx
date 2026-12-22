@@ -6,6 +6,7 @@ import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Field } from "@/components/field";
+import { LinkFields } from "@/components/link-fields";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { createLink, type FormState } from "@/lib/links/actions";
@@ -17,6 +18,7 @@ const CHECK_TIMEOUT_MS = 6000;
 function NewLinkForm({ host }: { host: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createLink, {});
   const [check, setCheck] = useState<"waiting" | "done" | "blocked">("waiting");
+  const [alias, setAlias] = useState("");
   const turnstile = useRef<TurnstileInstance>(null);
   const form = useRef<HTMLFormElement>(null);
   const { resolvedTheme } = useTheme();
@@ -44,32 +46,21 @@ function NewLinkForm({ host }: { host: string }) {
       noValidate
       className="space-y-5"
     >
-      <Field
-        key={`destination-${state.at}`}
-        name="destination"
-        label="Address to shorten"
-        type="url"
-        inputMode="url"
-        autoComplete="off"
-        spellCheck={false}
-        required
-        placeholder="https://"
-        defaultValue={state.values?.destination}
-        error={state.errors?.destination}
-      />
-      <Field
-        key={`alias-${state.at}`}
-        name="alias"
-        label="Short name (optional)"
-        prefix={`${host}/`}
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={50}
-        defaultValue={state.values?.alias}
-        error={state.errors?.alias}
-        hint="Leave it empty for a random 7-character code. A name cannot be changed later."
-      />
+      <LinkFields errors={state.errors}>
+        <Field
+          name="alias"
+          label="Short name (optional)"
+          prefix={`${host}/`}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={50}
+          value={alias}
+          onChange={(event) => setAlias(event.target.value)}
+          error={state.errors?.alias}
+          hint="Leave it empty for a random 7-character code. A name cannot be changed later."
+        />
+      </LinkFields>
       <Turnstile
         ref={turnstile}
         siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
