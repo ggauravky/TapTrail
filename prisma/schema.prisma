@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Identity lives in Clerk; this row only anchors ownership.
+model User {
+  id        String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  links     Link[]
+}
+
+/// Later features add optional columns here (expiresAt, clickLimit,
+/// passwordHash) or a domainId, with uniqueness moving to (domainId, code).
+model Link {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  ownerId     String
+  code        String    @unique @db.VarChar(50)
+  isCustom    Boolean   @default(false)
+  destination String    @db.VarChar(2048)
+  disabledAt  DateTime? @db.Timestamptz(3)
+  totalClicks Int       @default(0)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  clicks   Click[]
+  days     DailyStat[]
+  visitors DailyVisitor[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+enum TrafficType {
+  HUMAN
+  BOT
+  PREVIEW
+  HEAD
+  PREFETCH
+}
+
+enum Device {
+  DESKTOP
+  MOBILE
+  TABLET
+  OTHER
+}
+
+/// One row per request to a short link. Only HUMAN rows count in stats.
+model Click {
+  id           BigInt      @id @default(autoincrement())
+  linkId       String      @db.Uuid
+  clickedAt    DateTime    @default(now()) @db.Timestamptz(3)
+  trafficType  TrafficType
+  country      String?     @db.Char(2)
+  device       Device
+  referrerHost String?     @db.VarChar(255)
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, clickedAt])
+}
+
+/// Keyed, dated hashes. The same person has a different hash every day.
+model DailyVisitor {
+  linkId      String   @db.Uuid
+  day         DateTime @db.Date
+  visitorHash String   @db.Char(43)
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, day, visitorHash])
+}
+
+model DailyStat {
+  linkId   String   @db.Uuid
+  day      DateTime @db.Date
+  clicks   Int      @default(0)
+  visitors Int      @default(0)
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@id([linkId, day])
+}

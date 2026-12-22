@@ -1,0 +1,97 @@
+import "server-only";
+import { io } from "next/cache";
+import { db } from "@/lib/db";
+import { getOwnLink } from "@/lib/links/queries";
+import { fillDays, rangeStart, type Range } from "@/lib/stats/series";
+
+export type Share = { label: string; clicks: number; href?: string };
+const TOP = 6;
+
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
+
+/** Whose clicks to read: one link, or every link of one owner. */
+type Scope = { linkId: string } | { link: { ownerId: string } };
+
+async function readStats(scope: Scope, range: Range) {
+  await io(); // The clock is read per request, never while prerendering.
+  const today = new Date();
+  const start = rangeStart(today, range);
+  const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };
+  const top = { _count: { _all: true as const }, orderBy: { _count: { id: "desc" as const } } };
+
+  const [days, countries, devices, referrers, perLink] = await Promise.all([
+    // Twice the range, so the period before can be compared.
+    db().dailyStat.groupBy({
+      by: ["day"],
+      where: { ...scope, day: { gte: rangeStart(today, range * 2) } },
+      _sum: { clicks: true, visitors: true },
+    }),
+    db().click.groupBy({ by: ["country"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["device"], where: clicked, ...top }),
+    db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
+    db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start } } }),
+  ]);
+
+  const rows = days.map((row) => ({
+    day: row.day.toISOString().slice(0, 10),
+    clicks: row._sum.clicks ?? 0,
+    visitors: row._sum.visitors ?? 0,
+  }));
+  const firstDay = start.toISOString().slice(0, 10);
+  const total = (part: typeof rows, key: "clicks" | "visitors") =>
+    part.reduce((sum, day) => sum + day[key], 0);
+  const before = rows.filter((row) => row.day < firstDay);
+  const series = fillDays(rows, start, range);
+
+  return {
+    series,
+    clicks: total(series, "clicks"),
+    visitors: total(series, "visitors"),
+    linksClicked: perLink.length,
+    before: { clicks: total(before, "clicks"), visitors: total(before, "visitors") },
+    countries: countries.map((row): Share => ({
+      label: row.country ? (countryNames.of(row.country) ?? row.country) : "Unknown",
+      clicks: row._count._all,
+    })),
+    devices: devices.map((row): Share => ({
+      label: deviceNames[row.device],
+      clicks: row._count._all,
+    })),
+    referrers: referrers.map((row): Share => ({
+      label: row.referrerHost ?? "Direct or unknown",
+      clicks: row._count._all,
+    })),
+  };
+}
+
+export type Stats = Awaited<ReturnType<typeof readStats>>;
+
+export async function getStats(ownerId: string, linkId: string, range: Range) {
+  const link = await getOwnLink(ownerId, linkId);
+  return link ? readStats({ linkId: link.id }, range) : null;
+}
+
+export const getAllStats = (ownerId: string, range: Range) =>
+  readStats({ link: { ownerId } }, range);
+
+export async function getTopLinks(ownerId: string, range: Range): Promise<Share[]> {
+  await io();
+  const rows = await db().dailyStat.groupBy({
+    by: ["linkId"],
+    where: { link: { ownerId }, day: { gte: rangeStart(new Date(), range) } },
+    _sum: { clicks: true },
+    orderBy: { _sum: { clicks: "desc" } },
+    take: TOP,
+  });
+  const links = await db().link.findMany({
+    where: { ownerId, id: { in: rows.map((row) => row.linkId) } },
+    select: { id: true, code: true },
+  });
+  const codes = new Map(links.map((link) => [link.id, link.code]));
+  return rows.map((row) => ({
+    label: codes.get(row.linkId) ?? "Deleted link",
+    clicks: row._sum.clicks ?? 0,
+    href: `/dashboard/links/${row.linkId}`,
+  }));
+}

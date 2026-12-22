@@ -1,0 +1,15 @@
+import { AuthProvider } from "@/components/auth-provider";
+import { AppHeader } from "@/components/site-header";
+import { Toaster } from "@/components/toaster";
+
+export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
+  return (
+    <AuthProvider>
+      <AppHeader />
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {children}
+      </main>
+      <Toaster />
+    </AuthProvider>
+  );
+}

@@ -1,0 +1,88 @@
+<img src="app/icon.svg" width="56" alt="">
+
+# TapTrail
+
+Short links with honest click counts. Shorten an address, share it or print its QR code, and see where the clicks come from.
+
+**Live:** https://usetaptrail.vercel.app
+
+![Landing page with a demo of a link being shortened](docs/screenshots/landing.jpg)
+
+## Features
+
+- **Short links and aliases.** A random 7-character code, or a name you choose.
+- **Changeable after sharing.** Point a link somewhere new or turn it off. The short address stays the same.
+- **QR codes** for every link, as PNG or SVG.
+- **Click stats.** Clicks and unique visitors by day, with country, device and referring site.
+- **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
+- **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
+- **Light and dark themes** that follow the device until you choose one.
+
+| Dashboard | Link page, dark | Phone |
+| --- | --- | --- |
+| ![Dashboard with overview numbers and a click chart](docs/screenshots/dashboard.jpg) | ![Statistics for one link in the dark theme](docs/screenshots/link-dark.jpg) | ![Landing page on a phone](docs/screenshots/phone.jpg) |
+
+All screenshots use sample data.
+
+## Stack
+
+| Part | Used for |
+| --- | --- |
+| Next.js 16, React 19, TypeScript | Pages, server actions and redirects |
+| Tailwind CSS 4, Base UI | Interface ([design system](docs/design-system.md)) |
+| Neon Postgres, Prisma 7 | Links and click counts |
+| Upstash Redis | Link cache and rate limits |
+| Clerk | Accounts |
+| Cloudflare Turnstile | Spam check when a link is made |
+| Vercel | Hosting |
+
+## Set it up
+
+You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Cloudflare.
+
+1. Install the packages.
+
+   ```sh
+   git clone https://github.com/ggauravky/TapTrail.git
+   cd TapTrail
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env.local` and fill it in.
+
+   | Name | Where to find it |
+   | --- | --- |
+   | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` on your computer |
+   | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | Neon: the pooled and direct connection strings |
+   | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash: your Redis database, REST API |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk: API keys, or `npx clerk env pull` |
+   | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
+   | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
+
+3. Create the tables and start the app.
+
+   ```sh
+   npm run db:migrate
+   npm run dev
+   ```
+
+## Check it
+
+| Command | What it checks |
+| --- | --- |
+| `npm run typecheck` | Types |
+| `npm run lint` | Code style and React rules |
+| `npm test` | Link rules, bot detection, visitor hashing, chart math |
+| `npm run test:db` | Click counting and ownership, against the database in `.env.local` |
+| `npm run build` | Production build |
+
+## Deploy it
+
+Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
+
+## How it works
+
+- `app/[code]/route.ts` answers short links: Redis first, then Postgres, then a `302`. The click is saved after the response, so visitors don't wait for it.
+- `lib/links/actions.ts` creates and changes links. Every query includes the owner, so nobody can reach another person's link.
+- `lib/clicks/record.ts` saves a click and its counters in one SQL statement.
+- Unique visitors are counted with a keyed hash of link, day, IP address and browser. It changes every day, and the IP address itself is never stored.

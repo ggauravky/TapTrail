@@ -1,0 +1,220 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@clerk/ui/themes/shadcn.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-overpass);
+  --color-marker: var(--marker);
+  --color-trail: var(--trail);
+  --color-trail-soft: var(--trail-soft);
+  --color-trail-tint: var(--trail-tint);
+  --color-sign: var(--sign);
+  --color-primary-hover: var(--primary-hover);
+  /* Type: display and title for the landing page, the default scale for the app. */
+  --text-display: clamp(2.875rem, 1.7rem + 4.4vw, 5.25rem);
+  --text-display--line-height: 0.98;
+  --text-display--letter-spacing: -0.035em;
+  --text-title: clamp(2rem, 1.45rem + 2.2vw, 3.25rem);
+  --text-title--line-height: 1.06;
+  --text-title--letter-spacing: -0.028em;
+  /* Depth: cards rest on the page, floats are menus, dialogs and the demo. */
+  --shadow-card: 0 1px 2px rgb(var(--shade) / 0.05);
+  --shadow-lift: 0 1px 2px rgb(var(--shade) / 0.06), 0 10px 24px -12px rgb(var(--shade) / 0.22);
+  --shadow-float: 0 1px 2px rgb(var(--shade) / 0.08), 0 12px 32px -8px rgb(var(--shade) / 0.28);
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-grow: grow 420ms var(--ease-out-soft) backwards;
+  --animate-rise: rise 420ms var(--ease-out-soft) backwards;
+  --animate-stamp: stamp 380ms var(--ease-out-soft) backwards;
+  --animate-tick: tick 260ms var(--ease-out-soft);
+  --animate-arrive: arrive 360ms var(--ease-out-soft) backwards;
+  --animate-settle: settle 620ms var(--ease-out-soft) backwards;
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: scale(1.06);
+    }
+  }
+  @keyframes tick {
+    from {
+      transform: translateY(-0.2em);
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateX(-0.75rem);
+    }
+  }
+  /* Movement only: the headline is readable from the first frame. */
+  @keyframes settle {
+    from {
+      transform: translateY(1.25rem);
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* Surfaces, lowest to highest: muted, background, card, popover */
+  --muted: #e6ebe8;
+  --background: #f2f5f3;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --foreground: #15201a;
+  --muted-foreground: #54625b;
+  --border: #d9e0dc;
+  --input: #83908a;
+  --primary: #1c5a43;
+  --primary-hover: #154734;
+  --primary-foreground: #ffffff;
+  --secondary: #e6ebe8;
+  --accent: #e6ebe8;
+  --destructive: #b3261e;
+  --ring: #1c5a43;
+  --marker: #f2b705;
+  --trail: #1c5a43;
+  --trail-soft: #629b80;
+  --trail-tint: #dcebe3;
+  --sign: #17513b;
+  --shade: 21 32 26;
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: var(--foreground);
+  --radius: 0.625rem;
+}
+
+.dark {
+  --muted: #232a26;
+  --background: #101412;
+  --card: #181d1a;
+  --popover: #212824;
+  --foreground: #e8eeea;
+  --muted-foreground: #9daca4;
+  --border: #2a322e;
+  --input: #6f7d76;
+  --primary: #86cfae;
+  --primary-hover: #a0dcc0;
+  --primary-foreground: #0d1a14;
+  --secondary: #262e2a;
+  --accent: #2b3430;
+  --destructive: #ff9187;
+  --ring: #86cfae;
+  --trail: #86cfae;
+  --trail-soft: #3f7d62;
+  --trail-tint: #203a2e;
+  --sign: #14402f;
+  --shade: 0 0 0;
+}
+
+/* Contour lines of a map, on green surfaces only. */
+@utility contours {
+  background-image: url("/contours.svg");
+  background-size: cover;
+  background-position: center;
+}
+
+/* Sections settle into place as they scroll in, without any script. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+@utility draw-trail {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: draw-trail linear both;
+      animation-timeline: view();
+      animation-range: cover 15% cover 45%;
+    }
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(1.75rem);
+  }
+}
+@keyframes draw-trail {
+  from {
+    clip-path: inset(0 100% 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+    scroll-padding-top: 5rem;
+    scroll-behavior: smooth;
+  }
+}
+/* Changing the theme fades the whole page once, instead of every element alone. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
