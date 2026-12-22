@@ -4,7 +4,7 @@
 
 Short links with honest click counts. Shorten an address, share it or print its QR code, and see where the clicks come from.
 
-**Live:** https://taptrail-go.vercel.app
+**Live:** https://usetaptrail.vercel.app
 
 ![Landing page with a demo of a link being shortened](docs/screenshots/landing.jpg)
 
