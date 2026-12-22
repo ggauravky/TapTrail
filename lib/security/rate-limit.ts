@@ -1,0 +1,37 @@
+import "server-only";
+import { Ratelimit } from "@upstash/ratelimit";
+import { redis, redisKey } from "@/lib/redis";
+
+const rules = {
+  /** New links per user. */
+  createMinute: [10, "1 m"],
+  createDay: [200, "1 d"],
+  /** Edits, and turning links on or off, per user. */
+  change: [60, "1 m"],
+  /** Lookups that miss the cache, per visitor: slows down code guessing. */
+  miss: [60, "1 m"],
+  /** Stored clicks per visitor and link: stops inflated numbers and floods of rows. */
+  click: [30, "1 m"],
+} as const;
+
+const limiters = new Map<string, Ratelimit>();
+
+function limiter(rule: keyof typeof rules): Ratelimit {
+  let found = limiters.get(rule);
+  if (!found) {
+    const [tokens, window] = rules[rule];
+    found = new Ratelimit({
+      redis: redis(),
+      limiter: Ratelimit.slidingWindow(tokens, window),
+      prefix: redisKey(`limit:${rule}`),
+      analytics: false,
+    });
+    limiters.set(rule, found);
+  }
+  return found;
+}
+
+/** Throws when Redis is unreachable; each caller decides what that means. */
+export async function allowed(rule: keyof typeof rules, key: string): Promise<boolean> {
+  return (await limiter(rule).limit(key)).success;
+}
