@@ -6,6 +6,9 @@ const rules = {
   /** New links per user. */
   createMinute: [10, "1 m"],
   createDay: [200, "1 d"],
+  /** Extra limits when the browser check is missing, so ad blockers don't lock anyone out. */
+  uncheckedMinute: [3, "1 m"],
+  uncheckedDay: [30, "1 d"],
   /** Edits, and turning links on or off, per user. */
   change: [60, "1 m"],
   /** Lookups that miss the cache, per visitor: slows down code guessing. */

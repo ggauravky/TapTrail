@@ -11,9 +11,12 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { createLink, type FormState } from "@/lib/links/actions";
 import { cn } from "cn";
 
+/** How long to wait for the browser check before letting people go on without it. */
+const CHECK_TIMEOUT_MS = 6000;
+
 function NewLinkForm({ host }: { host: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createLink, {});
-  const [check, setCheck] = useState<"waiting" | "ready" | "failed">("waiting");
+  const [check, setCheck] = useState<"waiting" | "done" | "blocked">("waiting");
   const turnstile = useRef<TurnstileInstance>(null);
   const form = useRef<HTMLFormElement>(null);
   const { resolvedTheme } = useTheme();
@@ -25,11 +28,19 @@ function NewLinkForm({ host }: { host: string }) {
     form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
   }, [state.at]);
 
+  // Ad blockers can stop the check without any error, so it never holds up the
+  // form for long. The server allows fewer links without it.
+  useEffect(() => {
+    if (check !== "waiting" || pending) return;
+    const timer = setTimeout(() => setCheck("done"), CHECK_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [check, pending]);
+
   return (
     <form
       ref={form}
       action={action}
-      onSubmit={() => setCheck("waiting")}
+      onSubmit={() => setCheck((now) => (now === "blocked" ? now : "waiting"))}
       noValidate
       className="space-y-5"
     >
@@ -59,32 +70,25 @@ function NewLinkForm({ host }: { host: string }) {
         error={state.errors?.alias}
         hint="Leave it empty for a random 7-character code. A name cannot be changed later."
       />
-      <div>
-        <Turnstile
-          ref={turnstile}
-          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
-          options={{
-            action: "create-link",
-            size: "flexible",
-            theme: resolvedTheme === "dark" ? "dark" : "light",
-          }}
-          className="min-h-16"
-          onSuccess={() => setCheck("ready")}
-          onExpire={() => setCheck("waiting")}
-          onError={() => setCheck("failed")}
-        />
-        {check === "failed" ? (
-          <p role="alert" className="mt-2 text-destructive">
-            The security check could not load. Turn off content blockers for this page, then reload.
-          </p>
-        ) : null}
-      </div>
+      <Turnstile
+        ref={turnstile}
+        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+        options={{
+          action: "create-link",
+          size: "flexible",
+          appearance: "interaction-only",
+          theme: resolvedTheme === "dark" ? "dark" : "light",
+        }}
+        className={check === "blocked" ? "hidden" : undefined}
+        onSuccess={() => setCheck("done")}
+        onError={() => setCheck("blocked")}
+      />
       {state.message ? (
         <p role="alert" className="text-destructive">
           {state.message}
         </p>
       ) : null}
-      <Button type="submit" size="lg" disabled={pending || check !== "ready"} className="w-full">
+      <Button type="submit" size="lg" disabled={pending || check === "waiting"} className="w-full">
         {pending ? "Shortening…" : check === "waiting" ? "Checking your browser…" : "Shorten link"}
       </Button>
     </form>

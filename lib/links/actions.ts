@@ -84,8 +84,20 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     if (!minute) return fail({ message: TOO_FAST });
     if (!day) return fail({ message: "You reached today’s limit of 200 new links." });
 
+    // Ad blockers and some networks stop the browser check. Those people can
+    // still create links, only fewer of them.
     if (!(await verifyTurnstile(text(data, "cf-turnstile-response")))) {
-      return fail({ message: "The security check did not finish. Wait for it, then try again." });
+      const [uncheckedMinute, uncheckedDay] = await Promise.all([
+        allowed("uncheckedMinute", userId),
+        allowed("uncheckedDay", userId),
+      ]);
+      if (!uncheckedMinute) return fail({ message: TOO_FAST });
+      if (!uncheckedDay) {
+        return fail({
+          message:
+            "You reached today’s limit of 30 new links without the browser check. To add more, allow challenges.cloudflare.com in your ad blocker.",
+        });
+      }
     }
 
     await db().user.upsert({ where: { id: userId }, create: { id: userId }, update: {} });

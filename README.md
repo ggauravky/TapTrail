@@ -33,7 +33,7 @@ All screenshots use sample data.
 | Neon Postgres, Prisma 7 | Links and click counts |
 | Upstash Redis | Link cache and rate limits |
 | Clerk | Accounts |
-| Cloudflare Turnstile | Spam check when a link is made |
+| Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
 | Vercel | Hosting |
 
 ## Set it up
