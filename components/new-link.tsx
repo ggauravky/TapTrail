@@ -1,13 +1,17 @@
 "use client";
 
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
+import { Plus } from "lucide-react";
 import { useTheme } from "next-themes";
+import { usePathname } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { createLink, type FormState } from "@/lib/links/actions";
+import { cn } from "cn";
 
-export function NewLinkForm({ host, siteKey }: { host: string; siteKey: string }) {
+function NewLinkForm({ host }: { host: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createLink, {});
   const [check, setCheck] = useState<"waiting" | "ready" | "failed">("waiting");
   const turnstile = useRef<TurnstileInstance>(null);
@@ -27,7 +31,7 @@ export function NewLinkForm({ host, siteKey }: { host: string; siteKey: string }
       action={action}
       onSubmit={() => setCheck("waiting")}
       noValidate
-      className="max-w-2xl space-y-6"
+      className="space-y-5"
     >
       <Field
         key={`destination-${state.at}`}
@@ -58,13 +62,13 @@ export function NewLinkForm({ host, siteKey }: { host: string; siteKey: string }
       <div>
         <Turnstile
           ref={turnstile}
-          siteKey={siteKey}
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
           options={{
             action: "create-link",
             size: "flexible",
             theme: resolvedTheme === "dark" ? "dark" : "light",
           }}
-          className="min-h-16 max-w-sm"
+          className="min-h-16"
           onSuccess={() => setCheck("ready")}
           onExpire={() => setCheck("waiting")}
           onError={() => setCheck("failed")}
@@ -80,13 +84,39 @@ export function NewLinkForm({ host, siteKey }: { host: string; siteKey: string }
           {state.message}
         </p>
       ) : null}
-      <Button
-        type="submit"
-        disabled={pending || check !== "ready"}
-        className="h-12 w-full px-6 text-base sm:w-auto"
-      >
+      <Button type="submit" size="lg" disabled={pending || check !== "ready"} className="w-full">
         {pending ? "Shortening…" : check === "waiting" ? "Checking your browser…" : "Shorten link"}
       </Button>
     </form>
+  );
+}
+
+/** Creating a link opens its page, and a new page closes the dialog. */
+export function NewLinkButton({
+  host,
+  label,
+  className,
+}: {
+  host: string;
+  label?: string;
+  className?: string;
+}) {
+  const path = usePathname();
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  return (
+    <Dialog open={openedOn === path} onOpenChange={(open) => setOpenedOn(open ? path : null)}>
+      <DialogTrigger render={<Button className={cn("pr-4 pl-3 max-[23rem]:px-3.5", className)} />}>
+        <Plus aria-hidden="true" />
+        {label ?? (
+          // "New link", then "New", then only the plus as the screen narrows.
+          <span className="max-[23rem]:sr-only">
+            New<span className="max-sm:sr-only"> link</span>
+          </span>
+        )}
+      </DialogTrigger>
+      <DialogContent title="Shorten a link">
+        <NewLinkForm host={host} />
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,90 +1,119 @@
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ActiveToggle, CopyButton, DestinationEditor } from "@/components/link-controls";
-import { LinkStats } from "@/components/link-stats";
+import { LinkToolbar } from "@/components/link-actions";
 import { StatsSkeleton } from "@/components/links-states";
-import { buttonVariants } from "@/components/ui/button";
+import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
+import { TrailMarker } from "@/components/trail-marker";
 import { requireUserId } from "@/lib/auth";
-import { getOwnLink } from "@/lib/links/queries";
-import { shortUrl } from "@/lib/links/short-url";
+import { getOwnLink, toItem } from "@/lib/links/queries";
+import { appHost } from "@/lib/links/short-url";
 import { getStats } from "@/lib/stats/queries";
 import { parseRange } from "@/lib/stats/series";
 
-export const metadata: Metadata = { title: "Link" };
-
 type Props = PageProps<"/dashboard/links/[id]">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const userId = await requireUserId();
+  const link = await getOwnLink(userId, (await params).id);
+  return { title: link?.code ?? "Link not found" };
+}
+
+const number = new Intl.NumberFormat("en");
+const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 async function LinkDetail({ params, searchParams }: Props) {
   const userId = await requireUserId();
   const [{ id }, { days }] = await Promise.all([params, searchParams]);
   const range = parseRange(days);
-  const [link, stats] = await Promise.all([getOwnLink(userId, id), getStats(userId, id, range)]);
-  if (!link || !stats) notFound();
-
-  const url = shortUrl(link.code);
-  const active = !link.disabledAt;
-  const qr = `/api/links/${link.id}/qr`;
+  const [row, stats] = await Promise.all([getOwnLink(userId, id), getStats(userId, id, range)]);
+  if (!row || !stats) notFound();
+  const link = toItem(row);
 
   return (
-    <div className="py-6 lg:py-8">
-      <Link
-        href="/dashboard"
-        className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring lg:hidden"
-      >
-        <ArrowLeft aria-hidden="true" className="size-4" />
-        All links
-      </Link>
-
-      <div className="flex flex-col gap-6 sm:flex-row sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-3xl font-semibold tracking-tight break-all sm:text-4xl">
-            /{link.code}
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-muted-foreground">
+            <Link
+              href="/dashboard/links"
+              className="-ml-1 flex min-h-11 items-center rounded-md px-1 font-semibold outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-8"
+            >
+              Links
+            </Link>
+            <ChevronRight aria-hidden="true" className="size-4" />
+            <span className="truncate">{link.code}</span>
+          </nav>
+          <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-4xl">
+            <TrailMarker active={link.active} className="h-7 w-3.5 sm:h-8 sm:w-4" />
+            <span className="min-w-0 break-words">
+              <span className="font-normal text-muted-foreground">{appHost()}/</span>
+              <wbr />
+              {link.code}
+            </span>
           </h1>
-          <p className="mt-1 break-all">
-            {url.replace(/^https?:\/\//, "")}
-            {active ? null : (
-              <span className="text-muted-foreground"> is off. Visitors see “This trail ends here”.</span>
-            )}
+          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-muted-foreground">
+            <span className="shrink-0">Leads to</span>
+            <a
+              href={link.destination}
+              title={link.destination}
+              rel="noreferrer noopener"
+              target="_blank"
+              className="flex min-h-11 min-w-0 items-center gap-1 rounded-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-6"
+            >
+              <span className="truncate">{link.destination.replace(/^https?:\/\//, "")}</span>
+              <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <CopyButton url={url} />
-            <ActiveToggle id={link.id} active={active} />
-          </div>
-          <div className="mt-3">
-            <DestinationEditor key={link.id} id={link.id} destination={link.destination} />
-          </div>
         </div>
-
-        <figure className="flex shrink-0 items-center gap-4 sm:w-40 sm:flex-col sm:items-stretch sm:gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- private, per-user SVG */}
-          <img
-            src={qr}
-            alt={`QR code that opens ${url}`}
-            width={160}
-            height={160}
-            className="size-32 rounded-lg border bg-white sm:size-40"
-          />
-          <figcaption className="flex flex-col sm:flex-row sm:justify-between">
-            {["png", "svg"].map((format) => (
-              <a
-                key={format}
-                href={`${qr}?format=${format}&download`}
-                download
-                className={buttonVariants({ variant: "ghost", className: "h-11 gap-1.5 px-2" })}
-              >
-                <Download aria-hidden="true" />
-                <span className="sr-only">Download QR code as </span>
-                {format.toUpperCase()}
-              </a>
-            ))}
-          </figcaption>
-        </figure>
+        <LinkToolbar link={link} />
       </div>
 
-      <LinkStats id={link.id} range={range} total={link.totalClicks} stats={stats} />
+      {link.active ? null : (
+        <p className="rounded-xl border border-dashed border-input px-4 py-3">
+          <strong>This link is off.</strong> Visitors see “This trail ends here” until you turn it on.
+        </p>
+      )}
+
+      <section aria-labelledby="trail" className="space-y-4 sm:space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <h2 id="trail" className="text-2xl font-bold tracking-tight">
+            The trail
+          </h2>
+          <RangePicker path={`/dashboard/links/${link.id}`} range={range} />
+        </div>
+        <StatStrip
+          stats={[
+            { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.before.clicks, range) },
+            { label: "Unique visitors", value: number.format(stats.visitors), note: trend(stats.visitors, stats.before.visitors, range) },
+            busiest(stats),
+            { label: "All clicks", value: number.format(link.clicks), note: `Since ${date.format(row.createdAt)}` },
+          ]}
+        />
+        <ChartPanel
+          stats={stats}
+          empty={
+            link.clicks === 0
+              ? {
+                  title: "Nobody has come this way yet",
+                  text: "Share the link or its QR code. Clicks show up here within seconds.",
+                }
+              : {
+                  title: `No clicks in the last ${range} days`,
+                  text: "Choose a longer period to see earlier clicks.",
+                }
+          }
+        />
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
+          <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
+          <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
+          <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
+        </div>
+        <CountingNote />
+      </section>
     </div>
   );
 }

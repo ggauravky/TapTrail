@@ -1,21 +1,24 @@
-import { ClerkProvider } from "@clerk/nextjs";
-import { shadcn } from "@clerk/ui/themes";
 import type { Metadata, Viewport } from "next";
 import { Overpass } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { site } from "@/lib/site";
 import "./globals.css";
 
 const overpass = Overpass({ subsets: ["latin"], variable: "--font-overpass" });
 
 export const metadata: Metadata = {
-  title: { default: "TapTrail", template: "%s | TapTrail" },
-  description: "Shorten links and see how people reached them.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  applicationName: site.name,
+  title: { default: site.title, template: "%s | TapTrail" },
+  description: site.description,
+  openGraph: { type: "website", siteName: site.name, title: site.title, description: site.description },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f5f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#181c1a" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f5f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#101412" },
   ],
 };
 
@@ -23,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${overpass.variable} h-full antialiased`}
     >
@@ -33,18 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <ThemeProvider>
-          <ClerkProvider
-            appearance={{ theme: shadcn, variables: { colorInput: "var(--background)" } }}
-            signInUrl="/sign-in"
-            signUpUrl="/sign-up"
-            signInFallbackRedirectUrl="/dashboard"
-            signUpFallbackRedirectUrl="/dashboard"
-            afterSignOutUrl="/"
-          >
-            {children}
-          </ClerkProvider>
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

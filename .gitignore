@@ -23,6 +23,25 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+
+# logs and local databases
+*.log
+*.db
+*.sqlite
+*.sqlite3
+
+# screenshots that may show real accounts (docs/screenshots uses sample data)
+/screenshots/
+/tool-results/
+
+# editor and assistant settings
+.claude/
+.vscode/
+.idea/
 
 # debug
 npm-debug.log*

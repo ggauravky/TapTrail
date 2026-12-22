@@ -24,13 +24,10 @@ export async function recordClick(click: ClickInput): Promise<void> {
   const { linkId, at, traffic, device, country, referrerHost } = click;
 
   const day = utcDay(at);
-  const hash = visitorHash(env().VISITOR_HASH_SECRET, {
-    scope: linkId,
-    day,
-    ip: click.ip,
-    agent: click.agent,
-  });
-  if (!(await allowed("click", hash).catch(() => true))) return;
+  const secret = env().VISITOR_HASH_SECRET;
+  // The limit ignores the browser name, which a script could change every time.
+  const limitKey = visitorHash(secret, { scope: `click:${linkId}`, day, ip: click.ip, agent: "" });
+  if (!(await allowed("click", limitKey).catch(() => true))) return;
 
   if (traffic !== "HUMAN") {
     await db().click.create({
@@ -39,6 +36,7 @@ export async function recordClick(click: ClickInput): Promise<void> {
     return;
   }
 
+  const hash = visitorHash(secret, { scope: linkId, day, ip: click.ip, agent: click.agent });
   await db().$executeRaw`
     WITH click AS (
       INSERT INTO "Click" ("linkId", "clickedAt", "trafficType", "country", "device", "referrerHost")

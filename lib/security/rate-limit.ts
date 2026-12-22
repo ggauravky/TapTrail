@@ -10,8 +10,8 @@ const rules = {
   change: [60, "1 m"],
   /** Lookups that miss the cache, per visitor: slows down code guessing. */
   miss: [60, "1 m"],
-  /** Stored clicks per visitor and link: stops inflated numbers and floods of rows. */
-  click: [30, "1 m"],
+  /** Stored clicks per IP and link: stops inflated numbers, with room for shared networks. */
+  click: [60, "1 m"],
 } as const;
 
 const limiters = new Map<string, Ratelimit>();

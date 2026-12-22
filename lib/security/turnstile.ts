@@ -23,8 +23,8 @@ export async function verifyTurnstile(token: string): Promise<boolean> {
     });
     const result = response.parse(await reply.json());
     if (!result.success) return false;
-    // Cloudflare's test keys return placeholder values for these two.
-    if (process.env.NODE_ENV !== "production") return true;
+    // Local and preview use Cloudflare's test keys, which return placeholders here.
+    if (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview") return true;
     return (
       result.action === TURNSTILE_ACTION &&
       result.hostname === new URL(env().NEXT_PUBLIC_APP_URL).hostname

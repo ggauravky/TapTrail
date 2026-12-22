@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -10,10 +11,11 @@ type FieldProps = Omit<React.ComponentProps<typeof Input>, "id"> & {
 };
 
 export function Field({ name, label, hint, error, prefix, ...input }: FieldProps) {
-  const describedBy = [error && `${name}-error`, hint && `${name}-hint`].filter(Boolean).join(" ");
+  const id = useId();
+  const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ");
   return (
     <div className="space-y-2">
-      <Label htmlFor={name} className="text-base">
+      <Label htmlFor={id} className="text-base font-semibold">
         {label}
       </Label>
       <div className="flex items-stretch">
@@ -24,20 +26,20 @@ export function Field({ name, label, hint, error, prefix, ...input }: FieldProps
         ) : null}
         <Input
           {...input}
-          id={name}
+          id={id}
           name={name}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
-          className={`h-12 bg-card px-3 text-base md:text-base ${prefix ? "sm:rounded-l-none" : ""}`}
+          className={`h-12 bg-background px-3 dark:bg-background text-base md:text-base ${prefix ? "sm:rounded-l-none" : ""}`}
         />
       </div>
       {error ? (
-        <p id={`${name}-error`} className="text-destructive">
+        <p id={`${id}-error`} className="text-destructive">
           {error}
         </p>
       ) : null}
       {hint ? (
-        <p id={`${name}-hint`} className="text-sm text-muted-foreground">
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           {hint}
         </p>
       ) : null}

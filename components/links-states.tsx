@@ -1,24 +1,87 @@
+import { NewLinkButton } from "@/components/new-link";
+import { TrailMarker } from "@/components/trail-marker";
 import { Skeleton } from "@/components/ui/skeleton";
+import { appHost } from "@/lib/links/short-url";
 
-export function ListSkeleton() {
+export function NoLinks() {
   return (
-    <div role="status" className="order-2 space-y-2 pb-10 lg:order-1 lg:border-r lg:py-8 lg:pr-6">
-      <span className="sr-only">Loading your links</span>
-      <Skeleton className="mb-4 h-8 w-24" />
-      {[0, 1, 2, 3].map((row) => (
-        <Skeleton key={row} className="h-15 w-full" />
-      ))}
+    <div className="rounded-xl border bg-card px-5 py-16 shadow-card text-center">
+      <div aria-hidden="true" className="flex items-end justify-center gap-5">
+        <TrailMarker active={false} className="h-6 w-3 opacity-50" />
+        <TrailMarker active={false} className="mb-2 h-7 w-3.5 opacity-75" />
+        <TrailMarker className="mb-5 h-8 w-4" />
+      </div>
+      <h2 className="mt-5 text-2xl font-bold tracking-tight">Mark your first trail</h2>
+      <p className="mx-auto mt-2 max-w-[46ch] text-pretty text-muted-foreground">
+        Shorten an address, share it, and see here how people reached it.
+      </p>
+      <NewLinkButton host={appHost()} label="Shorten a link" className="mt-6" />
     </div>
   );
 }
 
-export function StatsSkeleton() {
-  return (
-    <div role="status" className="space-y-8 py-8">
-      <span className="sr-only">Loading this link</span>
-      <Skeleton className="h-10 w-3/4 max-w-md" />
-      <Skeleton className="h-16 w-full max-w-lg" />
-      <Skeleton className="h-72 w-full" />
+const Loading = ({ children }: { children: React.ReactNode }) => (
+  <div className="space-y-6">
+    <p role="status" className="sr-only">
+      Loading
+    </p>
+    {children}
+  </div>
+);
+
+const Strip = () => (
+  <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+    {[0, 1, 2, 3].map((cell) => (
+      <div key={cell} className="space-y-2.5 bg-card p-4 sm:p-5">
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-8 w-20" />
+        <Skeleton className="h-4 w-32 max-w-full" />
+      </div>
+    ))}
+  </div>
+);
+
+const Rows = () => (
+  <div className="divide-y rounded-xl border bg-card shadow-card">
+    {[0, 1, 2, 3, 4].map((row) => (
+      <div key={row} className="flex items-center gap-4 px-5 py-4">
+        <Skeleton className="h-5 w-2.5 rounded-[2px]" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-56 max-w-full" />
+        </div>
+        <Skeleton className="h-8 w-12" />
+      </div>
+    ))}
+  </div>
+);
+
+export const DashboardSkeleton = () => (
+  <Loading>
+    <Strip />
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <Skeleton className="h-80 rounded-xl" />
+      <Skeleton className="h-80 rounded-xl" />
     </div>
-  );
-}
+    <Rows />
+  </Loading>
+);
+
+export const LinksSkeleton = () => (
+  <Loading>
+    <Skeleton className="h-11 rounded-lg" />
+    <Rows />
+  </Loading>
+);
+
+export const StatsSkeleton = () => (
+  <Loading>
+    <Strip />
+    <Skeleton className="h-80 rounded-xl" />
+    <div className="grid gap-4 lg:grid-cols-3">
+      <Skeleton className="h-56 rounded-xl" />
+      <Skeleton className="h-56 rounded-xl" />
+      <Skeleton className="h-56 rounded-xl" />
+    </div>
+  </Loading>
+);

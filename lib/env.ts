@@ -12,10 +12,18 @@ const schema = z.object({
 
 let cached: z.infer<typeof schema> | undefined;
 
+/** A preview answers on its own address, so its short links must use it too. */
+function appUrl(): string | undefined {
+  const host = process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
+  return process.env.VERCEL_ENV === "preview" && host
+    ? `https://${host}`
+    : process.env.NEXT_PUBLIC_APP_URL;
+}
+
 /** Server settings, checked on first use so a build needs no secrets. */
 export function env() {
   if (cached) return cached;
-  const result = schema.safeParse(process.env);
+  const result = schema.safeParse({ ...process.env, NEXT_PUBLIC_APP_URL: appUrl() });
   if (!result.success) {
     const names = result.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(`Missing or invalid environment variables: ${names}`);
