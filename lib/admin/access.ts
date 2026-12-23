@@ -1,5 +1,6 @@
 import "server-only";
 import { auth, clerkClient } from "@clerk/nextjs/server";
+import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { listedEmail } from "@/lib/admin/emails";
@@ -13,6 +14,10 @@ import { reportError } from "@/lib/errors";
 export const adminEmail = cache(async (userId: string | null): Promise<string | null> => {
   const list = env().ADMIN_EMAILS;
   if (!userId || !list.trim()) return null;
+  // Only ask on a real visit. Next.js cuts off requests that are still running
+  // when a prefetch ends, and that would look like a failed check. Keep this
+  // outside the try block, so a prefetch that ends here is not reported.
+  await io();
   try {
     const user = await (await clerkClient()).users.getUser(userId);
     return listedEmail(list, user.emailAddresses, {
