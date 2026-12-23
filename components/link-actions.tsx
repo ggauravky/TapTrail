@@ -1,49 +1,38 @@
 "use client";
 
-import { Check, Copy, Download, MoreHorizontal, Pencil, Power, QrCode } from "lucide-react";
-import { useActionState, useEffect, useState, useTransition } from "react";
-import { Field } from "@/components/field";
+import { Check, Copy, Download, MoreHorizontal, Pencil, Power, QrCode, Share2 } from "lucide-react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { LinkFields } from "@/components/link-fields";
+import { TaggedCopy } from "@/components/tagged-copy";
 import { toast } from "@/components/toaster";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { setLinkActive, updateDestination, type FormState } from "@/lib/links/actions";
+import { useCopy } from "@/components/use-copy";
+import { setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
+import type { LinkState } from "@/lib/links/state";
 
 export type LinkItem = {
   id: string;
   code: string;
   url: string;
   destination: string;
-  active: boolean;
+  state: LinkState;
+  expiresAt: string | null;
+  clickLimit: number | null;
+  locked: boolean;
+  tags: string[];
   clicks: number;
   created: string;
 };
 
 const withoutScheme = (url: string) => url.replace(/^https?:\/\//, "");
 
-function useCopy(url: string) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  const copy = () =>
-    navigator.clipboard.writeText(url).then(
-      () => {
-        setCopied(true);
-        toast("Link copied");
-      },
-      () => toast("Copying was blocked. Select the link instead.", "error"),
-    );
-  return [copied, copy] as const;
-}
-
-function useToggle({ id, active }: LinkItem) {
+function useToggle({ id, state }: LinkItem) {
   const [pending, start] = useTransition();
   const toggle = () =>
     start(async () => {
-      const reply = await setLinkActive(id, !active);
+      const reply = await setLinkActive(id, state === "off");
       if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
     });
   return [pending, toggle] as const;
@@ -85,47 +74,54 @@ function QrDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpenCh
 
 function EditForm({ link, onDone }: { link: LinkItem; onDone: () => void }) {
   const [state, action, pending] = useActionState<FormState, FormData>(async (previous, data) => {
-    const reply = await updateDestination(link.id, previous, data);
+    const reply = await updateLink(link.id, previous, data);
     if (reply.ok) {
-      toast(reply.message ?? "Address saved.");
+      toast(reply.message ?? "Changes saved.");
       onDone();
     }
     return reply;
   }, {});
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state.at) form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
+  }, [state.at]);
+
   return (
-    <form action={action} noValidate className="space-y-5">
-      <Field
-        key={state.at}
-        name="destination"
-        label="New address"
-        type="url"
-        inputMode="url"
-        autoComplete="off"
-        spellCheck={false}
-        required
-        defaultValue={state.errors ? state.values?.destination : link.destination}
-        error={state.errors?.destination}
-        hint="The short link and its QR code stay the same."
-      />
+    <form ref={form} action={action} noValidate className="space-y-5">
+      <LinkFields link={link} errors={state.errors} />
       {state.message && !state.ok ? (
         <p role="alert" className="text-destructive">
           {state.message}
         </p>
       ) : null}
       <Button type="submit" size="lg" disabled={pending} className="w-full">
-        {pending ? "Saving…" : "Save address"}
+        {pending ? "Saving…" : "Save changes"}
       </Button>
     </form>
   );
 }
 
-function EditDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpenChange: (open: boolean) => void }) {
+type Open = "qr" | "edit" | "tagged" | null;
+
+function LinkDialogs({ link, open, setOpen }: { link: LinkItem; open: Open; setOpen: (open: Open) => void }) {
+  const close = (next: boolean) => !next && setOpen(null);
   return (
-    <Dialog {...dialog}>
-      <DialogContent title="Change where it leads" description={withoutScheme(link.url)}>
-        <EditForm link={link} onDone={() => dialog.onOpenChange(false)} />
-      </DialogContent>
-    </Dialog>
+    <>
+      <QrDialog link={link} open={open === "qr"} onOpenChange={close} />
+      <Dialog open={open === "tagged"} onOpenChange={close}>
+        <DialogContent
+          title="Tagged copy"
+          description="It leads to the same place, and its clicks are counted apart from the others."
+        >
+          <TaggedCopy url={link.url} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={open === "edit"} onOpenChange={close}>
+        <DialogContent title="Edit link" description={withoutScheme(link.url)}>
+          <EditForm link={link} onDone={() => setOpen(null)} />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -133,8 +129,7 @@ function EditDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpen
 export function RowActions({ link }: { link: LinkItem }) {
   const [copied, copy] = useCopy(link.url);
   const [pending, toggle] = useToggle(link);
-  const [open, setOpen] = useState<"qr" | "edit" | null>(null);
-  const close = (next: boolean) => !next && setOpen(null);
+  const [open, setOpen] = useState<Open>(null);
 
   return (
     <div className="flex shrink-0 items-center">
@@ -164,34 +159,40 @@ export function RowActions({ link }: { link: LinkItem }) {
             <QrCode aria-hidden="true" />
             QR code
           </MenuItem>
+          <MenuItem onClick={() => setOpen("tagged")}>
+            <Share2 aria-hidden="true" />
+            Tagged copy
+          </MenuItem>
           <MenuItem onClick={() => setOpen("edit")}>
             <Pencil aria-hidden="true" />
-            Edit address
+            Edit
           </MenuItem>
           <MenuItem onClick={toggle}>
             <Power aria-hidden="true" />
-            {link.active ? "Turn off" : "Turn on"}
+            {link.state === "off" ? "Turn on" : "Turn off"}
           </MenuItem>
         </MenuContent>
       </Menu>
-      <QrDialog link={link} open={open === "qr"} onOpenChange={close} />
-      <EditDialog link={link} open={open === "edit"} onOpenChange={close} />
+      <LinkDialogs link={link} open={open} setOpen={setOpen} />
     </div>
   );
 }
 
-/** The same four actions as full buttons, for the link's own page. */
+/** The same actions as full buttons, for the link's own page. */
 export function LinkToolbar({ link }: { link: LinkItem }) {
   const [copied, copy] = useCopy(link.url);
   const [pending, toggle] = useToggle(link);
-  const [open, setOpen] = useState<"qr" | "edit" | null>(null);
-  const close = (next: boolean) => !next && setOpen(null);
+  const [open, setOpen] = useState<Open>(null);
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-      <Button onClick={copy} className="sm:min-w-32">
+      <Button onClick={copy} className="max-sm:col-span-2 sm:min-w-32">
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         {copied ? "Copied" : "Copy link"}
+      </Button>
+      <Button variant="outline" onClick={() => setOpen("tagged")}>
+        <Share2 aria-hidden="true" />
+        Tagged copy
       </Button>
       <Button variant="outline" onClick={() => setOpen("qr")}>
         <QrCode aria-hidden="true" />
@@ -203,10 +204,9 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
       </Button>
       <Button variant="outline" disabled={pending} onClick={toggle}>
         <Power aria-hidden="true" />
-        {pending ? "Saving…" : link.active ? "Turn off" : "Turn on"}
+        {pending ? "Saving…" : link.state === "off" ? "Turn on" : "Turn off"}
       </Button>
-      <QrDialog link={link} open={open === "qr"} onOpenChange={close} />
-      <EditDialog link={link} open={open === "edit"} onOpenChange={close} />
+      <LinkDialogs link={link} open={open} setOpen={setOpen} />
     </div>
   );
 }

@@ -9,15 +9,16 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { clearCache } from "@/lib/links/cache";
 import { checkAlias, isReserved, randomCode } from "@/lib/links/code";
 import { checkDestination } from "@/lib/links/destination";
+import { hasErrors, readOptions, type OptionErrors } from "@/lib/links/options";
 import { getOwnLink } from "@/lib/links/queries";
+import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 
 export type FormState = {
   ok?: boolean;
   message?: string;
-  errors?: { destination?: string; alias?: string };
-  values?: { destination: string; alias: string };
+  errors?: OptionErrors & { destination?: string; alias?: string };
   /** Changes on every reply, so the form can fetch a new Turnstile token. */
   at?: number;
 };
@@ -35,13 +36,18 @@ function isDuplicate(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
-async function insertLink(ownerId: string, destination: string, alias: string | null) {
+type NewLink = Pick<
+  Prisma.LinkUncheckedCreateInput,
+  "ownerId" | "destination" | "tags" | "expiresAt" | "clickLimit" | "passwordHash"
+>;
+
+async function insertLink(link: NewLink, alias: string | null) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = alias ?? randomCode();
     if (!alias && isReserved(code)) continue;
     try {
       return await db().link.create({
-        data: { ownerId, destination, code, isCustom: alias !== null },
+        data: { ...link, code, isCustom: alias !== null },
         select: { id: true, code: true },
       });
     } catch (error) {
@@ -54,21 +60,15 @@ async function insertLink(ownerId: string, destination: string, alias: string | 
 
 export async function createLink(_: FormState, data: FormData): Promise<FormState> {
   const userId = await requireUserId();
-  const values = {
-    destination: text(data, "destination").slice(0, 4096),
-    alias: text(data, "alias").slice(0, 100),
-  };
-  const fail = (state: Omit<FormState, "values" | "at">): FormState => ({
-    ...state,
-    values,
-    at: Date.now(),
-  });
+  const fail = (state: FormState): FormState => ({ ...state, at: Date.now() });
 
-  const destination = checkDestination(values.destination, env().NEXT_PUBLIC_APP_URL);
-  const alias = values.alias.trim() ? checkAlias(values.alias) : null;
-  if (!destination.ok || (alias && !alias.ok)) {
+  const destination = checkDestination(text(data, "destination"), env().NEXT_PUBLIC_APP_URL);
+  const alias = text(data, "alias").trim() ? checkAlias(text(data, "alias")) : null;
+  const { options, errors } = readOptions(data, new Date());
+  if (!destination.ok || (alias && !alias.ok) || hasErrors(errors)) {
     return fail({
       errors: {
+        ...errors,
         destination: destination.ok ? undefined : destination.error,
         alias: alias && !alias.ok ? alias.error : undefined,
       },
@@ -101,7 +101,16 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     }
 
     await db().user.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
-    link = await insertLink(userId, destination.value, alias?.value ?? null);
+    const { password, ...rest } = options;
+    link = await insertLink(
+      {
+        ...rest,
+        ownerId: userId,
+        destination: destination.value,
+        passwordHash: password ? await hashPassword(password) : null,
+      },
+      alias?.value ?? null,
+    );
   } catch (error) {
     console.error("Create link failed:", error instanceof Error ? error.name : "unknown");
     return fail({ message: OFFLINE });
@@ -114,9 +123,12 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   redirect(`/dashboard/links/${link.id}`);
 }
 
+type OwnLink = NonNullable<Awaited<ReturnType<typeof getOwnLink>>>;
+type Change = { data: Prisma.LinkUpdateManyMutationInput } | { errors: FormState["errors"] };
+
 async function change(
   id: string,
-  update: { destination: string } | { disabledAt: Date | null },
+  prepare: (link: OwnLink) => Change | Promise<Change>,
   done: string,
 ): Promise<FormState> {
   const userId = await requireUserId();
@@ -125,7 +137,9 @@ async function change(
     const link = await getOwnLink(userId, id);
     if (!link) return { message: "This link no longer exists.", at: Date.now() };
 
-    await db().link.updateMany({ where: { id: link.id, ownerId: userId }, data: update });
+    const next = await prepare(link);
+    if ("errors" in next) return { errors: next.errors, at: Date.now() };
+    await db().link.updateMany({ where: { id: link.id, ownerId: userId }, data: next.data });
     const cleared = await clearCache(link.code);
     revalidatePath("/dashboard", "layout");
     return { ok: true, message: cleared ? done : SLOW_CACHE, at: Date.now() };
@@ -135,28 +149,35 @@ async function change(
   }
 }
 
-export async function updateDestination(
-  id: string,
-  _: FormState,
-  data: FormData,
-): Promise<FormState> {
-  const input = text(data, "destination").slice(0, 4096);
-  const destination = checkDestination(input, env().NEXT_PUBLIC_APP_URL);
-  if (!destination.ok) {
-    await requireUserId();
-    return {
-      errors: { destination: destination.error },
-      values: { destination: input, alias: "" },
-      at: Date.now(),
-    };
-  }
-  return change(id, { destination: destination.value }, "Address saved.");
+export async function updateLink(id: string, _: FormState, data: FormData): Promise<FormState> {
+  return change(
+    String(id),
+    async (link) => {
+      const destination = checkDestination(text(data, "destination"), env().NEXT_PUBLIC_APP_URL);
+      const { options, errors } = readOptions(data, new Date(), link);
+      if (!destination.ok || hasErrors(errors)) {
+        return {
+          errors: { ...errors, destination: destination.ok ? undefined : destination.error },
+        };
+      }
+      const { password, ...rest } = options;
+      return {
+        data: {
+          ...rest,
+          destination: destination.value,
+          // Left out when undefined, which keeps the current password.
+          passwordHash: password ? await hashPassword(password) : password,
+        },
+      };
+    },
+    "Changes saved.",
+  );
 }
 
 export async function setLinkActive(id: string, active: boolean): Promise<FormState> {
   return change(
     String(id),
-    { disabledAt: active === true ? null : new Date() },
+    () => ({ data: { disabledAt: active === true ? null : new Date() } }),
     active === true ? "Link is on." : "Link is off.",
   );
 }

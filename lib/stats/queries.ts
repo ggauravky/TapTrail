@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { db } from "@/lib/db";
 import { getOwnLink } from "@/lib/links/queries";
+import { sourceName } from "@/lib/links/source";
 import { fillDays, rangeStart, type Range } from "@/lib/stats/series";
 
 export type Share = { label: string; clicks: number; href?: string };
@@ -20,7 +21,7 @@ async function readStats(scope: Scope, range: Range) {
   const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };
   const top = { _count: { _all: true as const }, orderBy: { _count: { id: "desc" as const } } };
 
-  const [days, countries, devices, referrers, perLink] = await Promise.all([
+  const [days, countries, devices, referrers, sources, perLink] = await Promise.all([
     // Twice the range, so the period before can be compared.
     db().dailyStat.groupBy({
       by: ["day"],
@@ -30,6 +31,7 @@ async function readStats(scope: Scope, range: Range) {
     db().click.groupBy({ by: ["country"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["device"], where: clicked, ...top }),
     db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["source"], where: clicked, ...top, take: TOP }),
     db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start } } }),
   ]);
 
@@ -60,6 +62,10 @@ async function readStats(scope: Scope, range: Range) {
     })),
     referrers: referrers.map((row): Share => ({
       label: row.referrerHost ?? "Direct or unknown",
+      clicks: row._count._all,
+    })),
+    sources: sources.map((row): Share => ({
+      label: sourceName(row.source),
       clicks: row._count._all,
     })),
   };

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { ExportButton } from "@/components/export-button";
 import { NoLinks, StatsSkeleton } from "@/components/links-states";
 import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
 import { requireUserId } from "@/lib/auth";
@@ -44,9 +45,10 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
         }}
       />
       <h2 className="sr-only">What was clicked, and by whom</h2>
-      <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+      <div className="grid gap-4 sm:gap-6 md:grid-cols-2 md:[&>:first-child]:col-span-2">
         <Breakdown title="Top links" shares={top} total={stats.clicks} />
         <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
+        <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
         <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
         <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
       </div>
@@ -60,9 +62,12 @@ export default function AnalyticsPage({ searchParams }: Props) {
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-        <Suspense>
-          <Period searchParams={searchParams} />
-        </Suspense>
+        <div className="flex flex-wrap items-center gap-2">
+          <Suspense>
+            <Period searchParams={searchParams} />
+          </Suspense>
+          <ExportButton name="All links" />
+        </div>
       </div>
       <Suspense fallback={<StatsSkeleton />}>
         <Analytics searchParams={searchParams} />

@@ -14,18 +14,24 @@ model User {
   links     Link[]
 }
 
-/// Later features add optional columns here (expiresAt, clickLimit,
-/// passwordHash) or a domainId, with uniqueness moving to (domainId, code).
+/// A link works while it is on, before expiresAt and below clickLimit. Later
+/// features may add a domainId, with uniqueness moving to (domainId, code).
 model Link {
-  id          String    @id @default(uuid(7)) @db.Uuid
-  ownerId     String
-  code        String    @unique @db.VarChar(50)
-  isCustom    Boolean   @default(false)
-  destination String    @db.VarChar(2048)
-  disabledAt  DateTime? @db.Timestamptz(3)
-  totalClicks Int       @default(0)
-  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  id           String    @id @default(uuid(7)) @db.Uuid
+  ownerId      String
+  code         String    @unique @db.VarChar(50)
+  isCustom     Boolean   @default(false)
+  destination  String    @db.VarChar(2048)
+  disabledAt   DateTime? @db.Timestamptz(3)
+  expiresAt    DateTime? @db.Timestamptz(3)
+  /// Compared with totalClicks, so it covers every click since the link was made.
+  clickLimit   Int?
+  /// Salted scrypt, see lib/security/password.ts. Never sent to a browser.
+  passwordHash String?   @db.VarChar(200)
+  tags         String[]  @default([])
+  totalClicks  Int       @default(0)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
   owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   clicks   Click[]
@@ -59,6 +65,8 @@ model Click {
   country      String?     @db.Char(2)
   device       Device
   referrerHost String?     @db.VarChar(255)
+  /// The ?via= tag of the copy that was opened, "qr" for QR codes.
+  source       String?     @db.VarChar(30)
 
   link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
 

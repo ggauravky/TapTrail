@@ -22,10 +22,21 @@ export async function findLink(code: string, visitorKey: () => string): Promise<
 
   const row = await db().link.findUnique({
     where: { code },
-    select: { id: true, destination: true, disabledAt: true },
+    select: {
+      id: true,
+      destination: true,
+      disabledAt: true,
+      expiresAt: true,
+      clickLimit: true,
+      passwordHash: true,
+    },
   });
-  const link: CachedLink =
-    row && !row.disabledAt ? { id: row.id, url: row.destination } : { missing: true };
+  let link: CachedLink;
+  if (!row || row.disabledAt) link = { missing: true };
+  else if (row.passwordHash !== null || row.clickLimit !== null) link = { id: row.id, guarded: true };
+  else {
+    link = { id: row.id, url: row.destination, expiresAt: row.expiresAt?.toISOString() ?? null };
+  }
 
   if (cacheUp) await writeCache(code, link).catch(() => console.error("Cache write failed"));
   return link;
