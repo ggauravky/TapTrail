@@ -6,10 +6,13 @@ import { Field } from "@/components/field";
 import type { LinkItem } from "@/components/link-actions";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "@/lib/links/actions";
+import { toInstant, toLocalInput } from "@/lib/links/expiry";
 import { cleanTag, PASSWORD_MAX, TAG_LENGTH_MAX, TAGS_MAX } from "@/lib/links/options";
 import { readUtm, setUtm, UTM_FIELDS } from "@/lib/links/utm";
 
 type Errors = NonNullable<FormState["errors"]>;
+
+const checkbox = "size-5 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
 
 /** Closed until needed, and held open while something inside needs fixing. */
 function Section({ title, force, children }: { title: string; force?: boolean; children: React.ReactNode }) {
@@ -96,19 +99,12 @@ function TagInput({ initial, error }: { initial: string[]; error?: string }) {
   );
 }
 
-/** A stored time as the text a datetime-local input wants, in this device's time zone. */
-function toLocalInput(iso: string): string {
-  const time = new Date(iso);
-  return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-}
-
 function ExpiryInput({ initial, error }: { initial: string | null; error?: string }) {
   const [local, setLocal] = useState(() => (initial ? toLocalInput(initial) : ""));
   // A half-typed date reads as empty, which must not be saved as "never expires".
   const [incomplete, setIncomplete] = useState(false);
   const [round, setRound] = useState(0);
-  const time = local ? new Date(local) : null;
-  const value = incomplete || (time && Number.isNaN(time.getTime())) ? "incomplete" : (time?.toISOString() ?? "");
+  const value = incomplete ? "incomplete" : toInstant(local, initial);
   return (
     <div>
       <input type="hidden" name="expiresAt" value={value} />
@@ -147,10 +143,13 @@ function ExpiryInput({ initial, error }: { initial: string | null; error?: strin
 export function LinkFields({
   link,
   errors = {},
+  confirmHost,
   children,
 }: {
   link?: LinkItem;
   errors?: Errors;
+  /** The host that looks like a well-known site, when the owner has to confirm it. */
+  confirmHost?: string;
   /** Shown right after the address. */
   children?: React.ReactNode;
 }) {
@@ -178,6 +177,12 @@ export function LinkFields({
         error={errors.destination}
         hint={link ? "The short link and its QR code stay the same." : undefined}
       />
+      {confirmHost ? (
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 font-semibold">
+          <input key={confirmHost} type="checkbox" name="confirmHost" value={confirmHost} className={checkbox} />
+          <span className="min-w-0 wrap-anywhere">I checked {confirmHost}, and it is the right site</span>
+        </label>
+      ) : null}
       {children}
 
       <Section title="Campaign tags (UTM)">
@@ -256,7 +261,7 @@ export function LinkFields({
                 name="removePassword"
                 checked={removing}
                 onChange={(event) => setRemoving(event.target.checked)}
-                className="size-5 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+                className={checkbox}
               />
               Remove the password
             </label>

@@ -14,8 +14,8 @@ export type CachedLink =
 
 const TTL_SECONDS = 600;
 const MISSING_TTL_SECONDS = 60;
-/** The number changes with the shape above, so old entries are never misread. */
-const key = (code: string) => redisKey(`link2:${code}`);
+/** The number changes with the shape or the key, so old entries are never misread. */
+const key = (code: string) => redisKey(`link3:${code.toLowerCase()}`);
 
 export async function readCache(code: string): Promise<CachedLink | null> {
   return redis().get<CachedLink>(key(code));

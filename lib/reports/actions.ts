@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
+import { linkIdByCode } from "@/lib/links/by-code";
 import { codeFrom, DETAILS_MAX, isReason } from "@/lib/reports/reasons";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
@@ -59,8 +60,9 @@ export async function sendReport(_: ReportState, data: FormData): Promise<Report
       }
     }
 
-    const link = await db().link.findUnique({
-      where: { code },
+    const id = await linkIdByCode(code);
+    const link = id && await db().link.findUnique({
+      where: { id },
       select: { id: true, destination: true, _count: { select: { reports: { where: { closedAt: null } } } } },
     });
     if (!link) return fail({ errors: { link: "There is no link with this name. Check it for typos." } });

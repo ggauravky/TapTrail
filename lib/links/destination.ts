@@ -1,9 +1,10 @@
 import type { Checked } from "@/lib/links/code";
+import { isPrivateHost } from "@/lib/links/private-host";
 
 const MAX_LENGTH = 2048;
 
 /** Accepts only plain http and https addresses that lead away from TapTrail. */
-export function checkDestination(input: string, appUrl: string): Checked {
+export function checkDestination(input: string, ownHosts: string[]): Checked {
   const text = input.trim();
   if (!text) return { ok: false, error: "Enter the address to shorten." };
 
@@ -26,10 +27,13 @@ export function checkDestination(input: string, appUrl: string): Checked {
     return { ok: false, error: "Remove the username or password from the address." };
   }
   const host = url.hostname.replace(/\.$/, "");
+  if (isPrivateHost(host)) {
+    return { ok: false, error: "This address only works on a private network. Use one that anyone can open." };
+  }
   if (!host.includes(".") && !host.startsWith("[")) {
     return { ok: false, error: "This address is not valid. Check it for typos." };
   }
-  if (host === new URL(appUrl).hostname) {
+  if (ownHosts.some((own) => host === own || host.endsWith(`.${own}`))) {
     return { ok: false, error: "This already leads to TapTrail. Use the original address." };
   }
   if (url.href.length > MAX_LENGTH) {

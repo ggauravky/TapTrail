@@ -89,7 +89,7 @@ async function readRules(id: string, at: Date) {
     select: {
       disabledAt: true,
       blockedAt: true,
-      owner: { select: { blockedAt: true } },
+      owner: { select: { blockedAt: true, deletedAt: true } },
       expiresAt: true,
       clickLimit: true,
       totalClicks: true,

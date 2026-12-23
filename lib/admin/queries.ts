@@ -21,7 +21,7 @@ const linkFields = {
   clickLimit: true,
   totalClicks: true,
   createdAt: true,
-  owner: { select: { id: true, blockedAt: true } },
+  owner: { select: { id: true, blockedAt: true, deletedAt: true } },
 } satisfies Prisma.LinkSelect;
 
 type LinkRow = Prisma.LinkGetPayload<{ select: typeof linkFields }>;

@@ -19,6 +19,8 @@ function NewLinkForm({ host }: { host: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createLink, {});
   const [check, setCheck] = useState<"waiting" | "done" | "blocked">("waiting");
   const [alias, setAlias] = useState("");
+  // The same for every try from this form, so a double submit cannot make two links.
+  const [requestKey] = useState(() => crypto.randomUUID());
   const turnstile = useRef<TurnstileInstance>(null);
   const form = useRef<HTMLFormElement>(null);
   const { resolvedTheme } = useTheme();
@@ -46,7 +48,8 @@ function NewLinkForm({ host }: { host: string }) {
       noValidate
       className="space-y-5"
     >
-      <LinkFields errors={state.errors}>
+      <input type="hidden" name="requestKey" value={requestKey} />
+      <LinkFields errors={state.errors} confirmHost={state.confirmHost}>
         <Field
           name="alias"
           label="Short name (optional)"

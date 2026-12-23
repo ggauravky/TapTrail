@@ -21,7 +21,7 @@ const listLinks = cache((ownerId: string) =>
       destination: true,
       disabledAt: true,
       blockedAt: true,
-      owner: { select: { blockedAt: true } },
+      owner: { select: { blockedAt: true, deletedAt: true } },
       expiresAt: true,
       clickLimit: true,
       passwordHash: true,
@@ -37,7 +37,7 @@ export const getOwnLink = cache(async (ownerId: string, id: string) =>
   isLinkId(id)
     ? db().link.findFirst({
         where: { id, ownerId },
-        include: { owner: { select: { blockedAt: true } } },
+        include: { owner: { select: { blockedAt: true, deletedAt: true } } },
       })
     : null,
 );
