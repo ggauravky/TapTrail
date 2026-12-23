@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { TrailMarker } from "@/components/trail-marker";
 import { cn } from "cn";
 
-const ADDRESS = "https://cafe.example/menus/2026/spring?ref=table";
+// A real link, so visitors who type it end up where the demo says.
+const ADDRESS = "https://ggauravky.vercel.app/";
+const NAME = "gaurav-portfolio";
 const CLICKS = [
   { from: "instagram.com", detail: "India, phone" },
   { from: "Direct or unknown", detail: "Nepal, phone" },
@@ -26,7 +28,7 @@ const END = SHORT + CLICKS.length;
 
 const wait = (tick: number) => {
   if (tick === 0) return 500;
-  if (tick < TYPED) return 34;
+  if (tick < TYPED) return 55;
   if (tick === TYPED) return 450;
   if (tick === PRESSED) return 260;
   return tick === SHORT ? 900 : 720;
@@ -90,7 +92,7 @@ export function LiveDemo({ host }: { host: string }) {
         </div>
 
         <p className="sr-only">
-          A long café menu address is shortened to {host}/spring-menu. Eight sample clicks then
+          The portfolio address {ADDRESS} is shortened to {host}/{NAME}. Eight sample clicks then
           arrive: four from instagram.com, two from wa.me and two direct.
         </p>
 
@@ -114,14 +116,14 @@ export function LiveDemo({ host }: { host: string }) {
             </span>
           </div>
 
-          <div className="relative mt-3 h-16">
+          <div className="@container relative mt-3 h-16">
             <div className="absolute inset-0 rounded-lg border-2 border-dashed" />
             {short ? (
-              <div className="absolute inset-0 flex animate-stamp items-center gap-3 rounded-lg bg-sign px-4 text-white">
+              <div className="absolute inset-0 flex animate-stamp items-center gap-2 rounded-lg bg-sign px-3 text-white @3xs:gap-3 @3xs:px-4">
                 <TrailMarker className="h-6 w-3" />
-                <span className="min-w-0 flex-1 truncate pt-[0.2em] text-lg font-bold sm:text-xl">
-                  <span className="hidden font-normal text-white/80 sm:inline">{host}/</span>
-                  spring-menu
+                <span className="min-w-0 flex-1 truncate pt-[0.2em] font-bold @3xs:text-lg sm:text-xl">
+                  <span className="hidden font-normal text-white/80 @md:inline">{host}/</span>
+                  {NAME}
                 </span>
                 <Copy className="size-4.5 shrink-0" />
               </div>
