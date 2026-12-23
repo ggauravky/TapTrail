@@ -163,14 +163,18 @@ export function RowActions({ link }: { link: LinkItem }) {
             <Share2 aria-hidden="true" />
             Tagged copy
           </MenuItem>
-          <MenuItem onClick={() => setOpen("edit")}>
-            <Pencil aria-hidden="true" />
-            Edit
-          </MenuItem>
-          <MenuItem onClick={toggle}>
-            <Power aria-hidden="true" />
-            {link.state === "off" ? "Turn on" : "Turn off"}
-          </MenuItem>
+          {link.state === "blocked" ? null : (
+            <>
+              <MenuItem onClick={() => setOpen("edit")}>
+                <Pencil aria-hidden="true" />
+                Edit
+              </MenuItem>
+              <MenuItem onClick={toggle}>
+                <Power aria-hidden="true" />
+                {link.state === "off" ? "Turn on" : "Turn off"}
+              </MenuItem>
+            </>
+          )}
         </MenuContent>
       </Menu>
       <LinkDialogs link={link} open={open} setOpen={setOpen} />
@@ -198,14 +202,18 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
         <QrCode aria-hidden="true" />
         QR code
       </Button>
-      <Button variant="outline" onClick={() => setOpen("edit")}>
-        <Pencil aria-hidden="true" />
-        Edit
-      </Button>
-      <Button variant="outline" disabled={pending} onClick={toggle}>
-        <Power aria-hidden="true" />
-        {pending ? "Saving…" : link.state === "off" ? "Turn on" : "Turn off"}
-      </Button>
+      {link.state === "blocked" ? null : (
+        <>
+          <Button variant="outline" onClick={() => setOpen("edit")}>
+            <Pencil aria-hidden="true" />
+            Edit
+          </Button>
+          <Button variant="outline" disabled={pending} onClick={toggle}>
+            <Power aria-hidden="true" />
+            {pending ? "Saving…" : link.state === "off" ? "Turn on" : "Turn off"}
+          </Button>
+        </>
+      )}
       <LinkDialogs link={link} open={open} setOpen={setOpen} />
     </div>
   );

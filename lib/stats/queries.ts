@@ -32,7 +32,7 @@ async function readStats(scope: Scope, range: Range) {
     db().click.groupBy({ by: ["device"], where: clicked, ...top }),
     db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["source"], where: clicked, ...top, take: TOP }),
-    db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start } } }),
+    db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start }, clicks: { gt: 0 } } }),
   ]);
 
   const rows = days.map((row) => ({
@@ -85,7 +85,7 @@ export async function getTopLinks(ownerId: string, range: Range): Promise<Share[
   await io();
   const rows = await db().dailyStat.groupBy({
     by: ["linkId"],
-    where: { link: { ownerId }, day: { gte: rangeStart(new Date(), range) } },
+    where: { link: { ownerId }, day: { gte: rangeStart(new Date(), range) }, clicks: { gt: 0 } },
     _sum: { clicks: true },
     orderBy: { _sum: { clicks: "desc" } },
     take: TOP,

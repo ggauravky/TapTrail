@@ -20,6 +20,8 @@ const listLinks = cache((ownerId: string) =>
       code: true,
       destination: true,
       disabledAt: true,
+      blockedAt: true,
+      owner: { select: { blockedAt: true } },
       expiresAt: true,
       clickLimit: true,
       passwordHash: true,
@@ -32,7 +34,12 @@ const listLinks = cache((ownerId: string) =>
 
 /** The owner is part of the query, so another user's link simply is not found. */
 export const getOwnLink = cache(async (ownerId: string, id: string) =>
-  isLinkId(id) ? db().link.findFirst({ where: { id, ownerId } }) : null,
+  isLinkId(id)
+    ? db().link.findFirst({
+        where: { id, ownerId },
+        include: { owner: { select: { blockedAt: true } } },
+      })
+    : null,
 );
 
 type Row = Awaited<ReturnType<typeof listLinks>>[number];

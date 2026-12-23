@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import { reportError } from "@/lib/errors";
 import { clickRows } from "@/lib/export/clicks";
 import { parsePeriod } from "@/lib/export/csv";
 import { getOwnLink } from "@/lib/links/queries";
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
         if (done) controller.close();
         else controller.enqueue(encoder.encode(value));
       } catch (error) {
-        console.error("Export failed:", error instanceof Error ? error.name : "unknown");
+        await reportError("Export", error);
         // Breaks the download off, so half a file is never mistaken for a whole one.
         controller.error(new Error("Export failed"));
       }

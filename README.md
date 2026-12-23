@@ -21,6 +21,8 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **Click stats.** Clicks and unique visitors by day, with country, device and referring site.
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
 - **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
+- **Link reports.** Anyone can report a harmful link at `/report`, without an account.
+- **Admin panel.** Totals, health, a report queue, and tools to disable links, block users and block domains. See [Admin panel](#admin-panel).
 - **Light and dark themes** that follow the device until you choose one.
 
 | Dashboard | Link page, dark | Phone |
@@ -63,6 +65,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk: API keys, or `npx clerk env pull` |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
+   | `ADMIN_EMAILS` | Addresses of the admins, separated by commas. Empty means nobody is an admin |
 
 3. Create the tables and start the app.
 
@@ -77,13 +80,27 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | --- | --- |
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
-| `npm test` | Link rules, passwords, UTM and CSV output, bot detection, visitor hashing, chart math |
-| `npm run test:db` | Redirects, limits, expiry, passwords, export and ownership, against the database in `.env.local` |
+| `npm test` | Link rules, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin |
+| `npm run test:db` | Redirects, limits, expiry, passwords, export, ownership, admin access and blocking, against the database in `.env.local` |
 | `npm run build` | Production build |
 
 ## Deploy it
 
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
+
+## Admin panel
+
+Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy again. Never commit it. Sign in with that address at `/sign-in` and you land on `/admin`. Everyone else, signed in or not, gets a 404 there.
+
+- An address only counts once Clerk has verified it. Every admin page and action asks Clerk again on the server, so removing someone from the list works from the next deployment on.
+- Addresses with `+clerk_test` never count in production. On a Clerk development instance anyone can verify those.
+- Disabling a link or blocking a user takes effect at once, also for links kept in Redis. Blocking a user keeps each link's own state, so unblocking brings back only the links that were on.
+- A blocked domain covers its subdomains. It stops new links and edits. Links that already lead there keep working until you disable them.
+- Every change is written to the log in the same transaction: who, what, target and time.
+- The panel never shows IP addresses, visitor hashes or link passwords. The [privacy page](https://usetaptrail.vercel.app/privacy) tells users what admins can see.
+- Usage is shown for Postgres, Redis and Clerk, which report it to the app. For Vercel and for computing time, use the dashboards of those services.
+
+[Add Cloudflare Access later](docs/cloudflare-access.md) explains how to put a second login in front of the panel once there is an own domain.
 
 ## How it works
 

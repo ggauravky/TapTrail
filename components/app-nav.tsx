@@ -14,14 +14,23 @@ const pages = [
   { href: "/dashboard/analytics", label: "Analytics" },
 ] as const;
 
-const isOpen = (href: string, path: string) =>
-  href === "/dashboard" ? path === href : path.startsWith(href);
+const adminPages = [
+  { href: "/admin", label: "Overview" },
+  { href: "/admin/users", label: "Users" },
+  { href: "/admin/links", label: "Links" },
+  { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/domains", label: "Domains" },
+  { href: "/admin/log", label: "Log" },
+] as const;
 
-export function AppNav() {
+const isOpen = (href: string, path: string) =>
+  href === "/dashboard" || href === "/admin" ? path === href : path.startsWith(href);
+
+export function AppNav({ admin = false }: { admin?: boolean }) {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="hidden h-full items-center gap-1 md:flex">
-      {pages.map(({ href, label }) => (
+      {(admin ? adminPages : pages).map(({ href, label }) => (
         <Link
           key={href}
           href={href}
@@ -50,7 +59,7 @@ export function MobileMenu({
   const path = usePathname();
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const hidden = hideFrom === "md" ? "md:hidden" : "lg:hidden";
-  const current = (href: string) => href.startsWith("/dashboard") && isOpen(href, path);
+  const current = (href: string) => /^\/(?:dashboard|admin)/.test(href) && isOpen(href, path);
   return (
     <Dialog.Root
       open={openedOn === path}
@@ -105,4 +114,6 @@ export function MobileMenu({
   );
 }
 
-export const MobileNav = () => <MobileMenu items={pages} />;
+export const MobileNav = ({ admin = false, children }: { admin?: boolean; children?: React.ReactNode }) => (
+  <MobileMenu items={admin ? adminPages : pages} hideFrom={admin ? "lg" : "md"}>{children}</MobileMenu>
+);

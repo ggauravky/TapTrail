@@ -11,8 +11,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       appearance={{ theme: shadcn, variables: { colorInput: "var(--background)" } }}
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
-      signInFallbackRedirectUrl="/dashboard"
-      signUpFallbackRedirectUrl="/dashboard"
+      signInFallbackRedirectUrl="/dashboard/start"
+      signUpFallbackRedirectUrl="/dashboard/start"
       afterSignOutUrl="/"
     >
       {children}

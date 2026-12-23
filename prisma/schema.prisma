@@ -9,9 +9,15 @@ datasource db {
 
 /// Identity lives in Clerk; this row only anchors ownership.
 model User {
-  id        String   @id
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  links     Link[]
+  id           String    @id
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  /// Set by an admin. Their links stop working and they cannot make new ones.
+  blockedAt    DateTime? @db.Timestamptz(3)
+  /// The last time they made a link or opened one of their link pages.
+  lastActiveAt DateTime? @db.Timestamptz(3)
+  links        Link[]
+
+  @@index([lastActiveAt])
 }
 
 /// A link works while it is on, before expiresAt and below clickLimit. Later
@@ -22,7 +28,12 @@ model Link {
   code         String    @unique @db.VarChar(50)
   isCustom     Boolean   @default(false)
   destination  String    @db.VarChar(2048)
+  /// Host name of the destination, for blocked domains and admin statistics.
+  host         String?   @db.VarChar(255)
+  /// Turned off by its owner.
   disabledAt   DateTime? @db.Timestamptz(3)
+  /// Disabled by an admin. The owner cannot undo it.
+  blockedAt    DateTime? @db.Timestamptz(3)
   expiresAt    DateTime? @db.Timestamptz(3)
   /// Compared with totalClicks, so it covers every click since the link was made.
   clickLimit   Int?
@@ -37,8 +48,10 @@ model Link {
   clicks   Click[]
   days     DailyStat[]
   visitors DailyVisitor[]
+  reports  Report[]
 
   @@index([ownerId, createdAt(sort: Desc)])
+  @@index([host])
 }
 
 enum TrafficType {
@@ -89,8 +102,55 @@ model DailyStat {
   day      DateTime @db.Date
   clicks   Int      @default(0)
   visitors Int      @default(0)
+  /// Bots, previews, HEAD requests and preloads. Not part of clicks.
+  bots     Int      @default(0)
 
   link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
   @@id([linkId, day])
+  @@index([day])
+}
+
+/// Covers the domain and everything below it: evil.example also blocks www.evil.example.
+model BlockedDomain {
+  domain    String   @id @db.VarChar(253)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+enum ReportReason {
+  PHISHING
+  MALWARE
+  SPAM
+  ILLEGAL
+  OTHER
+}
+
+/// Sent from the public report page. Nothing about the sender is stored.
+model Report {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  linkId      String       @db.Uuid
+  reason      ReportReason
+  details     String?      @db.VarChar(1000)
+  /// Where the link led when it was reported. The owner may change it later.
+  destination String       @db.VarChar(2048)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  /// Empty while the report waits for an admin.
+  closedAt    DateTime?    @db.Timestamptz(3)
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([closedAt, id])
+  @@index([linkId])
+}
+
+/// Written in the same transaction as the change it describes. Never edited.
+model AdminAction {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  at         DateTime @default(now()) @db.Timestamptz(3)
+  adminId    String
+  adminEmail String   @db.VarChar(320)
+  action     String   @db.VarChar(40)
+  targetId   String   @db.VarChar(255)
+  /// Short name, email or domain, as it was at that time.
+  target     String   @db.VarChar(320)
 }

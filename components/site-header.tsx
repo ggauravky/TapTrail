@@ -1,4 +1,5 @@
 import { Show } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Account } from "@/components/account";
@@ -8,12 +9,24 @@ import { NewLinkButton } from "@/components/new-link";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
+import { adminEmail } from "@/lib/admin/access";
 import { appHost } from "@/lib/links/short-url";
 import { site } from "@/lib/site";
 
 const bar =
   "sticky top-0 z-30 border-b bg-background/95 supports-backdrop-filter:bg-background/85 supports-backdrop-filter:backdrop-blur-md";
 const row = "mx-auto flex h-16 w-full max-w-7xl items-center gap-2 px-4 sm:px-6 lg:px-8";
+
+/** Only admins get this link; /admin checks everyone again. */
+async function AdminLink({ className }: { className?: string }) {
+  const { userId } = await auth();
+  if (!(await adminEmail(userId))) return null;
+  return (
+    <Link href="/admin" className={buttonVariants({ variant: "ghost", className })}>
+      Admin
+    </Link>
+  );
+}
 
 export function AppHeader() {
   return (
@@ -27,12 +40,55 @@ export function AppHeader() {
         </div>
         <div className="ml-auto flex items-center gap-1">
           <Suspense>
+            <AdminLink className="hidden md:inline-flex" />
+          </Suspense>
+          <Suspense>
             <NewLinkButton host={appHost()} className="mr-1" />
           </Suspense>
           <ThemeSwitch />
           <Account />
           <Suspense>
-            <MobileNav />
+            <MobileNav>
+              <Suspense>
+                <AdminLink className="mt-3 w-full border-t pt-1" />
+              </Suspense>
+            </MobileNav>
+          </Suspense>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function AdminHeader() {
+  return (
+    <header className={bar}>
+      <div className={row}>
+        <Wordmark href="/admin" />
+        <span className="rounded-md bg-muted px-2 pt-px text-sm font-semibold text-muted-foreground">Admin</span>
+        <div className="ml-2 hidden h-full lg:block">
+          <Suspense>
+            <AppNav admin />
+          </Suspense>
+        </div>
+        <div className="ml-auto flex items-center gap-1">
+          <Link
+            href="/dashboard"
+            className={buttonVariants({ variant: "ghost", className: "hidden sm:inline-flex" })}
+          >
+            My links
+          </Link>
+          <ThemeSwitch />
+          <Account />
+          <Suspense>
+            <MobileNav admin>
+              <Link
+                href="/dashboard"
+                className={buttonVariants({ variant: "outline", className: "mt-3 w-full sm:hidden" })}
+              >
+                My links
+              </Link>
+            </MobileNav>
           </Suspense>
         </div>
       </div>

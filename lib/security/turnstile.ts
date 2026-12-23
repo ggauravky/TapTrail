@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { env } from "@/lib/env";
 
-export const TURNSTILE_ACTION = "create-link";
+export type TurnstileAction = "create-link" | "report-link";
 
 const response = z.object({
   success: z.boolean(),
@@ -11,7 +11,7 @@ const response = z.object({
 });
 
 /** Any failure, including Cloudflare being unreachable, means "not verified". */
-export async function verifyTurnstile(token: string): Promise<boolean> {
+export async function verifyTurnstile(token: string, action: TurnstileAction): Promise<boolean> {
   if (!token || token.length > 2048) return false;
   try {
     const reply = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
@@ -26,7 +26,7 @@ export async function verifyTurnstile(token: string): Promise<boolean> {
     // Local and preview use Cloudflare's test keys, which return placeholders here.
     if (process.env.NODE_ENV !== "production" || process.env.VERCEL_ENV === "preview") return true;
     return (
-      result.action === TURNSTILE_ACTION &&
+      result.action === action &&
       result.hostname === new URL(env().NEXT_PUBLIC_APP_URL).hostname
     );
   } catch {

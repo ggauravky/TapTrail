@@ -40,6 +40,7 @@ export function visitorPage(title: string, text: string, form?: VisitorForm): st
 body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:2rem;padding:2.5rem 1rem;background:var(--bg);color:var(--fg);font:1.125rem/1.6 Overpass,"Segoe UI",system-ui,sans-serif;text-align:center}
 .brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font-weight:700;color:inherit;text-decoration:none}
 .brand svg{width:2rem;height:2rem}
+.report{display:inline-flex;align-items:center;min-height:2.75rem;color:inherit;font-size:1rem}
 main{width:min(36rem,calc(100vw - 2rem));padding:.5rem;border-radius:1rem;background:var(--sign);color:#fff}
 main div{border:2px solid rgb(255 255 255/.85);border-radius:.5rem;padding:2.5rem 1.25rem}
 h1{margin:0;font-size:clamp(2rem,6vw,2.5rem);line-height:1.1;letter-spacing:-.02em}
@@ -55,6 +56,6 @@ input:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3
 a:focus-visible{outline:3px solid var(--ring);outline-offset:3px;border-radius:4px}
 </style>
 </head>
-<body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main><div><h1>${title}</h1><p>${text}</p>${form ? formHtml(form) : ""}</div></main></body>
+<body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main><div><h1>${title}</h1><p>${text}</p>${form ? formHtml(form) : ""}</div></main>${form ? '<a class="report" href="/report">Report this link</a>' : ""}</body>
 </html>`;
 }

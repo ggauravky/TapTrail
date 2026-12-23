@@ -9,6 +9,7 @@ import { StatsSkeleton } from "@/components/links-states";
 import { LocalTime } from "@/components/local-time";
 import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
+import { markActive } from "@/lib/activity";
 import { requireUserId } from "@/lib/auth";
 import { getOwnLink, toItem } from "@/lib/links/queries";
 import { appHost } from "@/lib/links/short-url";
@@ -27,6 +28,10 @@ const number = new Intl.NumberFormat("en");
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 const notices = {
+  blocked: {
+    title: "TapTrail disabled this link.",
+    text: "It may break the rules or lead somewhere unsafe. Visitors cannot open it and it cannot be changed.",
+  },
   off: { title: "This link is off.", text: "Visitors see “This trail ends here” until you turn it on." },
   expired: {
     title: "This link has expired.",
@@ -44,6 +49,7 @@ async function LinkDetail({ params, searchParams }: Props) {
   const range = parseRange(days);
   const [row, stats] = await Promise.all([getOwnLink(userId, id), getStats(userId, id, range)]);
   if (!row || !stats) notFound();
+  markActive(userId);
   const link = toItem(row, new Date());
 
   return (

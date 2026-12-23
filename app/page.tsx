@@ -82,6 +82,8 @@ const footer = [
     links: [
       [site.repo, "GitHub"],
       [`${site.repo}/issues`, "Report a problem"],
+      ["/report", "Report a link"],
+      ["/privacy", "Privacy"],
     ],
   },
 ];
