@@ -44,6 +44,10 @@ export default function PrivacyPage() {
             TapTrail stores your account ID, your links and their settings, and the last time you used them. Link
             passwords are stored as salted hashes, which nobody can read back.
           </p>
+          <p>
+            When you make or change a link, TapTrail checks if its address looks like a copy of a well-known site. If you
+            confirm such an address, admins get a report about the link.
+          </p>
         </Section>
 
         <Section title="What admins can see">

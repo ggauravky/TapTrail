@@ -1,3 +1,5 @@
+import { readInstant } from "@/lib/links/expiry";
+
 export const PASSWORD_MIN = 6;
 export const PASSWORD_MAX = 100;
 export const TAGS_MAX = 10;
@@ -58,12 +60,12 @@ export function readOptions(
   else errors.tags = tags.map(tagError).find((error) => error !== null) ?? undefined;
 
   let expiresAt: Date | null = null;
-  if (text("expiresAt")) {
-    expiresAt = new Date(text("expiresAt"));
-    const time = expiresAt.getTime();
-    if (Number.isNaN(time) || expiresAt.getUTCFullYear() > 9999) {
+  // The local text only arrives alone when the browser did not work out the exact time.
+  if (text("expiresAt") || text("expiresLocal")) {
+    expiresAt = readInstant(text("expiresAt"));
+    const time = expiresAt?.getTime();
+    if (time === undefined) {
       errors.expiresAt = "Enter a full date and time.";
-      expiresAt = null;
     } else if (time <= now.getTime() && time !== current?.expiresAt?.getTime()) {
       errors.expiresAt = "Choose a time in the future.";
     }

@@ -13,6 +13,8 @@ model User {
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   /// Set by an admin. Their links stop working and they cannot make new ones.
   blockedAt    DateTime? @db.Timestamptz(3)
+  /// Clerk said the account is gone. Their links stop working.
+  deletedAt    DateTime? @db.Timestamptz(3)
   /// The last time they made a link or opened one of their link pages.
   lastActiveAt DateTime? @db.Timestamptz(3)
   links        Link[]
@@ -25,6 +27,7 @@ model User {
 model Link {
   id           String    @id @default(uuid(7)) @db.Uuid
   ownerId      String
+  /// Also unique without looking at capitals, see the edge_cases migration.
   code         String    @unique @db.VarChar(50)
   isCustom     Boolean   @default(false)
   destination  String    @db.VarChar(2048)
@@ -40,6 +43,8 @@ model Link {
   /// Salted scrypt, see lib/security/password.ts. Never sent to a browser.
   passwordHash String?   @db.VarChar(200)
   tags         String[]  @default([])
+  /// From the form that made the link, so sending it twice makes one link.
+  requestKey   String?   @db.Uuid
   totalClicks  Int       @default(0)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
@@ -50,6 +55,7 @@ model Link {
   visitors DailyVisitor[]
   reports  Report[]
 
+  @@unique([ownerId, requestKey])
   @@index([ownerId, createdAt(sort: Desc)])
   @@index([host])
 }

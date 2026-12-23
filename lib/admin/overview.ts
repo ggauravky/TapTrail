@@ -59,7 +59,7 @@ async function readOverview(range: Range) {
       FROM (
         SELECT l."createdAt", l."totalClicks", CASE
           WHEN l."blockedAt" IS NOT NULL OR u."blockedAt" IS NOT NULL THEN 'blocked'
-          WHEN l."disabledAt" IS NOT NULL THEN 'off'
+          WHEN l."disabledAt" IS NOT NULL OR u."deletedAt" IS NOT NULL THEN 'off'
           WHEN l."expiresAt" <= ${now}::timestamptz THEN 'expired'
           WHEN l."totalClicks" >= l."clickLimit" THEN 'full'
           ELSE 'on' END AS "state"

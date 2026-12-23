@@ -21,6 +21,7 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **Click stats.** Clicks and unique visitors by day, with country, device and referring site.
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
 - **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
+- **Safe destinations.** Links cannot lead to TapTrail itself, private networks or fake copies of well-known sites. Doubtful ones need a confirmation and go to the report queue.
 - **Link reports.** Anyone can report a harmful link at `/report`, without an account.
 - **Admin panel.** Totals, health, a report queue, and tools to disable links, block users and block domains. See [Admin panel](#admin-panel).
 - **Light and dark themes** that follow the device until you choose one.
@@ -64,6 +65,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | Neon: the pooled and direct connection strings |
    | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash: your Redis database, REST API |
    | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk: API keys, or `npx clerk env pull` |
+   | `CLERK_WEBHOOK_SIGNING_SECRET` | Optional. Stops the links of deleted accounts, see [Deleted accounts](#deleted-accounts) |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
    | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent |
@@ -83,13 +85,22 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | --- | --- |
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
-| `npm test` | Link rules, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin |
-| `npm run test:db` | Redirects, limits, expiry, passwords, export, ownership, admin access and blocking, against the database in `.env.local` |
+| `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin |
+| `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local` |
 | `npm run build` | Production build |
 
 ## Deploy it
 
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
+
+## Deleted accounts
+
+When someone deletes their account, Clerk tells TapTrail and all their links stop working. The names stay taken, so nobody else can reuse a printed link. To turn this on:
+
+1. In the Clerk dashboard, open Webhooks and add the endpoint `https://<your address>/api/webhooks/clerk` with the event `user.deleted`.
+2. Copy its signing secret to `CLERK_WEBHOOK_SIGNING_SECRET` in Vercel, for Production, and deploy again.
+
+TapTrail checks the signature of every message. If something fails, Clerk sends the message again later. Accounts deleted before the endpoint existed are not covered.
 
 ## Admin panel
 

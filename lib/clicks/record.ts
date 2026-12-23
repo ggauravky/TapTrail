@@ -39,7 +39,7 @@ export async function claimClick(click: ClickInput): Promise<string | null> {
         AND "disabledAt" IS NULL
         AND "blockedAt" IS NULL
         AND NOT EXISTS (
-          SELECT 1 FROM "User" WHERE "User"."id" = "Link"."ownerId" AND "User"."blockedAt" IS NOT NULL
+          SELECT 1 FROM "User" WHERE "User"."id" = "Link"."ownerId" AND ("User"."blockedAt" IS NOT NULL OR "User"."deletedAt" IS NOT NULL)
         )
         AND ("expiresAt" IS NULL OR "expiresAt" > ${at}::timestamptz)
         AND ("clickLimit" IS NULL OR "totalClicks" < "clickLimit")

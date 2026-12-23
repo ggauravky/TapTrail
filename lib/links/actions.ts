@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -12,8 +12,10 @@ import { clearCache } from "@/lib/links/cache";
 import { checkAlias, isReserved, randomCode } from "@/lib/links/code";
 import { checkDestination } from "@/lib/links/destination";
 import { hostOf } from "@/lib/links/host";
+import { findLookalike } from "@/lib/links/lookalike";
 import { hasErrors, readOptions, type OptionErrors } from "@/lib/links/options";
-import { getOwnLink } from "@/lib/links/queries";
+import { ownHosts } from "@/lib/links/own-hosts";
+import { getOwnLink, isLinkId } from "@/lib/links/queries";
 import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
@@ -22,6 +24,8 @@ export type FormState = {
   ok?: boolean;
   message?: string;
   errors?: OptionErrors & { destination?: string; alias?: string };
+  /** A host that looks like a well-known site. The owner has to confirm it. */
+  confirmHost?: string;
   /** Changes on every reply, so the form can fetch a new Turnstile token. */
   at?: number;
 };
@@ -34,6 +38,7 @@ const text = (data: FormData, name: string) => {
 const TOO_FAST = "That was a lot of changes at once. Wait a minute, then try again.";
 const OFFLINE = "TapTrail could not save this. Try again in a moment.";
 const BLOCKED_USER = "TapTrail blocked your account, so you cannot make or change links.";
+const DELETED_USER = "This account was deleted, so it cannot make or change links.";
 const BLOCKED_LINK = "TapTrail disabled this link, so it cannot be changed.";
 const BLOCKED_PLACE = "TapTrail does not allow links to this site.";
 const SLOW_CACHE = "Saved. Visitors may still get the old result for up to ten minutes.";
@@ -44,9 +49,19 @@ function isDuplicate(error: unknown): boolean {
 
 type NewLink = Pick<
   Prisma.LinkUncheckedCreateInput,
-  "ownerId" | "destination" | "host" | "tags" | "expiresAt" | "clickLimit" | "passwordHash"
+  "ownerId" | "destination" | "host" | "tags" | "expiresAt" | "clickLimit" | "passwordHash" | "requestKey" | "reports"
 >;
 
+/** The link that an earlier submit of the same form already made. */
+async function findSubmitted(ownerId: string, requestKey?: string | null) {
+  if (!requestKey) return null;
+  return db().link.findUnique({
+    where: { ownerId_requestKey: { ownerId, requestKey } },
+    select: { id: true, code: true },
+  });
+}
+
+/** Returns null when the name is taken. */
 async function insertLink(link: NewLink, alias: string | null) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = alias ?? randomCode();
@@ -58,19 +73,41 @@ async function insertLink(link: NewLink, alias: string | null) {
       });
     } catch (error) {
       if (!isDuplicate(error)) throw error;
-      if (alias) return null;
+      // Either the same form arrived twice at once, or the name is taken.
+      const submitted = await findSubmitted(link.ownerId, link.requestKey);
+      if (submitted || alias) return submitted;
     }
   }
   throw new Error("No free random code after five tries");
+}
+
+type Doubt = Pick<FormState, "errors" | "confirmHost"> | { report: string } | null;
+
+/**
+ * Stops addresses that imitate a well-known site. In doubtful cases the owner may
+ * confirm the address, and the link then goes to the admins' report queue.
+ */
+function checkLookalike(host: string, data: FormData): Doubt {
+  const found = findLookalike(host);
+  if (!found) return null;
+  if (found.certain) {
+    return { errors: { destination: `This address imitates ${found.name}, so TapTrail does not allow it.` } };
+  }
+  if (text(data, "confirmHost") === host) return { report: `Automatic check: ${host} looks like ${found.name}.` };
+  return {
+    errors: { destination: `This is not the usual address of ${found.name}. Check it for typos, then confirm it below.` },
+    confirmHost: host,
+  };
 }
 
 export async function createLink(_: FormState, data: FormData): Promise<FormState> {
   const userId = await requireUserId();
   const fail = (state: FormState): FormState => ({ ...state, at: Date.now() });
 
-  const destination = checkDestination(text(data, "destination"), env().NEXT_PUBLIC_APP_URL);
+  const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
   const alias = text(data, "alias").trim() ? checkAlias(text(data, "alias")) : null;
   const { options, errors } = readOptions(data, new Date());
+  const requestKey = isLinkId(text(data, "requestKey")) ? text(data, "requestKey") : null;
   if (!destination.ok || (alias && !alias.ok) || hasErrors(errors)) {
     return fail({
       errors: {
@@ -81,8 +118,12 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     });
   }
 
+  const host = hostOf(destination.value);
   let link: Awaited<ReturnType<typeof insertLink>>;
   try {
+    const submitted = await findSubmitted(userId, requestKey);
+    if (submitted) redirect(`/dashboard/links/${submitted.id}`);
+
     const [minute, day] = await Promise.all([
       allowed("createMinute", userId),
       allowed("createDay", userId),
@@ -91,11 +132,14 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     if (!day) return fail({ message: "You reached today’s limit of 200 new links." });
 
     const [known, blockedPlace] = await Promise.all([
-      db().user.findUnique({ where: { id: userId }, select: { blockedAt: true } }),
+      db().user.findUnique({ where: { id: userId }, select: { blockedAt: true, deletedAt: true } }),
       isBlockedDestination(destination.value),
     ]);
     if (known?.blockedAt) return fail({ message: BLOCKED_USER });
+    if (known?.deletedAt) return fail({ message: DELETED_USER });
     if (blockedPlace) return fail({ errors: { destination: BLOCKED_PLACE } });
+    const doubt = checkLookalike(host, data);
+    if (doubt && !("report" in doubt)) return fail(doubt);
 
     // Ad blockers and some networks stop the browser check. Those people can
     // still create links, only fewer of them.
@@ -125,12 +169,17 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
         ...rest,
         ownerId: userId,
         destination: destination.value,
-        host: hostOf(destination.value),
+        host,
+        requestKey,
         passwordHash: password ? await hashPassword(password) : null,
+        reports: doubt
+          ? { create: { reason: "PHISHING", details: doubt.report, destination: destination.value } }
+          : undefined,
       },
       alias?.value ?? null,
     );
   } catch (error) {
+    unstable_rethrow(error);
     await reportError("Create link", error);
     return fail({ message: OFFLINE });
   }
@@ -143,7 +192,9 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
 }
 
 type OwnLink = NonNullable<Awaited<ReturnType<typeof getOwnLink>>>;
-type Change = { data: Prisma.LinkUpdateManyMutationInput } | { errors: FormState["errors"] };
+type Change =
+  | { data: Prisma.LinkUpdateManyMutationInput; report?: Prisma.ReportUncheckedCreateInput }
+  | Pick<FormState, "errors" | "confirmHost">;
 
 async function change(
   id: string,
@@ -156,11 +207,18 @@ async function change(
     const link = await getOwnLink(userId, id);
     if (!link) return { message: "This link no longer exists.", at: Date.now() };
     if (link.owner.blockedAt) return { message: BLOCKED_USER, at: Date.now() };
+    if (link.owner.deletedAt) return { message: DELETED_USER, at: Date.now() };
     if (link.blockedAt) return { message: BLOCKED_LINK, at: Date.now() };
 
     const next = await prepare(link);
-    if ("errors" in next) return { errors: next.errors, at: Date.now() };
-    await db().link.updateMany({ where: { id: link.id, ownerId: userId, blockedAt: null }, data: next.data });
+    if (!("data" in next)) return { ...next, at: Date.now() };
+    await db().$transaction(async (tx) => {
+      const { count } = await tx.link.updateMany({
+        where: { id: link.id, ownerId: userId, blockedAt: null },
+        data: next.data,
+      });
+      if (next.report && count > 0) await tx.report.create({ data: next.report });
+    });
     const cleared = await clearCache(link.code);
     revalidatePath("/dashboard", "layout");
     return { ok: true, message: cleared ? done : SLOW_CACHE, at: Date.now() };
@@ -174,7 +232,7 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
   return change(
     String(id),
     async (link) => {
-      const destination = checkDestination(text(data, "destination"), env().NEXT_PUBLIC_APP_URL);
+      const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
       const { options, errors } = readOptions(data, new Date(), link);
       if (!destination.ok || hasErrors(errors)) {
         return {
@@ -184,15 +242,22 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
       if (await isBlockedDestination(destination.value)) {
         return { errors: { destination: BLOCKED_PLACE } };
       }
+      const host = hostOf(destination.value);
+      // Confirmed before, or older than this check: other settings can still be saved.
+      const doubt = host === hostOf(link.destination) ? null : checkLookalike(host, data);
+      if (doubt && !("report" in doubt)) return doubt;
       const { password, ...rest } = options;
       return {
         data: {
           ...rest,
           destination: destination.value,
-          host: hostOf(destination.value),
+          host,
           // Left out when undefined, which keeps the current password.
           passwordHash: password ? await hashPassword(password) : password,
         },
+        report: doubt
+          ? { linkId: link.id, reason: "PHISHING", details: doubt.report, destination: destination.value }
+          : undefined,
       };
     },
     "Changes saved.",
