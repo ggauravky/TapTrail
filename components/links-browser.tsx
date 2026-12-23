@@ -12,7 +12,7 @@ const number = new Intl.NumberFormat("en");
 const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const states = { all: "All", on: "On", off: "Off" };
-const stateNames = { on: null, off: "Off", expired: "Expired", full: "Limit reached" };
+const stateNames = { on: null, blocked: "Disabled by TapTrail", off: "Off", expired: "Expired", full: "Limit reached" };
 const orders = { newest: "Newest first", clicks: "Most clicks" };
 
 function Row({ link }: { link: LinkItem }) {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/logo-mark";
 
-export function Wordmark({ href = "/" }: { href?: "/" | "/dashboard" }) {
+export function Wordmark({ href = "/" }: { href?: "/" | "/dashboard" | "/admin" }) {
   return (
     <Link
       href={href}

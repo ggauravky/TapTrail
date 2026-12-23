@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
 
-/** Only the landing page and the files it needs. Short links belong to their owners. */
+/** Only the public pages and the files they need. Short links belong to their owners. */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
       allow: [
         "/$",
+        "/privacy$",
+        "/report$",
         "/_next/",
         "/contours.svg",
         "/favicon.ico",

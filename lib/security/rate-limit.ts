@@ -19,6 +19,13 @@ const rules = {
   password: [10, "10 m"],
   /** CSV downloads per user. */
   export: [10, "1 m"],
+  /** Changes per admin. */
+  admin: [30, "1 m"],
+  /** Reports per visitor. */
+  report: [5, "10 m"],
+  /** Reports without the browser check: per visitor, and from everyone together. */
+  uncheckedReport: [2, "1 d"],
+  uncheckedReports: [20, "1 h"],
 } as const;
 
 const limiters = new Map<string, Ratelimit>();

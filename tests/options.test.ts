@@ -17,7 +17,7 @@ const read = (values: [string, string][], current?: Parameters<typeof readOption
   readOptions(form(values), now, current);
 
 describe("link state", () => {
-  const link = { disabledAt: null, expiresAt: null, clickLimit: null, totalClicks: 5 };
+  const link = { blockedAt: null, owner: { blockedAt: null }, disabledAt: null, expiresAt: null, clickLimit: null, totalClicks: 5 };
   it("stops at the exact expiry time and at the exact limit", () => {
     expect(linkState(link, now)).toBe("on");
     expect(linkState({ ...link, expiresAt: new Date(now.getTime() + 1) }, now)).toBe("on");

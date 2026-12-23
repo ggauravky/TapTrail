@@ -12,7 +12,7 @@ export default function NotFound() {
         <div className="rounded-lg border-2 border-white/85 px-5 py-10 text-center sm:px-10">
           <h1 className="text-4xl font-bold tracking-tight">This trail ends here</h1>
           <p className="mt-3 text-lg text-pretty text-white/90">
-            The address may be mistyped, or its owner turned the link off.
+            The address may be mistyped, or the link was turned off.
           </p>
         </div>
       </div>

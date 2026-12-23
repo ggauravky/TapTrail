@@ -37,6 +37,10 @@ export async function claimClick(click: ClickInput): Promise<string | null> {
       UPDATE "Link" SET "totalClicks" = "totalClicks" + 1
       WHERE "id" = ${linkId}::uuid
         AND "disabledAt" IS NULL
+        AND "blockedAt" IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "User" WHERE "User"."id" = "Link"."ownerId" AND "User"."blockedAt" IS NOT NULL
+        )
         AND ("expiresAt" IS NULL OR "expiresAt" > ${at}::timestamptz)
         AND ("clickLimit" IS NULL OR "totalClicks" < "clickLimit")
       RETURNING "id", "destination"
@@ -78,7 +82,13 @@ export async function recordClick(click: ClickInput): Promise<void> {
     await claimClick(click);
     return;
   }
-  await db().click.create({
-    data: { linkId, clickedAt: at, trafficType: traffic, device, country, referrerHost, source },
-  });
+  await db().$executeRaw`
+    WITH click AS (
+      INSERT INTO "Click" ("linkId", "clickedAt", "trafficType", "country", "device", "referrerHost", "source")
+      VALUES (${linkId}::uuid, ${at}::timestamptz, ${traffic}::"TrafficType", ${country}::text, ${device}::"Device", ${referrerHost}::text, ${source}::text)
+    )
+    INSERT INTO "DailyStat" ("linkId", "day", "bots")
+    VALUES (${linkId}::uuid, ${utcDay(at)}::date, 1)
+    ON CONFLICT ("linkId", "day") DO UPDATE SET "bots" = "DailyStat"."bots" + 1
+  `;
 }

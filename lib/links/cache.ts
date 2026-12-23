@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { reportError } from "@/lib/errors";
 import { redis, redisKey } from "@/lib/redis";
 
 /**
@@ -20,9 +21,11 @@ export async function readCache(code: string): Promise<CachedLink | null> {
   return redis().get<CachedLink>(key(code));
 }
 
+/** Only fills an empty place, so a slow visit cannot overwrite a newer blockCache(). */
 export async function writeCache(code: string, link: CachedLink): Promise<void> {
   await redis().set(key(code), link, {
     ex: "missing" in link ? MISSING_TTL_SECONDS : TTL_SECONDS,
+    nx: true,
   });
 }
 
@@ -32,18 +35,45 @@ export async function writeCache(code: string, link: CachedLink): Promise<void> 
  * seconds later. Returns false when Redis was unreachable; the entry then
  * expires by itself within ten minutes.
  */
-export async function clearCache(code: string): Promise<boolean> {
+export async function clearCache(...codes: string[]): Promise<boolean> {
   after(async () => {
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    await redis()
-      .del(key(code))
-      .catch(() => console.error("Second cache clear failed"));
+    await removeKeys(codes).catch((error: unknown) => reportError("Second cache clear", error));
   });
   try {
-    await redis().del(key(code));
+    await removeKeys(codes);
     return true;
-  } catch {
-    console.error("Cache clear failed");
+  } catch (error) {
+    await reportError("Cache clear", error);
+    return false;
+  }
+}
+
+const BATCH = 500;
+
+async function removeKeys(codes: string[]): Promise<void> {
+  for (let from = 0; from < codes.length; from += BATCH) {
+    await redis().del(...codes.slice(from, from + BATCH).map(key));
+  }
+}
+
+/**
+ * Makes links stop working at once. Unlike an empty place, "missing" cannot be
+ * filled by a visit that read the old row a moment before. Call it after the
+ * database change. Returns false when Redis could not be reached.
+ */
+export async function blockCache(codes: string[]): Promise<boolean> {
+  try {
+    for (let from = 0; from < codes.length; from += BATCH) {
+      const batch = redis().pipeline();
+      for (const code of codes.slice(from, from + BATCH)) {
+        batch.set(key(code), { missing: true } satisfies CachedLink, { ex: MISSING_TTL_SECONDS });
+      }
+      await batch.exec();
+    }
+    return true;
+  } catch (error) {
+    await reportError("Cache block", error);
     return false;
   }
 }

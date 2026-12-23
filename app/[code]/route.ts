@@ -3,6 +3,7 @@ import { countryOf, deviceOf, referrerHostOf, trafficType } from "@/lib/clicks/c
 import { claimClick, recordClick, type ClickInput } from "@/lib/clicks/record";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { reportError } from "@/lib/errors";
 import { isCodeShape, isReserved } from "@/lib/links/code";
 import { findLink } from "@/lib/links/find-link";
 import { SOURCE_PARAM, toSource } from "@/lib/links/source";
@@ -26,7 +27,7 @@ function page(status: number, title: string, text: string, form?: VisitorForm): 
 }
 
 const missing = () =>
-  page(404, "This trail ends here", "The address may be mistyped, or its owner turned the link off.");
+  page(404, "This trail ends here", "The address may be mistyped, or the link was turned off.");
 const expired = () =>
   page(410, "This link has expired", "Its owner set a date for it to stop working. Ask them for a new link.");
 const full = () =>
@@ -62,11 +63,7 @@ function visit(request: Request, linkId: string, at: Date): ClickInput {
 }
 
 function recordLater(click: ClickInput) {
-  after(() =>
-    recordClick(click).catch((error: unknown) =>
-      console.error("Click not recorded:", error instanceof Error ? error.name : "unknown"),
-    ),
-  );
+  after(() => recordClick(click).catch((error: unknown) => reportError("Click not recorded", error)));
 }
 
 /** Finds the link behind a code, or the page that says why there is none. */
@@ -89,10 +86,18 @@ async function lookUp(request: Request, code: string, at: Date) {
 async function readRules(id: string, at: Date) {
   const row = await db().link.findUnique({
     where: { id },
-    select: { disabledAt: true, expiresAt: true, clickLimit: true, totalClicks: true, passwordHash: true },
+    select: {
+      disabledAt: true,
+      blockedAt: true,
+      owner: { select: { blockedAt: true } },
+      expiresAt: true,
+      clickLimit: true,
+      totalClicks: true,
+      passwordHash: true,
+    },
   });
   const state = row ? linkState(row, at) : "off";
-  if (!row || state === "off") return missing();
+  if (!row || state === "off" || state === "blocked") return missing();
   if (state === "expired") return expired();
   if (state === "full") return full();
   return row;
@@ -171,7 +176,7 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
     if (!(await passwordMatches(text("password"), rules.passwordHash))) {
       return askPassword(from, "That password is not right. Try again.");
     }
-    await forget("password", key).catch(() => console.error("Password tries not reset"));
+    await forget("password", key).catch((error: unknown) => reportError("Password tries not reset", error));
   }
   return claim(click, 303);
 }

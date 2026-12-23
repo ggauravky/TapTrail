@@ -83,7 +83,7 @@ export function ChartPanel({
   empty,
   className,
 }: {
-  stats: Stats;
+  stats: Pick<Stats, "series" | "clicks">;
   empty: { title: string; text: string };
   className?: string;
 }) {

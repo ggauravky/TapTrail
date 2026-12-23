@@ -1,0 +1,33 @@
+import "server-only";
+import type { Admin } from "@/lib/admin/access";
+import type { Prisma } from "@/lib/generated/prisma/client";
+
+export const actionNames = {
+  "link.disable": "Disabled link",
+  "link.restore": "Restored link",
+  "user.block": "Blocked user",
+  "user.unblock": "Unblocked user",
+  "domain.block": "Blocked domain",
+  "domain.unblock": "Unblocked domain",
+  "report.dismiss": "Dismissed reports for link",
+} as const;
+
+export type ActionName = keyof typeof actionNames;
+
+/** Takes the transaction of the change, so there is never one without the other. */
+export async function logAction(
+  tx: Prisma.TransactionClient,
+  admin: Admin,
+  action: ActionName,
+  target: { id: string; name: string },
+): Promise<void> {
+  await tx.adminAction.create({
+    data: {
+      adminId: admin.id,
+      adminEmail: admin.email,
+      action,
+      targetId: target.id.slice(0, 255),
+      target: target.name.slice(0, 320),
+    },
+  });
+}

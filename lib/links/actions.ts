@@ -5,10 +5,13 @@ import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { reportError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { isBlockedDestination } from "@/lib/links/blocked-domains";
 import { clearCache } from "@/lib/links/cache";
 import { checkAlias, isReserved, randomCode } from "@/lib/links/code";
 import { checkDestination } from "@/lib/links/destination";
+import { hostOf } from "@/lib/links/host";
 import { hasErrors, readOptions, type OptionErrors } from "@/lib/links/options";
 import { getOwnLink } from "@/lib/links/queries";
 import { hashPassword } from "@/lib/security/password";
@@ -30,6 +33,9 @@ const text = (data: FormData, name: string) => {
 
 const TOO_FAST = "That was a lot of changes at once. Wait a minute, then try again.";
 const OFFLINE = "TapTrail could not save this. Try again in a moment.";
+const BLOCKED_USER = "TapTrail blocked your account, so you cannot make or change links.";
+const BLOCKED_LINK = "TapTrail disabled this link, so it cannot be changed.";
+const BLOCKED_PLACE = "TapTrail does not allow links to this site.";
 const SLOW_CACHE = "Saved. Visitors may still get the old result for up to ten minutes.";
 
 function isDuplicate(error: unknown): boolean {
@@ -38,7 +44,7 @@ function isDuplicate(error: unknown): boolean {
 
 type NewLink = Pick<
   Prisma.LinkUncheckedCreateInput,
-  "ownerId" | "destination" | "tags" | "expiresAt" | "clickLimit" | "passwordHash"
+  "ownerId" | "destination" | "host" | "tags" | "expiresAt" | "clickLimit" | "passwordHash"
 >;
 
 async function insertLink(link: NewLink, alias: string | null) {
@@ -84,9 +90,16 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     if (!minute) return fail({ message: TOO_FAST });
     if (!day) return fail({ message: "You reached today’s limit of 200 new links." });
 
+    const [known, blockedPlace] = await Promise.all([
+      db().user.findUnique({ where: { id: userId }, select: { blockedAt: true } }),
+      isBlockedDestination(destination.value),
+    ]);
+    if (known?.blockedAt) return fail({ message: BLOCKED_USER });
+    if (blockedPlace) return fail({ errors: { destination: BLOCKED_PLACE } });
+
     // Ad blockers and some networks stop the browser check. Those people can
     // still create links, only fewer of them.
-    if (!(await verifyTurnstile(text(data, "cf-turnstile-response")))) {
+    if (!(await verifyTurnstile(text(data, "cf-turnstile-response"), "create-link"))) {
       const [uncheckedMinute, uncheckedDay] = await Promise.all([
         allowed("uncheckedMinute", userId),
         allowed("uncheckedDay", userId),
@@ -100,19 +113,25 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
       }
     }
 
-    await db().user.upsert({ where: { id: userId }, create: { id: userId }, update: {} });
+    const lastActiveAt = new Date();
+    await db().user.upsert({
+      where: { id: userId },
+      create: { id: userId, lastActiveAt },
+      update: { lastActiveAt },
+    });
     const { password, ...rest } = options;
     link = await insertLink(
       {
         ...rest,
         ownerId: userId,
         destination: destination.value,
+        host: hostOf(destination.value),
         passwordHash: password ? await hashPassword(password) : null,
       },
       alias?.value ?? null,
     );
   } catch (error) {
-    console.error("Create link failed:", error instanceof Error ? error.name : "unknown");
+    await reportError("Create link", error);
     return fail({ message: OFFLINE });
   }
   if (!link) return fail({ errors: { alias: "This name is taken. Choose another." } });
@@ -136,15 +155,17 @@ async function change(
     if (!(await allowed("change", userId))) return { message: TOO_FAST, at: Date.now() };
     const link = await getOwnLink(userId, id);
     if (!link) return { message: "This link no longer exists.", at: Date.now() };
+    if (link.owner.blockedAt) return { message: BLOCKED_USER, at: Date.now() };
+    if (link.blockedAt) return { message: BLOCKED_LINK, at: Date.now() };
 
     const next = await prepare(link);
     if ("errors" in next) return { errors: next.errors, at: Date.now() };
-    await db().link.updateMany({ where: { id: link.id, ownerId: userId }, data: next.data });
+    await db().link.updateMany({ where: { id: link.id, ownerId: userId, blockedAt: null }, data: next.data });
     const cleared = await clearCache(link.code);
     revalidatePath("/dashboard", "layout");
     return { ok: true, message: cleared ? done : SLOW_CACHE, at: Date.now() };
   } catch (error) {
-    console.error("Change link failed:", error instanceof Error ? error.name : "unknown");
+    await reportError("Change link", error);
     return { message: OFFLINE, at: Date.now() };
   }
 }
@@ -160,11 +181,15 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
           errors: { ...errors, destination: destination.ok ? undefined : destination.error },
         };
       }
+      if (await isBlockedDestination(destination.value)) {
+        return { errors: { destination: BLOCKED_PLACE } };
+      }
       const { password, ...rest } = options;
       return {
         data: {
           ...rest,
           destination: destination.value,
+          host: hostOf(destination.value),
           // Left out when undefined, which keeps the current password.
           passwordHash: password ? await hashPassword(password) : password,
         },
