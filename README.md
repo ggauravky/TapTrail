@@ -41,6 +41,7 @@ All screenshots use sample data.
 | Upstash Redis | Link cache and rate limits |
 | Clerk | Accounts |
 | Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
+| Sentry | Errors, traces and logs, without personal data |
 | Vercel | Hosting |
 
 ## Set it up
@@ -65,6 +66,8 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk: API keys, or `npx clerk env pull` |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
+   | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent |
+   | `SENTRY_AUTH_TOKEN` | Optional, only in Vercel. Uploads source maps, so errors point to the real code |
    | `ADMIN_EMAILS` | Addresses of the admins, separated by commas. Empty means nobody is an admin |
 
 3. Create the tables and start the app.
@@ -111,4 +114,5 @@ Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy ag
 - `lib/links/actions.ts` creates and changes links. Every query includes the owner, so nobody can reach another person's link.
 - `lib/clicks/record.ts` saves a click and its counters in one SQL statement.
 - `app/api/export/route.ts` streams CSV files. Cells that a spreadsheet would run as a formula are turned into plain text.
+- `lib/sentry/options.ts` sets up error reporting for server and browser. It turns off everything Sentry collects about people, and `lib/sentry/scrub.ts` takes email addresses, IP addresses and query strings out of the rest. In production, one request in ten is traced.
 - Unique visitors are counted with a keyed hash of link, day, IP address and browser. It changes every day, and the IP address itself is never stored.

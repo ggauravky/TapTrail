@@ -77,6 +77,10 @@ export default function PrivacyPage() {
             <li>Neon stores links and click counts, in Singapore</li>
             <li>Upstash speeds up links and counts requests, in Singapore</li>
             <li>Clerk handles accounts</li>
+            <li>
+              Sentry, in the United States, receives errors and timings so problems can be fixed. TapTrail removes IP
+              addresses, cookies, form contents and email addresses before sending them
+            </li>
             <li>Cloudflare Turnstile checks that forms are not sent by bots</li>
           </ul>
           <p>These companies process data for TapTrail and may keep their own technical logs. TapTrail shows no ads and sells no data.</p>
