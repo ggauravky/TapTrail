@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
+import { unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
-import { countryOf, deviceOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
-import { claimClick, recordClick, type ClickInput } from "@/lib/clicks/record";
+import { z } from "zod";
+import { clientOf, countryOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
+import { claimClick, countedVisit, recordClick, type ClickInput } from "@/lib/clicks/record";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
@@ -14,6 +17,8 @@ import { allowed, forget } from "@/lib/security/rate-limit";
 import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 
 const NO_STORE = "private, no-store";
+/** Pressing a button twice within this time is one visit. */
+const SAME_VISIT_MS = 60_000;
 
 function page(status: number, title: string, text: string, form?: VisitorForm): Response {
   return new Response(visitorPage(title, text, form), {
@@ -33,27 +38,35 @@ const expired = () =>
 const full = () =>
   page(410, "This link is used up", "It reached the number of visits its owner allowed. Ask them for a new link.");
 const tooMany = () => page(429, "Too many tries", "Wait a minute, then open the link again.");
+const broken = () => page(503, "That did not work", "TapTrail could not open this link. Try again in a moment.");
+/**
+ * Browsers throw away a preload that fails and ask again when the link is opened.
+ * A preload that gets the address is reused instead, and the real visit is lost.
+ */
+const noPreload = () => page(503, "Open the link again", "Your browser asked for it ahead of time.");
 
 /** 303 after a form, so the browser follows with a GET and leaves the password behind. */
 const leadTo = (url: string, status: 302 | 303) =>
   new Response(null, { status, headers: { Location: url, "Cache-Control": NO_STORE } });
 
-function askPassword(from: string | null, error?: string, status = error ? 403 : 200) {
+function askPassword({ referrerHost: from, visitId }: ClickInput, error?: string, status = error ? 403 : 200) {
   return page(status, "This link is locked", "Enter the password you were given for it.", {
     password: true,
     button: "Open link",
     error,
     from,
+    visitId,
   });
 }
 
 function visit(request: Request, linkId: string, at: Date): ClickInput {
   const { headers, method, url } = request;
   return {
+    visitId: randomUUID(),
     linkId,
     at,
     traffic: trafficType(method, headers),
-    device: deviceOf(headers),
+    ...clientOf(headers),
     country: countryOf(headers),
     referrerHost: referrerHostOf(headers, env().NEXT_PUBLIC_APP_URL),
     source: toSource(new URL(url).searchParams.get(SOURCE_PARAM)),
@@ -83,7 +96,7 @@ async function lookUp(request: Request, code: string, at: Date) {
 }
 
 /** Reads a guarded link from the database, never from the cache. */
-async function readRules(id: string, at: Date) {
+async function readRules(id: string, at: Date, { evenFull = false } = {}) {
   const row = await db().link.findUnique({
     where: { id },
     select: {
@@ -99,7 +112,7 @@ async function readRules(id: string, at: Date) {
   const state = row ? linkState(row, at) : "off";
   if (!row || state === "off" || state === "blocked") return missing();
   if (state === "expired") return expired();
-  if (state === "full") return full();
+  if (state === "full" && !evenFull) return full();
   return row;
 }
 
@@ -120,23 +133,25 @@ async function follow(request: Request, { params }: RouteContext<"/[code]">) {
   if (!("guarded" in link)) {
     if (link.expiresAt && new Date(link.expiresAt) <= at) return expired();
     recordLater(click);
-    return leadTo(link.url, 302);
+    return click.traffic === "PREFETCH" ? noPreload() : leadTo(link.url, 302);
   }
 
   const rules = await readRules(link.id, at);
   if (rules instanceof Response) return rules;
   if (click.traffic !== "HUMAN") recordLater(click);
-  if (rules.passwordHash !== null) return askPassword(click.referrerHost);
+  if (click.traffic === "PREFETCH") return noPreload();
+  // The form has a visit of its own: this one may just have been saved as a bot.
+  const visitId = randomUUID();
+  if (rules.passwordHash !== null) return askPassword({ ...click, visitId });
   if (click.traffic === "HUMAN") return claim(click, 302);
 
   // Bots and previews use up no clicks, so they are not told the destination:
   // anyone can claim to be a bot. A person mistaken for one can press the button.
-  // Browsers throw away a preload that fails and ask again when it is opened.
   return page(
-    click.traffic === "PREFETCH" ? 503 : 200,
+    200,
     "One more step",
     "This link works for a limited number of visits. Yours counts when you continue.",
-    { password: false, button: "Continue", from: click.referrerHost },
+    { password: false, button: "Continue", from: click.referrerHost, visitId },
   );
 }
 
@@ -145,7 +160,8 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
   const at = new Date();
   const link = await lookUp(request, (await params).code, at);
   if (link instanceof Response) return link;
-  const rules = await readRules(link.id, at);
+  // This visit may be the one that filled the link, sent a second time.
+  const rules = await readRules(link.id, at, { evenFull: true });
   if (rules instanceof Response) return rules;
 
   const form = await request.formData().catch(() => new FormData());
@@ -154,10 +170,11 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
     return typeof value === "string" ? value : "";
   };
   const from = /^[a-z0-9.-]{1,255}$/.test(text("from")) ? text("from") : null;
-  const click: ClickInput = { ...visit(request, link.id, at), traffic: "HUMAN", referrerHost: from };
+  const visitId = z.uuid().safeParse(text("visit")).data ?? randomUUID();
+  const click: ClickInput = { ...visit(request, link.id, at), visitId, traffic: "HUMAN", referrerHost: from };
 
   if (rules.passwordHash !== null) {
-    if (!text("password")) return askPassword(from, "Enter the password.");
+    if (!text("password")) return askPassword(click, "Enter the password.");
     const key = visitorHash(env().VISITOR_HASH_SECRET, {
       scope: `password:${link.id}`,
       day: "",
@@ -167,20 +184,37 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
     try {
       // Counted before checking, so tries sent at the same time all count.
       if (!(await allowed("password", key))) {
-        return askPassword(from, "Too many wrong tries. Wait ten minutes, then try again.", 429);
+        return askPassword(click, "Too many wrong tries. Wait ten minutes, then try again.", 429);
       }
     } catch {
       // Without the counter a password could be guessed, so the link stays shut.
-      return askPassword(from, "TapTrail could not check this. Try again in a moment.", 503);
+      return askPassword(click, "TapTrail could not check this. Try again in a moment.", 503);
     }
     if (!(await passwordMatches(text("password"), rules.passwordHash))) {
-      return askPassword(from, "That password is not right. Try again.");
+      return askPassword(click, "That password is not right. Try again.");
     }
     await forget("password", key).catch((error: unknown) => reportError("Password tries not reset", error));
   }
-  return claim(click, 303);
+
+  const before = await countedVisit(click);
+  if (!before) return claim(click, 303);
+  if (at.getTime() - before.at.getTime() < SAME_VISIT_MS) return leadTo(before.destination, 303);
+  return claim({ ...click, visitId: randomUUID() }, 303);
 }
 
-export const GET = follow;
-export const HEAD = follow;
-export const POST = submit;
+/** A failed database shows a page that says what to do, not the browser's own error. */
+const safely =
+  (answer: typeof follow) =>
+  async (...visit: Parameters<typeof follow>): Promise<Response> => {
+    try {
+      return await answer(...visit);
+    } catch (error) {
+      unstable_rethrow(error);
+      after(() => reportError("Short link", error));
+      return broken();
+    }
+  };
+
+export const GET = safely(follow);
+export const HEAD = GET;
+export const POST = safely(submit);

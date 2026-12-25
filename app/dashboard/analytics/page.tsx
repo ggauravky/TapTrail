@@ -51,6 +51,8 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
         <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
         <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
         <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
+        <Breakdown title="Browsers" shares={stats.browsers} total={stats.clicks} />
+        <Breakdown title="Operating systems" shares={stats.systems} total={stats.clicks} />
       </div>
       <CountingNote many />
     </div>

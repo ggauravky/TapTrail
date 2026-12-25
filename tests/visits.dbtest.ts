@@ -14,6 +14,7 @@ vi.mock("@/lib/security/rate-limit", () => ({
     if (limits.down) throw new Error("Redis is down");
     return ++limits.passwordTries <= 10;
   },
+  usedUp: async () => false,
   forget: async () => void (limits.passwordTries = 0),
 }));
 

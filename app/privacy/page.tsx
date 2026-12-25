@@ -22,14 +22,15 @@ export default function PrivacyPage() {
       <LandingHeader />
       <main id="main" className="mx-auto w-full max-w-[70ch] flex-1 px-4 py-8 text-lg text-pretty sm:py-12">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Privacy</h1>
-        <p className="mt-2 text-muted-foreground">Last changed on December 23, 2026</p>
+        <p className="mt-2 text-muted-foreground">Last changed on December 25, 2026</p>
 
         <Section title="When you open a short link">
           <p>TapTrail sets no cookies on short links. For each visit it stores:</p>
           <ul>
             <li>the time, and whether it was a person, a bot or a link preview</li>
-            <li>the country, the kind of device and the site you came from</li>
+            <li>the country, the kind of device, the names of the browser and operating system, and the site you came from</li>
             <li>the label of the copy you opened, such as “QR code”</li>
+            <li>a random number for the visit, so it is counted only once. It says nothing about you</li>
           </ul>
           <p>
             Your IP address is never stored in the database. To count visitors, TapTrail turns the IP address and

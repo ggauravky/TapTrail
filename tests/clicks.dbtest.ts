@@ -14,10 +14,13 @@ const owner = `test_${randomUUID()}`;
 let linkId = "";
 
 const click = (part: Partial<ClickInput> = {}): ClickInput => ({
+  visitId: randomUUID(),
   linkId,
   at: new Date(),
   traffic: "HUMAN",
   device: "DESKTOP",
+  browser: "Chrome",
+  os: "Windows",
   country: "IN",
   referrerHost: null,
   source: null,

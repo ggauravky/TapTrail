@@ -5,13 +5,16 @@ export type VisitorForm = {
   error?: string;
   /** Host name of the site the visitor came from, kept until the form is sent. */
   from: string | null;
+  /** Sent back with the form, so pressing the button twice counts once. */
+  visitId: string;
 };
 
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
-const formHtml = ({ password, button, error, from }: VisitorForm) => `<form method="post">
+const formHtml = ({ password, button, error, from, visitId }: VisitorForm) => `<form method="post">
 <input type="hidden" name="from" value="${escape(from ?? "")}">
+<input type="hidden" name="visit" value="${escape(visitId)}">
 ${
   password
     ? `<label for="password">Password</label>

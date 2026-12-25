@@ -83,9 +83,14 @@ model Click {
   trafficType  TrafficType
   country      String?     @db.Char(2)
   device       Device
+  /// Names from lib/clicks/classify.ts. Empty on clicks from before they were saved.
+  browser      String?     @db.VarChar(30)
+  os           String?     @db.VarChar(30)
   referrerHost String?     @db.VarChar(255)
   /// The ?via= tag of the copy that was opened, "qr" for QR codes.
   source       String?     @db.VarChar(30)
+  /// Random, one per visit: saving a visit again cannot count it twice.
+  visitId      String?     @unique @db.Uuid
 
   link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
 
@@ -110,6 +115,8 @@ model DailyStat {
   visitors Int      @default(0)
   /// Bots, previews, HEAD requests and preloads. Not part of clicks.
   bots     Int      @default(0)
+  /// Visits over the limit per network, see recordClick(). Not part of clicks.
+  skipped  Int      @default(0)
 
   link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
 

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "test:db": "node -e \"process.env.TEST_DB=1;require('node:child_process').execSync('npx vitest run',{stdio:'inherit'})\""
+    "test:db": "node -e \"process.env.TEST_DB=1;require('node:child_process').execSync('npx vitest run',{stdio:'inherit'})\"",
+    "test:load": "node -e \"process.env.TEST_LOAD=1;require('node:child_process').execSync('npx vitest run --reporter=default',{stdio:'inherit'})\""
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

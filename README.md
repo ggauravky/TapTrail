@@ -18,7 +18,7 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
 - **Tags and search** to find links by name, address or tag.
 - **CSV export** of one link or all of them, for any period, without IP addresses or visitor hashes.
-- **Click stats.** Clicks and unique visitors by day, with country, device and referring site.
+- **Click stats.** Clicks and unique visitors by day, with country, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
 - **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
 - **Safe destinations.** Links cannot lead to TapTrail itself, private networks or fake copies of well-known sites. Doubtful ones need a confirmation and go to the report queue.
@@ -86,7 +86,8 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
 | `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin |
-| `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local` |
+| `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local`. Also lost connections while a click is saved, midnight and month ends, and equal totals everywhere |
+| `npm run test:load` | 500 visitors at once on one link, on 100 links, and on a link with a limit of 100. Needs `npm run build` and `npm start` first, and a test database in `.env.local`. It makes its own account and links and removes them |
 | `npm run build` | Production build |
 
 ## Deploy it
@@ -116,6 +117,31 @@ Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy ag
 
 [Add Cloudflare Access later](docs/cloudflare-access.md) explains how to put a second login in front of the panel once there is an own domain.
 
+## What the numbers mean
+
+| Word | Meaning | What is approximate |
+| --- | --- | --- |
+| Click | Someone was sent on to the address. Opening a link twice, or refreshing the short address, is two clicks. With a password or a click limit, it counts when they get through | Your own visits count too. Counting happens on the server, so ad blockers and private windows change nothing. A visit without a connection never arrives |
+| Visitor | Clicks on the same day (UTC) from the same IP address and browser, per link. Someone who returns the next day counts again | Two people with the same phone on one Wi-Fi are one visitor. One person who changes from Wi-Fi to mobile data is two |
+| Bot | Search engines, link previews in chat apps, `HEAD` requests, and pages a browser loads ahead of time. Never part of clicks | A bot that pretends to be a browser counts as a click |
+| Country | From the IP address, read by Vercel. "Unknown" when it cannot tell | A VPN shows its own country |
+| Device, browser, system | From the name the browser sends. Unusual names are "Other", clicks from before this was saved are "Not recorded" | iPads often say they are a Mac, and apps such as Instagram show up as Safari or Chrome |
+| Left out | Clicks over the limit for one network: 500 at once per link, then one more each second. The visitor still gets through. Shown under the chart | |
+
+Days run from midnight to midnight UTC everywhere: totals, chart, lists and CSV. The dashboard shows when that is in your own time.
+
+### Check the numbers yourself
+
+Every click is kept in three places that change together: the link's total, the daily total and one row with details. This finds every link where they differ. No rows means all numbers match.
+
+```sql
+SELECT l."code", l."totalClicks", d."clicks" AS "daily", c."clicks" AS "rows"
+FROM "Link" l
+LEFT JOIN (SELECT "linkId", sum("clicks") AS "clicks" FROM "DailyStat" GROUP BY 1) d ON d."linkId" = l."id"
+LEFT JOIN (SELECT "linkId", count(*) AS "clicks" FROM "Click" WHERE "trafficType" = 'HUMAN' GROUP BY 1) c ON c."linkId" = l."id"
+WHERE l."totalClicks" <> coalesce(d."clicks", 0) OR l."totalClicks" <> coalesce(c."clicks", 0);
+```
+
 ## How it works
 
 - `app/[code]/route.ts` answers short links: Redis first, then Postgres, then a `302`. The click is saved after the response, so visitors don't wait for it.
@@ -123,7 +149,8 @@ Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy ag
 - On a link with a click limit, bots and previews see a TapTrail page instead of the address. They use up no clicks, and nobody can pass the limit by pretending to be a bot.
 - `?via=` names the copy of a link that was opened: `/menu?via=whatsapp`. QR codes use `?via=qr`. Codes made before that still work and count as the plain link.
 - `lib/links/actions.ts` creates and changes links. Every query includes the owner, so nobody can reach another person's link.
-- `lib/clicks/record.ts` saves a click and its counters in one SQL statement.
+- `lib/clicks/record.ts` saves a click and its counters in one SQL statement. If that fails it tries again. Each visit has a random ID that can be saved only once, so a second try or a button pressed twice never counts double.
+- A browser that loads a link ahead of time gets a `503` instead of the address. It then asks again when the link is really opened, and that visit is counted.
 - `app/api/export/route.ts` streams CSV files. Cells that a spreadsheet would run as a formula are turned into plain text.
 - `lib/sentry/options.ts` sets up error reporting for server and browser. It turns off everything Sentry collects about people, and `lib/sentry/scrub.ts` takes email addresses, IP addresses and query strings out of the rest. In production, one request in ten is traced.
 - Unique visitors are counted with a keyed hash of link, day, IP address and browser. It changes every day, and the IP address itself is never stored.

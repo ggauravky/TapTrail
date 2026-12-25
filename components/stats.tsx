@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { DayStart } from "@/components/local-time";
 import { TrailChart } from "@/components/trail-chart";
+import { CLICK_BURST } from "@/lib/security/rate-limit";
 import type { Share, Stats } from "@/lib/stats/queries";
 import { change, RANGES, type Range } from "@/lib/stats/series";
 import { cn } from "cn";
@@ -83,7 +85,7 @@ export function ChartPanel({
   empty,
   className,
 }: {
-  stats: Pick<Stats, "series" | "clicks">;
+  stats: Pick<Stats, "series" | "clicks" | "skipped">;
   empty: { title: string; text: string };
   className?: string;
 }) {
@@ -100,6 +102,12 @@ export function ChartPanel({
           </div>
         ) : null}
       </div>
+      <p className="mt-3 text-sm text-pretty text-muted-foreground">
+        <DayStart />
+        {stats.skipped > 0
+          ? ` ${number.format(stats.skipped)} more ${stats.skipped === 1 ? "visit was" : "visits were"} left out, because more than ${CLICK_BURST} came from one network in a short time.`
+          : null}
+      </p>
       {stats.clicks > 0 ? (
         <details className="group mt-1">
           <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md text-sm font-semibold text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-9">
@@ -132,6 +140,8 @@ export function ChartPanel({
     </div>
   );
 }
+
+const percent = (part: number) => (part > 0 && part < 0.005 ? "<1%" : `${Math.round(part * 100)}%`);
 
 /** Ranked rows; the tint behind each one repeats the number beside it. */
 export function Breakdown({
@@ -173,7 +183,7 @@ export function Breakdown({
             )}
             <span className="relative font-semibold tabular-nums">{number.format(share.clicks)}</span>
             <span className="relative w-10 text-right text-sm text-muted-foreground tabular-nums">
-              {total > 0 ? `${Math.round((share.clicks / total) * 100)}%` : null}
+              {total > 0 ? percent(share.clicks / total) : null}
             </span>
           </li>
         ))}
@@ -182,10 +192,39 @@ export function Breakdown({
   );
 }
 
+const meanings = (many: boolean) => [
+  [
+    "Click",
+    "Someone was sent on to your address. Opening a link twice is two clicks. On a link with a password or a limit, it counts when they get through.",
+  ],
+  [
+    "Visitor",
+    `Clicks on the same day from the same network and browser are one visitor${many ? " for each link" : ""}. Someone who returns the next day counts again, and two people with the same phone on one Wi-Fi can count as one.`,
+  ],
+  [
+    "Bot",
+    "Search engines, link previews in chat apps, and pages a browser loads ahead of time. They are left out. A bot that pretends to be a browser can slip through.",
+  ],
+  ["Country", "Where the visitor’s internet address is registered. With a VPN, that is the country of the VPN."],
+  [
+    "Device, browser and system",
+    "What the browser says about itself. iPads often say they are a Mac, and apps such as Instagram show up as Safari or Chrome.",
+  ],
+] as const;
+
+/** The meaning of every number, once. The README repeats it for developers. */
 export const CountingNote = ({ many = false }: { many?: boolean }) => (
-  <p className="max-w-[75ch] text-sm text-muted-foreground">
-    Bots and link previews are left out. A visitor is counted once a day
-    {many ? " for each link" : ""}, so someone who returns the next day counts again. Days follow
-    UTC.
-  </p>
+  <details className="max-w-[75ch]">
+    <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-md text-sm font-semibold text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-9">
+      How clicks are counted
+    </summary>
+    <dl className="mt-2 space-y-3 text-pretty">
+      {meanings(many).map(([word, text]) => (
+        <div key={word}>
+          <dt className="font-semibold">{word}</dt>
+          <dd className="text-muted-foreground">{text}</dd>
+        </div>
+      ))}
+    </dl>
+  </details>
 );

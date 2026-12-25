@@ -55,7 +55,8 @@ function ExportForm({ linkId, onDone }: { linkId?: string; onDone: () => void })
         <Field name="to" label="Last day" type="date" min={from} value={to} onChange={(event) => setTo(event.target.value)} />
       </div>
       <p className="text-sm text-muted-foreground">
-        One row for each click, with its time, source, site, country and device. Days follow UTC.
+        One row for each click, with its time, source, site, country, device, browser and operating system. Days and
+        times are in UTC, like the chart.
       </p>
       {error ? (
         <p role="alert" className="text-destructive">

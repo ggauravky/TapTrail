@@ -3,7 +3,7 @@ import { after } from "next/server";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { readCache, writeCache, type CachedLink } from "@/lib/links/cache";
-import { allowed } from "@/lib/security/rate-limit";
+import { allowed, usedUp } from "@/lib/security/rate-limit";
 
 type Found = CachedLink | { limited: true };
 
@@ -33,7 +33,7 @@ export async function findLink(code: string, visitorKey: () => string): Promise<
   }
   if (cacheUp) {
     try {
-      if (!(await allowed("miss", visitorKey()))) return { limited: true };
+      if (await usedUp("miss", visitorKey())) return { limited: true };
     } catch (error) {
       cacheFailed("Lookup limit", error);
     }
@@ -54,6 +54,11 @@ export async function findLink(code: string, visitorKey: () => string): Promise<
   else if (row.guarded) link = { id: row.id, guarded: true };
   else link = { id: row.id, url: row.destination, expiresAt: row.expiresAt?.toISOString() ?? null };
 
+  // Only wrong guesses count. Many people on one network may open a real link at
+  // once, before the first of them has put it in the cache.
+  if (cacheUp && "missing" in link) {
+    await allowed("miss", visitorKey()).catch((error: unknown) => cacheFailed("Lookup limit", error));
+  }
   if (cacheUp) await writeCache(code, link).catch((error: unknown) => cacheFailed("Link cache write", error));
   return link;
 }

@@ -4,12 +4,12 @@ import { ChevronDown, Lock, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { RowActions, type LinkItem } from "@/components/link-actions";
+import { LocalDate } from "@/components/local-time";
 import { TrailMarker } from "@/components/trail-marker";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const number = new Intl.NumberFormat("en");
-const date = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const states = { all: "All", on: "On", off: "Off" };
 const stateNames = { on: null, blocked: "Disabled by TapTrail", off: "Off", expired: "Expired", full: "Limit reached" };
@@ -52,7 +52,7 @@ function Row({ link }: { link: LinkItem }) {
         ) : null}
       </div>
       <p className="hidden w-28 text-right text-sm text-muted-foreground lg:block">
-        {date.format(new Date(link.created))}
+        <LocalDate iso={link.created} />
       </p>
       <p className="shrink-0 text-right leading-tight font-bold tabular-nums sm:w-20">
         {number.format(link.clicks)}

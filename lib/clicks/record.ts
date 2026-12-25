@@ -1,15 +1,16 @@
 import "server-only";
-import type { Device, TrafficType } from "@/lib/clicks/classify";
+import type { Client, TrafficType } from "@/lib/clicks/classify";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { allowed } from "@/lib/security/rate-limit";
 import { utcDay, visitorHash } from "@/lib/security/visitor";
 
-export type ClickInput = {
+export type ClickInput = Client & {
+  /** Random, made once per visit. However often it is saved, it counts once. */
+  visitId: string;
   linkId: string;
   at: Date;
   traffic: TrafficType;
-  device: Device;
   country: string | null;
   referrerHost: string | null;
   source: string | null;
@@ -17,14 +18,40 @@ export type ClickInput = {
   agent: string;
 };
 
+/** Pauses between tries. Someone waiting for a page gets an answer within seconds. */
+const WHILE_WAITING = [150, 600];
+const IN_BACKGROUND = [300, 2_000, 10_000];
+
+/** Only for work that may run twice: an error does not say if the change was saved. */
+async function retry<T>(work: () => Promise<T>, pauses: number[]): Promise<T> {
+  for (const pause of pauses) {
+    try {
+      return await work();
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
+  return work();
+}
+
+/** A visit that was already counted, and where it led. */
+export async function countedVisit({ visitId, linkId }: Pick<ClickInput, "visitId" | "linkId">) {
+  const row = await db().click.findUnique({
+    where: { visitId, linkId, trafficType: "HUMAN" },
+    select: { clickedAt: true, link: { select: { destination: true } } },
+  });
+  return row && { at: row.clickedAt, destination: row.link.destination };
+}
+
 /**
  * Counts one visit and returns where it leads, or null when the link is off,
  * expired or used up. The rules are checked by the same UPDATE that adds the
  * click: parallel visits wait for each other on the row, so a limit of 100 lets
  * exactly 100 through. Everything is one statement, saved together or not at all.
+ * `redirected` visitors have already passed the rules, so only the link must exist.
  */
-export async function claimClick(click: ClickInput): Promise<string | null> {
-  const { linkId, at, device, country, referrerHost, source } = click;
+async function claimOnce(click: ClickInput, redirected: boolean): Promise<string | null> {
+  const { visitId, linkId, at, device, browser, os, country, referrerHost, source } = click;
   const day = utcDay(at);
   const hash = visitorHash(env().VISITOR_HASH_SECRET, {
     scope: linkId,
@@ -32,21 +59,26 @@ export async function claimClick(click: ClickInput): Promise<string | null> {
     ip: click.ip,
     agent: click.agent,
   });
+  // The same visit twice at one moment breaks the unique "visitId". That undoes
+  // the whole statement, and the next try finds the visit already counted.
   const rows = await db().$queryRaw<{ destination: string }[]>`
     WITH claim AS (
       UPDATE "Link" SET "totalClicks" = "totalClicks" + 1
       WHERE "id" = ${linkId}::uuid
-        AND "disabledAt" IS NULL
-        AND "blockedAt" IS NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM "User" WHERE "User"."id" = "Link"."ownerId" AND ("User"."blockedAt" IS NOT NULL OR "User"."deletedAt" IS NOT NULL)
-        )
-        AND ("expiresAt" IS NULL OR "expiresAt" > ${at}::timestamptz)
-        AND ("clickLimit" IS NULL OR "totalClicks" < "clickLimit")
+        AND NOT EXISTS (SELECT 1 FROM "Click" WHERE "visitId" = ${visitId}::uuid)
+        AND (${redirected}::boolean OR (
+          "disabledAt" IS NULL
+          AND "blockedAt" IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM "User" WHERE "User"."id" = "Link"."ownerId" AND ("User"."blockedAt" IS NOT NULL OR "User"."deletedAt" IS NOT NULL)
+          )
+          AND ("expiresAt" IS NULL OR "expiresAt" > ${at}::timestamptz)
+          AND ("clickLimit" IS NULL OR "totalClicks" < "clickLimit")
+        ))
       RETURNING "id", "destination"
     ), click AS (
-      INSERT INTO "Click" ("linkId", "clickedAt", "trafficType", "country", "device", "referrerHost", "source")
-      SELECT "id", ${at}::timestamptz, 'HUMAN', ${country}::text, ${device}::"Device", ${referrerHost}::text, ${source}::text
+      INSERT INTO "Click" ("visitId", "linkId", "clickedAt", "trafficType", "country", "device", "browser", "os", "referrerHost", "source")
+      SELECT ${visitId}::uuid, "id", ${at}::timestamptz, 'HUMAN', ${country}::text, ${device}::"Device", ${browser}::text, ${os}::text, ${referrerHost}::text, ${source}::text
       FROM claim
     ), visitor AS (
       INSERT INTO "DailyVisitor" ("linkId", "day", "visitorHash")
@@ -62,33 +94,55 @@ export async function claimClick(click: ClickInput): Promise<string | null> {
     )
     SELECT "destination" FROM claim
   `;
-  return rows[0]?.destination ?? null;
+  // Nothing was claimed: the link is closed, or an earlier try got through.
+  return rows[0]?.destination ?? (await countedVisit(click))?.destination ?? null;
 }
+
+export const claimClick = (click: ClickInput): Promise<string | null> =>
+  retry(() => claimOnce(click, false), WHILE_WAITING);
 
 /** For links without a limit: runs after the redirect, so visitors don't wait for it. */
 export async function recordClick(click: ClickInput): Promise<void> {
-  const { linkId, at, traffic, device, country, referrerHost, source } = click;
+  const { visitId, linkId, at, traffic, device, browser, os, country, referrerHost, source } = click;
+  const human = traffic === "HUMAN";
 
   // The limit ignores the browser name, which a script could change every time.
+  // Bots have their own, so they cannot use up the room of people beside them.
   const limitKey = visitorHash(env().VISITOR_HASH_SECRET, {
-    scope: `click:${linkId}`,
+    scope: `${human ? "click" : "bot"}:${linkId}`,
     day: utcDay(at),
     ip: click.ip,
     agent: "",
   });
-  if (!(await allowed("click", limitKey).catch(() => true))) return;
-
-  if (traffic === "HUMAN") {
-    await claimClick(click);
+  if (!(await allowed("click", limitKey).catch(() => true))) {
+    // Not tried again: without a visit of its own, it could be added twice.
+    if (human) await countSkipped(linkId, at);
     return;
   }
+
+  if (human) {
+    await retry(() => claimOnce(click, true), IN_BACKGROUND);
+    return;
+  }
+  await retry(
+    () => db().$executeRaw`
+      WITH click AS (
+        INSERT INTO "Click" ("visitId", "linkId", "clickedAt", "trafficType", "country", "device", "browser", "os", "referrerHost", "source")
+        VALUES (${visitId}::uuid, ${linkId}::uuid, ${at}::timestamptz, ${traffic}::"TrafficType", ${country}::text, ${device}::"Device", ${browser}::text, ${os}::text, ${referrerHost}::text, ${source}::text)
+        ON CONFLICT ("visitId") DO NOTHING
+        RETURNING "linkId"
+      )
+      INSERT INTO "DailyStat" ("linkId", "day", "bots")
+      SELECT "linkId", ${utcDay(at)}::date, 1 FROM click
+      ON CONFLICT ("linkId", "day") DO UPDATE SET "bots" = "DailyStat"."bots" + 1
+    `,
+    IN_BACKGROUND,
+  );
+}
+
+/** Keeps the number of visits left out by the limit, so the owner can see it. */
+async function countSkipped(linkId: string, at: Date): Promise<void> {
   await db().$executeRaw`
-    WITH click AS (
-      INSERT INTO "Click" ("linkId", "clickedAt", "trafficType", "country", "device", "referrerHost", "source")
-      VALUES (${linkId}::uuid, ${at}::timestamptz, ${traffic}::"TrafficType", ${country}::text, ${device}::"Device", ${referrerHost}::text, ${source}::text)
-    )
-    INSERT INTO "DailyStat" ("linkId", "day", "bots")
-    VALUES (${linkId}::uuid, ${utcDay(at)}::date, 1)
-    ON CONFLICT ("linkId", "day") DO UPDATE SET "bots" = "DailyStat"."bots" + 1
-  `;
+    INSERT INTO "DailyStat" ("linkId", "day", "skipped") VALUES (${linkId}::uuid, ${utcDay(at)}::date, 1)
+    ON CONFLICT ("linkId", "day") DO UPDATE SET "skipped" = "DailyStat"."skipped" + 1`;
 }

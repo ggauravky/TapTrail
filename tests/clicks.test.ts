@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryOf, deviceOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
+import { clientOf, countryOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
 import { clientIp, visitorHash } from "@/lib/security/visitor";
 import { fillDays, parseRange, rangeStart } from "@/lib/stats/series";
 
@@ -31,9 +31,26 @@ describe("traffic type", () => {
 
 describe("click details", () => {
   it("reads the device", () => {
-    expect(deviceOf(h({ "user-agent": CHROME }))).toBe("DESKTOP");
-    expect(deviceOf(h({ "user-agent": IPHONE }))).toBe("MOBILE");
-    expect(deviceOf(h({}))).toBe("OTHER");
+    expect(clientOf(h({ "user-agent": CHROME }))).toMatchObject({ device: "DESKTOP", browser: "Chrome" });
+    expect(clientOf(h({ "user-agent": IPHONE }))).toMatchObject({ device: "MOBILE", os: "iOS" });
+    expect(clientOf(h({}))).toEqual({ device: "OTHER", browser: "Other", os: "Other" });
+  });
+
+  it.each([
+    ["Windows NT 10.0; Win64; x64", "Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0", "Edge", "Windows"],
+    ["Linux; Android 10; K", "SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36", "Samsung Internet", "Android"],
+    ["iPhone; CPU iPhone OS 18_6 like Mac OS X", "CriOS/140.0.0.0 Mobile/15E148 Safari/604.1", "Chrome", "iOS"],
+    ["iPhone; CPU iPhone OS 18_6 like Mac OS X", "Mobile/22G86 Instagram 395.0.0.31.85", "Safari", "iOS"],
+    ["Macintosh; Intel Mac OS X 10_15_7", "Version/26.0 Safari/605.1.15", "Safari", "macOS"],
+    ["X11; CrOS x86_64 14541.0.0", "Chrome/140.0.0.0 Safari/537.36", "Chrome", "Chrome OS"],
+  ])("reads %s %s as %s on %s", (system, rest, browser, os) => {
+    const agent = `Mozilla/5.0 (${system}) AppleWebKit/537.36 (KHTML, like Gecko) ${rest}`;
+    expect(clientOf(h({ "user-agent": agent }))).toMatchObject({ browser, os });
+  });
+
+  it("keeps no text that a visitor made up", () => {
+    const made = clientOf(h({ "user-agent": "someone@example.com/1.0 (secret) x" }));
+    expect(made).toEqual({ device: "OTHER", browser: "Other", os: "Other" });
   });
   it("accepts only two-letter countries", () => {
     expect(countryOf(h({ "x-vercel-ip-country": "in" }))).toBe("IN");

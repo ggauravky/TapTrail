@@ -5,7 +5,7 @@ import { sourceName } from "@/lib/links/source";
 import { shortUrl } from "@/lib/links/short-url";
 
 const PAGE = 2000;
-const HEADER = ["Time (UTC)", "Short link", "Leads to", "Tags", "Source", "Where from", "Country", "Device"];
+const HEADER = ["Time (UTC)", "Short link", "Leads to", "Tags", "Source", "Where from", "Country", "Device", "Browser", "Operating system"];
 const devices = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
 
 /**
@@ -45,7 +45,7 @@ export async function* clickRows(
         },
         orderBy: [{ clickedAt: "asc" }, { id: "asc" }],
         take: PAGE,
-        select: { id: true, clickedAt: true, country: true, device: true, referrerHost: true, source: true },
+        select: { id: true, clickedAt: true, country: true, device: true, browser: true, os: true, referrerHost: true, source: true },
       });
       if (page.length > 0) {
         yield page
@@ -57,6 +57,8 @@ export async function* clickRows(
               click.referrerHost,
               click.country,
               devices[click.device],
+              click.browser,
+              click.os,
             ]),
           )
           .join("");

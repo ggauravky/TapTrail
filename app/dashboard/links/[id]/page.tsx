@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
 import { LinkToolbar } from "@/components/link-actions";
 import { StatsSkeleton } from "@/components/links-states";
-import { LocalTime } from "@/components/local-time";
+import { LocalDate, LocalTime } from "@/components/local-time";
 import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
 import { markActive } from "@/lib/activity";
@@ -25,7 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const number = new Intl.NumberFormat("en");
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 const notices = {
   blocked: {
@@ -146,7 +145,7 @@ async function LinkDetail({ params, searchParams }: Props) {
             { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.before.clicks, range) },
             { label: "Unique visitors", value: number.format(stats.visitors), note: trend(stats.visitors, stats.before.visitors, range) },
             busiest(stats),
-            { label: "All clicks", value: number.format(link.clicks), note: `Since ${date.format(row.createdAt)}` },
+            { label: "All clicks", value: number.format(link.clicks), note: <>Since <LocalDate iso={row.createdAt.toISOString()} /></> },
           ]}
         />
         <ChartPanel
@@ -168,6 +167,8 @@ async function LinkDetail({ params, searchParams }: Props) {
           <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
           <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
           <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
+          <Breakdown title="Browsers" shares={stats.browsers} total={stats.clicks} />
+          <Breakdown title="Operating systems" shares={stats.systems} total={stats.clicks} />
         </div>
         <CountingNote />
       </section>

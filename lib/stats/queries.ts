@@ -3,12 +3,14 @@ import { io } from "next/cache";
 import { db } from "@/lib/db";
 import { getOwnLink } from "@/lib/links/queries";
 import { sourceName } from "@/lib/links/source";
-import { fillDays, rangeStart, type Range } from "@/lib/stats/series";
+import { fillDays, rangeStart, type Day, type Range } from "@/lib/stats/series";
 
 export type Share = { label: string; clicks: number; href?: string };
 const TOP = 6;
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+/** Clicks from before browsers were saved have none. That is not the same as an unusual one. */
+const recorded = (name: string | null) => name ?? "Not recorded";
 const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
 
 /** Whose clicks to read: one link, or every link of one owner. */
@@ -21,15 +23,17 @@ async function readStats(scope: Scope, range: Range) {
   const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };
   const top = { _count: { _all: true as const }, orderBy: { _count: { id: "desc" as const } } };
 
-  const [days, countries, devices, referrers, sources, perLink] = await Promise.all([
+  const [days, countries, devices, browsers, systems, referrers, sources, perLink] = await Promise.all([
     // Twice the range, so the period before can be compared.
     db().dailyStat.groupBy({
       by: ["day"],
       where: { ...scope, day: { gte: rangeStart(today, range * 2) } },
-      _sum: { clicks: true, visitors: true },
+      _sum: { clicks: true, visitors: true, skipped: true },
     }),
     db().click.groupBy({ by: ["country"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["device"], where: clicked, ...top }),
+    db().click.groupBy({ by: ["browser"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["os"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["source"], where: clicked, ...top, take: TOP }),
     db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start }, clicks: { gt: 0 } } }),
@@ -39,9 +43,10 @@ async function readStats(scope: Scope, range: Range) {
     day: row.day.toISOString().slice(0, 10),
     clicks: row._sum.clicks ?? 0,
     visitors: row._sum.visitors ?? 0,
+    skipped: row._sum.skipped ?? 0,
   }));
   const firstDay = start.toISOString().slice(0, 10);
-  const total = (part: typeof rows, key: "clicks" | "visitors") =>
+  const total = (part: Day[], key: "clicks" | "visitors") =>
     part.reduce((sum, day) => sum + day[key], 0);
   const before = rows.filter((row) => row.day < firstDay);
   const series = fillDays(rows, start, range);
@@ -50,6 +55,8 @@ async function readStats(scope: Scope, range: Range) {
     series,
     clicks: total(series, "clicks"),
     visitors: total(series, "visitors"),
+    /** Left out by the limit per network, see recordClick(). */
+    skipped: rows.reduce((sum, row) => sum + (row.day < firstDay ? 0 : row.skipped), 0),
     linksClicked: perLink.length,
     before: { clicks: total(before, "clicks"), visitors: total(before, "visitors") },
     countries: countries.map((row): Share => ({
@@ -60,6 +67,8 @@ async function readStats(scope: Scope, range: Range) {
       label: deviceNames[row.device],
       clicks: row._count._all,
     })),
+    browsers: browsers.map((row): Share => ({ label: recorded(row.browser), clicks: row._count._all })),
+    systems: systems.map((row): Share => ({ label: recorded(row.os), clicks: row._count._all })),
     referrers: referrers.map((row): Share => ({
       label: row.referrerHost ?? "Direct or unknown",
       clicks: row._count._all,

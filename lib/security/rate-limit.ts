@@ -11,10 +11,8 @@ const rules = {
   uncheckedDay: [30, "1 d"],
   /** Edits, and turning links on or off, per user. */
   change: [60, "1 m"],
-  /** Lookups that miss the cache, per visitor: slows down code guessing. */
+  /** Addresses that lead nowhere, per network: slows down code guessing. */
   miss: [60, "1 m"],
-  /** Stored clicks per IP and link: stops inflated numbers, with room for shared networks. */
-  click: [60, "1 m"],
   /** Password tries per visitor and link. The right password starts the count again. */
   password: [10, "10 m"],
   /** CSV downloads per user. */
@@ -28,16 +26,27 @@ const rules = {
   uncheckedReports: [20, "1 h"],
 } as const;
 
+/**
+ * Counted clicks per network and link. A campus or a mobile network shares one
+ * address, and its phones often send the same browser name, so a whole lecture
+ * hall may arrive at once. After such a burst, 60 a minute are counted: a script
+ * that never stops gets no more than that.
+ */
+export const CLICK_BURST = 500;
+const clicks = () => Ratelimit.tokenBucket(1, "1 s", CLICK_BURST);
+
 const limiters = new Map<string, Ratelimit>();
 
-function limiter(rule: keyof typeof rules): Ratelimit {
+type Rule = keyof typeof rules | "click";
+
+function limiter(rule: Rule): Ratelimit {
   let found = limiters.get(rule);
   if (!found) {
-    const [tokens, window] = rules[rule];
     found = new Ratelimit({
       redis: redis(),
-      limiter: Ratelimit.slidingWindow(tokens, window),
-      prefix: redisKey(`limit:${rule}`),
+      limiter: rule === "click" ? clicks() : Ratelimit.slidingWindow(rules[rule][0], rules[rule][1]),
+      // The old "click" keys hold another shape, so this limit has its own name.
+      prefix: redisKey(`limit:${rule === "click" ? "burst" : rule}`),
       analytics: false,
     });
     limiters.set(rule, found);
@@ -45,11 +54,16 @@ function limiter(rule: keyof typeof rules): Ratelimit {
   return found;
 }
 
+/** True once nothing is left. Asking uses up nothing. */
+export async function usedUp(rule: Rule, key: string): Promise<boolean> {
+  return (await limiter(rule).getRemaining(key)).remaining <= 0;
+}
+
 /** Throws when Redis is unreachable; each caller decides what that means. */
-export async function allowed(rule: keyof typeof rules, key: string): Promise<boolean> {
+export async function allowed(rule: Rule, key: string): Promise<boolean> {
   return (await limiter(rule).limit(key)).success;
 }
 
-export async function forget(rule: keyof typeof rules, key: string): Promise<void> {
+export async function forget(rule: Rule, key: string): Promise<void> {
   await limiter(rule).resetUsedTokens(key);
 }

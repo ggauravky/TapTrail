@@ -22,6 +22,10 @@ vi.mock("@/lib/security/rate-limit", () => ({
     if (redisState.down) throw new Error("ERR max requests limit exceeded");
     return true;
   },
+  usedUp: async () => {
+    if (redisState.down) throw new Error("ERR max requests limit exceeded");
+    return false;
+  },
   forget: async () => {},
 }));
 vi.mock("@/lib/redis", async (load) => {

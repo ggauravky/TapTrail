@@ -140,7 +140,7 @@ describe("CSV", () => {
 
 describe("visitor page", () => {
   it("escapes what it is given", () => {
-    const html = visitorPage("T", "t", { password: true, button: "Go", error: "<i>", from: '"><script>x' });
+    const html = visitorPage("T", "t", { password: true, button: "Go", error: "<i>", visitId: "x", from: '"><script>x' });
     expect(html).not.toContain("<script>x");
     expect(html).not.toContain("<i>");
   });

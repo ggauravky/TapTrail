@@ -78,7 +78,7 @@ async function readOverview(range: Range) {
     db().dailyStat.groupBy({
       by: ["day"],
       where: { day: { gte: rangeStart(now, range * 2) } },
-      _sum: { clicks: true, visitors: true, bots: true },
+      _sum: { clicks: true, visitors: true, bots: true, skipped: true },
     }),
     db().link.groupBy({
       by: ["host"],
@@ -96,11 +96,12 @@ async function readOverview(range: Range) {
     clicks: row._sum.clicks ?? 0,
     visitors: row._sum.visitors ?? 0,
     bots: row._sum.bots ?? 0,
+    skipped: row._sum.skipped ?? 0,
   }));
   const firstDay = start.toISOString().slice(0, 10);
   const today = rows.find((row) => row.day === now.toISOString().slice(0, 10));
   const inRange = rows.filter((row) => row.day >= firstDay);
-  const sum = (part: typeof rows, key: "clicks" | "bots") => part.reduce((total, row) => total + row[key], 0);
+  const sum = (part: typeof rows, key: "clicks" | "bots" | "skipped") => part.reduce((total, row) => total + row[key], 0);
 
   return {
     at: now.toISOString(),
@@ -112,6 +113,7 @@ async function readOverview(range: Range) {
     clicks: sum(inRange, "clicks"),
     clicksBefore: sum(rows.filter((row) => row.day < firstDay), "clicks"),
     bots: sum(inRange, "bots"),
+    skipped: sum(inRange, "skipped"),
     series: fillDays(
       inRange.map(({ day, clicks, visitors }) => ({ day, clicks, visitors })),
       start,
