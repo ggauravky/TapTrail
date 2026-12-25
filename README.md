@@ -17,8 +17,8 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
 - **Tags and search** to find links by name, address or tag.
-- **CSV export** of one link or all of them, for any period, without IP addresses or visitor hashes.
-- **Click stats.** Clicks and unique visitors by day, with country, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
+- **CSV export** of one link or all of them, for any period: every click, or totals per day. Without IP addresses or visitor hashes.
+- **Click stats.** Clicks and unique visitors by day, with country, region, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
 - **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
 - **Safe destinations.** Links cannot lead to TapTrail itself, private networks or fake copies of well-known sites. Doubtful ones need a confirmation and go to the report queue.
@@ -68,6 +68,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `CLERK_WEBHOOK_SIGNING_SECRET` | Optional. Stops the links of deleted accounts, see [Deleted accounts](#deleted-accounts) |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
+   | `CRON_SECRET` | Only in Vercel. Any random text of 32 characters or more, see [Daily check](#daily-check) |
    | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent |
    | `SENTRY_AUTH_TOKEN` | Optional, only in Vercel. Uploads source maps, so errors point to the real code |
    | `ADMIN_EMAILS` | Addresses of the admins, separated by commas. Empty means nobody is an admin |
@@ -103,6 +104,16 @@ When someone deletes their account, Clerk tells TapTrail and all their links sto
 
 TapTrail checks the signature of every message. If something fails, Clerk sends the message again later. Accounts deleted before the endpoint existed are not covered.
 
+## Daily check
+
+Every night at about 01:30 UTC, Vercel calls `/api/cron/daily`. It works on finished days:
+
+1. It compares all counts with each other: rows with daily totals, visitor codes with daily visitors, and daily totals with each link's total. Differences go to Sentry as `ClickCountMismatch`. It never changes a count.
+2. It marks clicks that arrive like clockwork as possibly automated.
+3. It erases the network codes that step 2 needs before they are 7 days old. Clicks stay.
+
+To turn it on, add `CRON_SECRET` in Vercel for Production and deploy again. Without it, every call gets a `401`, nothing is checked, and no network codes are saved. To run it by hand, open the project's Cron Jobs settings in Vercel and press Run.
+
 ## Admin panel
 
 Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy again. Never commit it. Sign in with that address at `/sign-in` and you land on `/admin`. Everyone else, signed in or not, gets a 404 there.
@@ -122,10 +133,11 @@ Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy ag
 | Word | Meaning | What is approximate |
 | --- | --- | --- |
 | Click | Someone was sent on to the address. Opening a link twice, or refreshing the short address, is two clicks. With a password or a click limit, it counts when they get through | Your own visits count too. Counting happens on the server, so ad blockers and private windows change nothing. A visit without a connection never arrives |
-| Visitor | Clicks on the same day (UTC) from the same IP address and browser, per link. Someone who returns the next day counts again | Two people with the same phone on one Wi-Fi are one visitor. One person who changes from Wi-Fi to mobile data is two |
+| Daily unique visitor | Clicks on the same day (UTC) from the same IP address and browser, per link. Someone who returns the next day counts again, so days are averaged and never shown as a number of people | Two people with the same phone on one Wi-Fi are one visitor. One person who changes from Wi-Fi to mobile data is two |
 | Bot | Search engines, link previews in chat apps, `HEAD` requests, and pages a browser loads ahead of time. Never part of clicks | A bot that pretends to be a browser counts as a click |
-| Country | From the IP address, read by Vercel. "Unknown" when it cannot tell | A VPN shows its own country |
-| Device, browser, system | From the name the browser sends. Unusual names are "Other", clicks from before this was saved are "Not recorded" | iPads often say they are a Mac, and apps such as Instagram show up as Safari or Chrome |
+| Country, region | From the IP address, read by Vercel. "Unknown" when it cannot tell, and for clicks from before regions were saved | Mobile networks are often placed in another region. A VPN shows its own country |
+| Possibly automated | At least 21 clicks in a row from one network and browser, with almost equal pauses. Marked once a day, still part of clicks | A program with random pauses is missed. A busy campus is not marked for being busy |
+| Device, browser, system | From the hints and the name the browser sends. Unusual names are "Other", clicks from before this was saved are "Not recorded" | iPads often say they are a Mac, and apps such as Instagram show up as Safari or Chrome |
 | Left out | Clicks over the limit for one network: 500 at once per link, then one more each second. The visitor still gets through. Shown under the chart | |
 
 Days run from midnight to midnight UTC everywhere: totals, chart, lists and CSV. The dashboard shows when that is in your own time.
@@ -147,6 +159,7 @@ WHERE l."totalClicks" <> coalesce(d."clicks", 0) OR l."totalClicks" <> coalesce(
 - `app/[code]/route.ts` answers short links: Redis first, then Postgres, then a `302`. The click is saved after the response, so visitors don't wait for it.
 - Links with a password or a click limit are never answered from Redis. Postgres checks the rules and counts the click in one `UPDATE`, and only then is the address sent.
 - On a link with a click limit, bots and previews see a TapTrail page instead of the address. They use up no clicks, and nobody can pass the limit by pretending to be a bot.
+- `lib/clicks/classify.ts` reads what a request says about itself, without waiting for anything. Browser hints (`Sec-CH-UA`) come first, then the user agent.
 - `?via=` names the copy of a link that was opened: `/menu?via=whatsapp`. QR codes use `?via=qr`. Codes made before that still work and count as the plain link.
 - `lib/links/actions.ts` creates and changes links. Every query includes the owner, so nobody can reach another person's link.
 - `lib/clicks/record.ts` saves a click and its counters in one SQL statement. If that fails it tries again. Each visit has a random ID that can be saved only once, so a second try or a button pressed twice never counts double.

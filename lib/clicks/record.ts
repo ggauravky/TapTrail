@@ -1,17 +1,16 @@
 import "server-only";
-import type { Client, TrafficType } from "@/lib/clicks/classify";
+import type { Client, Place, TrafficType } from "@/lib/clicks/classify";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { allowed } from "@/lib/security/rate-limit";
 import { utcDay, visitorHash } from "@/lib/security/visitor";
 
-export type ClickInput = Client & {
+export type ClickInput = Client & Place & {
   /** Random, made once per visit. However often it is saved, it counts once. */
   visitId: string;
   linkId: string;
   at: Date;
   traffic: TrafficType;
-  country: string | null;
   referrerHost: string | null;
   source: string | null;
   ip: string;
@@ -51,7 +50,7 @@ export async function countedVisit({ visitId, linkId }: Pick<ClickInput, "visitI
  * `redirected` visitors have already passed the rules, so only the link must exist.
  */
 async function claimOnce(click: ClickInput, redirected: boolean): Promise<string | null> {
-  const { visitId, linkId, at, device, browser, os, country, referrerHost, source } = click;
+  const { visitId, linkId, at, device, browser, os, country, region, referrerHost, source } = click;
   const day = utcDay(at);
   const hash = visitorHash(env().VISITOR_HASH_SECRET, {
     scope: linkId,
@@ -59,6 +58,10 @@ async function claimOnce(click: ClickInput, redirected: boolean): Promise<string
     ip: click.ip,
     agent: click.agent,
   });
+  // Only kept when the daily job is on, because nothing else would erase it.
+  const network = env().CRON_SECRET
+    ? visitorHash(env().VISITOR_HASH_SECRET, { scope: `network:${linkId}`, day, ip: click.ip, agent: "" })
+    : null;
   // The same visit twice at one moment breaks the unique "visitId". That undoes
   // the whole statement, and the next try finds the visit already counted.
   const rows = await db().$queryRaw<{ destination: string }[]>`
@@ -77,8 +80,8 @@ async function claimOnce(click: ClickInput, redirected: boolean): Promise<string
         ))
       RETURNING "id", "destination"
     ), click AS (
-      INSERT INTO "Click" ("visitId", "linkId", "clickedAt", "trafficType", "country", "device", "browser", "os", "referrerHost", "source")
-      SELECT ${visitId}::uuid, "id", ${at}::timestamptz, 'HUMAN', ${country}::text, ${device}::"Device", ${browser}::text, ${os}::text, ${referrerHost}::text, ${source}::text
+      INSERT INTO "Click" ("visitId", "linkId", "clickedAt", "trafficType", "country", "region", "device", "browser", "os", "referrerHost", "source", "networkHash")
+      SELECT ${visitId}::uuid, "id", ${at}::timestamptz, 'HUMAN', ${country}::text, ${region}::text, ${device}::"Device", ${browser}::text, ${os}::text, ${referrerHost}::text, ${source}::text, ${network}::text
       FROM claim
     ), visitor AS (
       INSERT INTO "DailyVisitor" ("linkId", "day", "visitorHash")
@@ -103,7 +106,7 @@ export const claimClick = (click: ClickInput): Promise<string | null> =>
 
 /** For links without a limit: runs after the redirect, so visitors don't wait for it. */
 export async function recordClick(click: ClickInput): Promise<void> {
-  const { visitId, linkId, at, traffic, device, browser, os, country, referrerHost, source } = click;
+  const { visitId, linkId, at, traffic, device, browser, os, country, region, referrerHost, source } = click;
   const human = traffic === "HUMAN";
 
   // The limit ignores the browser name, which a script could change every time.
@@ -127,8 +130,8 @@ export async function recordClick(click: ClickInput): Promise<void> {
   await retry(
     () => db().$executeRaw`
       WITH click AS (
-        INSERT INTO "Click" ("visitId", "linkId", "clickedAt", "trafficType", "country", "device", "browser", "os", "referrerHost", "source")
-        VALUES (${visitId}::uuid, ${linkId}::uuid, ${at}::timestamptz, ${traffic}::"TrafficType", ${country}::text, ${device}::"Device", ${browser}::text, ${os}::text, ${referrerHost}::text, ${source}::text)
+        INSERT INTO "Click" ("visitId", "linkId", "clickedAt", "trafficType", "country", "region", "device", "browser", "os", "referrerHost", "source")
+        VALUES (${visitId}::uuid, ${linkId}::uuid, ${at}::timestamptz, ${traffic}::"TrafficType", ${country}::text, ${region}::text, ${device}::"Device", ${browser}::text, ${os}::text, ${referrerHost}::text, ${source}::text)
         ON CONFLICT ("visitId") DO NOTHING
         RETURNING "linkId"
       )

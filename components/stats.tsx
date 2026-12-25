@@ -51,16 +51,18 @@ export function trend(now: number, before: number, range: Range): string {
   return `${percent > 0 ? "+" : "−"}${number.format(Math.abs(percent))}% on the ${range} days before`;
 }
 
-export function busiest(stats: Stats): Stat {
-  const day = stats.series.reduce((best, next) => (next.clicks > best.clicks ? next : best));
-  return day.clicks === 0
-    ? { label: "Busiest day", value: "None yet" }
-    : {
-        label: "Busiest day",
-        value: new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(day.day)),
-        note: `${number.format(day.clicks)} ${day.clicks === 1 ? "click" : "clicks"}`,
-      };
-}
+const oneDecimal = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+/** The three counts, the same on every page. `many` when they cover several links. */
+export const counts = (stats: Stats, range: Range, many = false): Stat[] => [
+  { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.clicksBefore, range) },
+  {
+    label: "Daily unique visitors",
+    value: oneDecimal.format(stats.visitorsPerDay),
+    note: `Average of days with clicks${many ? ", per link" : ""}`,
+  },
+  { label: "Bot visits", value: number.format(stats.bots), note: "Not part of clicks" },
+];
 
 export function RangePicker({ path, range }: { path: string; range: Range }) {
   return (
@@ -85,7 +87,7 @@ export function ChartPanel({
   empty,
   className,
 }: {
-  stats: Pick<Stats, "series" | "clicks" | "skipped">;
+  stats: Pick<Stats, "series" | "clicks" | "skipped"> & Partial<Pick<Stats, "automated">>;
   empty: { title: string; text: string };
   className?: string;
 }) {
@@ -107,6 +109,9 @@ export function ChartPanel({
         {stats.skipped > 0
           ? ` ${number.format(stats.skipped)} more ${stats.skipped === 1 ? "visit was" : "visits were"} left out, because more than ${CLICK_BURST} came from one network in a short time.`
           : null}
+        {stats.automated
+          ? ` ${number.format(stats.automated)} ${stats.automated === 1 ? "click is" : "clicks are"} possibly automated, but still counted.`
+          : null}
       </p>
       {stats.clicks > 0 ? (
         <details className="group mt-1">
@@ -116,12 +121,12 @@ export function ChartPanel({
           </summary>
           <div className="mt-2 max-h-80 overflow-auto rounded-lg border">
             <table className="w-full text-left tabular-nums">
-              <caption className="sr-only">Clicks and unique visitors per day</caption>
+              <caption className="sr-only">Clicks and daily unique visitors</caption>
               <thead className="sticky top-0 bg-muted text-sm">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-semibold">Day</th>
                   <th scope="col" className="px-4 py-2 text-right font-semibold">Clicks</th>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">Unique visitors</th>
+                  <th scope="col" className="px-4 py-2 text-right font-semibold">Daily unique visitors</th>
                 </tr>
               </thead>
               <tbody>
@@ -199,13 +204,20 @@ const meanings = (many: boolean) => [
   ],
   [
     "Visitor",
-    `Clicks on the same day from the same network and browser are one visitor${many ? " for each link" : ""}. Someone who returns the next day counts again, and two people with the same phone on one Wi-Fi can count as one.`,
+    `Clicks on the same day from the same network and browser are one visitor${many ? " for each link" : ""}. Someone who returns the next day counts again, so days cannot be added up to a number of people. Two people with the same phone on one Wi-Fi can count as one.`,
   ],
   [
     "Bot",
     "Search engines, link previews in chat apps, and pages a browser loads ahead of time. They are left out. A bot that pretends to be a browser can slip through.",
   ],
-  ["Country", "Where the visitor’s internet address is registered. With a VPN, that is the country of the VPN."],
+  [
+    "Possibly automated",
+    "Many clicks in a row from one network and browser, with almost equal pauses between them. Checked once a day for finished days. It is a guess, so these clicks still count.",
+  ],
+  [
+    "Country and region",
+    "Where the visitor’s internet address is registered. This is approximate: mobile networks are often placed in another region, and a VPN shows its own country. Clicks from before regions were saved are “Unknown”.",
+  ],
   [
     "Device, browser and system",
     "What the browser says about itself. iPads often say they are a Mac, and apps such as Instagram show up as Safari or Chrome.",

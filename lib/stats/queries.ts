@@ -3,12 +3,14 @@ import { io } from "next/cache";
 import { db } from "@/lib/db";
 import { getOwnLink } from "@/lib/links/queries";
 import { sourceName } from "@/lib/links/source";
-import { fillDays, rangeStart, type Day, type Range } from "@/lib/stats/series";
+import { regionName } from "@/lib/stats/regions";
+import { fillDays, rangeStart, type Range } from "@/lib/stats/series";
 
 export type Share = { label: string; clicks: number; href?: string };
 const TOP = 6;
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
+const countryName = (code: string | null) => (code ? (countryNames.of(code) ?? code) : "Unknown");
 /** Clicks from before browsers were saved have none. That is not the same as an unusual one. */
 const recorded = (name: string | null) => name ?? "Not recorded";
 const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
@@ -23,19 +25,21 @@ async function readStats(scope: Scope, range: Range) {
   const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };
   const top = { _count: { _all: true as const }, orderBy: { _count: { id: "desc" as const } } };
 
-  const [days, countries, devices, browsers, systems, referrers, sources, perLink] = await Promise.all([
+  const [days, countries, regions, devices, browsers, systems, referrers, sources, automated, perLink] = await Promise.all([
     // Twice the range, so the period before can be compared.
     db().dailyStat.groupBy({
       by: ["day"],
       where: { ...scope, day: { gte: rangeStart(today, range * 2) } },
-      _sum: { clicks: true, visitors: true, skipped: true },
+      _sum: { clicks: true, visitors: true, bots: true, skipped: true },
     }),
     db().click.groupBy({ by: ["country"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["country", "region"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["device"], where: clicked, ...top }),
     db().click.groupBy({ by: ["browser"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["os"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
     db().click.groupBy({ by: ["source"], where: clicked, ...top, take: TOP }),
+    db().click.count({ where: { ...clicked, automated: true } }),
     db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start }, clicks: { gt: 0 } } }),
   ]);
 
@@ -43,24 +47,37 @@ async function readStats(scope: Scope, range: Range) {
     day: row.day.toISOString().slice(0, 10),
     clicks: row._sum.clicks ?? 0,
     visitors: row._sum.visitors ?? 0,
+    bots: row._sum.bots ?? 0,
     skipped: row._sum.skipped ?? 0,
   }));
   const firstDay = start.toISOString().slice(0, 10);
-  const total = (part: Day[], key: "clicks" | "visitors") =>
+  const inRange = rows.filter((row) => row.day >= firstDay);
+  const total = (part: typeof rows, key: "clicks" | "visitors" | "bots" | "skipped") =>
     part.reduce((sum, day) => sum + day[key], 0);
-  const before = rows.filter((row) => row.day < firstDay);
+  const busyDays = inRange.filter((row) => row.visitors > 0).length;
   const series = fillDays(rows, start, range);
 
   return {
     series,
-    clicks: total(series, "clicks"),
-    visitors: total(series, "visitors"),
+    clicks: total(inRange, "clicks"),
+    /**
+     * The average day with clicks. Someone who comes back the next day is a new
+     * visitor, so adding the days up would not give a number of people.
+     */
+    visitorsPerDay: busyDays === 0 ? 0 : total(inRange, "visitors") / busyDays,
+    bots: total(inRange, "bots"),
+    /** Part of clicks, marked by the daily job. */
+    automated,
     /** Left out by the limit per network, see recordClick(). */
-    skipped: rows.reduce((sum, row) => sum + (row.day < firstDay ? 0 : row.skipped), 0),
+    skipped: total(inRange, "skipped"),
     linksClicked: perLink.length,
-    before: { clicks: total(before, "clicks"), visitors: total(before, "visitors") },
+    clicksBefore: total(rows, "clicks") - total(inRange, "clicks"),
     countries: countries.map((row): Share => ({
-      label: row.country ? (countryNames.of(row.country) ?? row.country) : "Unknown",
+      label: countryName(row.country),
+      clicks: row._count._all,
+    })),
+    regions: regions.map((row): Share => ({
+      label: row.country ? `${regionName(row.country, row.region)}, ${countryName(row.country)}` : "Unknown",
       clicks: row._count._all,
     })),
     devices: devices.map((row): Share => ({

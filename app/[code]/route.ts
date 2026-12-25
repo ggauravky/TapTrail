@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { clientOf, countryOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
+import { clientOf, placeOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
 import { claimClick, countedVisit, recordClick, type ClickInput } from "@/lib/clicks/record";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -67,7 +67,7 @@ function visit(request: Request, linkId: string, at: Date): ClickInput {
     at,
     traffic: trafficType(method, headers),
     ...clientOf(headers),
-    country: countryOf(headers),
+    ...placeOf(headers),
     referrerHost: referrerHostOf(headers, env().NEXT_PUBLIC_APP_URL),
     source: toSource(new URL(url).searchParams.get(SOURCE_PARAM)),
     ip: clientIp(headers),

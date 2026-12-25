@@ -46,6 +46,10 @@ const browsers = new Map(
     "Yandex Browser",
     "HeyTap Browser",
     "Vivo Browser",
+    "WeChat",
+    "QQ Browser",
+    "Amazon Silk",
+    "NAVER Whale Browser",
   ].map((name) => [name, name]),
 )
   .set("Microsoft Edge", "Edge")
@@ -54,23 +58,84 @@ const browsers = new Map(
   .set("Miui", "Xiaomi Browser");
 const systems = new Set(["Windows", "macOS", "Linux", "Android", "iOS", "Chrome OS", "HarmonyOS"]);
 
+/** Names in Sec-CH-UA. Browsers built on Chrome list their own name beside "Chromium". */
+const brands = new Map([
+  ["Google Chrome", "Chrome"],
+  ["Chromium", "Chromium"],
+  ["Microsoft Edge", "Edge"],
+  ["Brave", "Brave"],
+  ["Opera", "Opera"],
+  ["Vivaldi", "Vivaldi"],
+  ["Samsung Internet", "Samsung Internet"],
+  ["DuckDuckGo", "DuckDuckGo"],
+  ["Yandex", "Yandex Browser"],
+  ["YaBrowser", "Yandex Browser"],
+]);
+/** Any browser on the same engine can be called one of these. */
+const general = new Set(["Chrome", "Chromium"]);
+/** Never built on Chrome, so beside a hint one of these is a made-up user agent. */
+const otherEngines = new Set(["Safari", "Firefox", "Internet Explorer"]);
+const HINT_MAX = 512;
+
+/**
+ * The browser named by Sec-CH-UA, or null without a usable name. Chrome adds a
+ * fake brand such as "Not;A=Brand" with changing punctuation, so only letters count.
+ */
+function hintedBrowser(headers: Headers): string | null {
+  const hint = headers.get("sec-ch-ua")?.slice(0, HINT_MAX);
+  if (!hint) return null;
+  const names = Array.from(hint.matchAll(/"([^"]*)"\s*;\s*v=/g), (match) => match[1]).filter(
+    (name) => !/^nota?brand$/i.test(name.replace(/[^a-z]/gi, "")),
+  );
+  const known = names.flatMap((name) => brands.get(name) ?? []);
+  const own = known.find((name) => !general.has(name));
+  if (own) return own;
+  if (known.includes("Chrome")) return "Chrome";
+  // Beside a name nobody knows, "Chromium" is only the engine.
+  return known.length === names.length ? (known[0] ?? null) : null;
+}
+
+function hintedSystem(headers: Headers): string | null {
+  const name = headers.get("sec-ch-ua-platform")?.slice(0, HINT_MAX).replace(/"/g, "").trim();
+  if (name === "Chromium OS") return "Chrome OS";
+  return name && systems.has(name) ? name : null;
+}
+
 export type Client = { device: Device; browser: string; os: string };
 
-/** What the browser says about itself. Unknown names become "Other". */
+/**
+ * What the browser says about itself: its hints first, then its user agent.
+ * Unknown names become "Other". Safari and Firefox send no hints.
+ */
 export function clientOf(headers: Headers): Client {
   const agent = headers.get("user-agent");
   if (!agent) return { device: "OTHER", browser: "Other", os: "Other" };
-  const { platform, browser, os } = Bowser.parse(agent);
+  const parsed = Bowser.parse(agent);
+  const browser = browsers.get(parsed.browser.name ?? "") ?? null;
+  const os = parsed.os.name && systems.has(parsed.os.name) ? parsed.os.name : null;
+
+  const hinted = hintedBrowser(headers);
+  // The user agent can be more exact than a hint that only says "Chrome".
+  const exact = browser !== null && !general.has(browser) && !otherEngines.has(browser);
   return {
-    device: devices.get(platform.type) ?? "OTHER",
-    browser: browsers.get(browser.name ?? "") ?? "Other",
-    os: os.name && systems.has(os.name) ? os.name : "Other",
+    device: devices.get(parsed.platform.type) ?? "OTHER",
+    browser: (hinted && general.has(hinted) && exact ? browser : (hinted ?? browser)) ?? "Other",
+    // HarmonyOS phones call themselves Android in the hint.
+    os: (os === "HarmonyOS" ? os : (hintedSystem(headers) ?? os)) ?? "Other",
   };
 }
 
-export function countryOf(headers: Headers): string | null {
-  const country = headers.get("x-vercel-ip-country")?.toUpperCase();
-  return country && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : null;
+export type Place = { country: string | null; region: string | null };
+
+/**
+ * Where Vercel places the address. A region code means nothing without its
+ * country: "WA" is Washington in the US and Western Australia in Australia.
+ */
+export function placeOf(headers: Headers): Place {
+  const country = headers.get("x-vercel-ip-country")?.toUpperCase() ?? "";
+  if (!/^[A-Z]{2}$/.test(country) || country === "XX") return { country: null, region: null };
+  const region = headers.get("x-vercel-ip-country-region")?.toUpperCase() ?? "";
+  return { country, region: /^[A-Z0-9]{1,3}$/.test(region) ? region : null };
 }
 
 /** Only the site name is kept; paths and queries can hold personal data. */

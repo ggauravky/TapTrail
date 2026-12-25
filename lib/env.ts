@@ -8,6 +8,8 @@ const schema = z.object({
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
   TURNSTILE_SECRET_KEY: z.string().min(1),
   VISITOR_HASH_SECRET: z.string().min(32),
+  /** Empty means the daily job is off: app/api/cron/daily. */
+  CRON_SECRET: z.string().default(""),
   /** Comma-separated. Empty means nobody is an admin. */
   ADMIN_EMAILS: z.string().default(""),
 });

@@ -61,6 +61,7 @@ const visit = (linkId: string, part: Partial<ClickInput> = {}): ClickInput => ({
   browser: "Chrome",
   os: "Windows",
   country: "IN",
+  region: "KA",
   referrerHost: null,
   source: null,
   ip: "203.0.113.1",
@@ -227,7 +228,7 @@ describe("days and details", () => {
 
   it("shows browser and system, and keeps old clicks without them", async () => {
     const { id } = await make();
-    await recordClick(visit(id, { browser: "Firefox", os: "Linux", country: null, device: "OTHER" }));
+    await recordClick(visit(id, { browser: "Firefox", os: "Linux", country: null, region: null, device: "OTHER" }));
     await recordClick(visit(id));
     await db().click.create({ data: { linkId: id, trafficType: "HUMAN", device: "MOBILE" } });
     const stats = await getStats(owner, id, 7);
@@ -235,12 +236,14 @@ describe("days and details", () => {
     expect(labels(stats?.browsers)).toEqual(["Chrome", "Firefox", "Not recorded"]);
     expect(labels(stats?.systems)).toEqual(["Linux", "Not recorded", "Windows"]);
     expect(labels(stats?.countries)).toEqual(["India", "Unknown"]);
+    expect(labels(stats?.regions)).toEqual(["Karnataka, India", "Unknown"]);
     const today = new Date(new Date().toISOString().slice(0, 10));
     let csv = "";
     for await (const part of clickRows(owner, id, { start: today, until: new Date(today.getTime() + 86_400_000) })) csv += part;
-    expect(csv).toContain('"Device","Browser","Operating system"\r\n');
-    expect(csv).toContain('"Other","Firefox","Linux"\r\n');
-    expect(csv).toContain('"Phone","",""\r\n');
+    expect(csv).toContain('"Browser","Operating system","Region (approximate)","Possibly automated"\r\n');
+    expect(csv).toContain('"Unknown","Other","Firefox","Linux","Unknown","No"\r\n');
+    expect(csv).toContain('"IN","Desktop","Chrome","Windows","Karnataka","No"\r\n');
+    expect(csv).toContain('"Phone","","","Unknown","No"\r\n');
   });
 
   it("adds up to the same number in the total, the chart and the lists", async () => {
@@ -248,10 +251,10 @@ describe("days and details", () => {
     await Promise.all(Array.from({ length: 12 }, (_, i) => recordClick(visit(link.id, { ip: `203.0.113.${i % 5}` }))));
     const stats = await getStats(owner, link.id, 7);
     const sum = (list: { clicks: number }[] = []) => list.reduce((total, item) => total + item.clicks, 0);
-    for (const list of [stats?.series, stats?.countries, stats?.devices, stats?.browsers, stats?.systems, stats?.sources]) {
+    for (const list of [stats?.series, stats?.countries, stats?.regions, stats?.devices, stats?.browsers, stats?.systems, stats?.sources]) {
       expect(sum(list)).toBe(12);
     }
-    expect(stats?.visitors).toBe(5);
+    expect(stats?.visitorsPerDay).toBe(5);
     const all = await getAllStats(owner, 7);
     expect(sum(all.series)).toBe(all.clicks);
   });

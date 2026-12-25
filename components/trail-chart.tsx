@@ -24,6 +24,7 @@ const swatch = "-mt-[0.2em] h-3 w-1.5 rounded-[2px]";
 export function TrailChart({ series, className }: { series: Day[]; className?: string }) {
   const [active, setActive] = useState<number | null>(null);
   const bars = toBars(series);
+  const weekly = bars[bars.length - 1].from !== bars[bars.length - 1].to;
   const highest = Math.max(...bars.map((bar) => bar.clicks));
   const ticks = axisTicks(highest);
   const top = ticks[ticks.length - 1];
@@ -37,7 +38,7 @@ export function TrailChart({ series, className }: { series: Day[]; className?: s
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className={cn(swatch, "bg-trail")} />
-          Unique visitors
+          {weekly ? "Daily unique visitors, added up" : "Unique visitors"}
         </span>
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className={cn(swatch, "bg-trail-soft")} />
@@ -125,7 +126,10 @@ export function TrailChart({ series, className }: { series: Day[]; className?: s
                 <p className="font-semibold">{dayName(shown)}</p>
                 <p className="text-muted-foreground">
                   {number.format(shown.clicks)} {shown.clicks === 1 ? "click" : "clicks"} from{" "}
-                  {number.format(shown.visitors)} {shown.visitors === 1 ? "visitor" : "visitors"}
+                  {number.format(shown.visitors)}{" "}
+                  {shown.from === shown.to
+                    ? shown.visitors === 1 ? "visitor" : "visitors"
+                    : "daily visitors, added up"}
                 </p>
               </div>
             ) : null}

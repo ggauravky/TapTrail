@@ -17,7 +17,8 @@ export default clerkMiddleware(
 );
 
 // Only pages that read the session. Short links (/[code]) must never pass
-// through Clerk: it would slow redirects and set cookies on visitors.
+// through Clerk: it would slow redirects and set cookies on visitors. The daily
+// job has a secret of its own.
 export const config = {
   matcher: [
     "/",
@@ -27,7 +28,7 @@ export const config = {
     "/report",
     "/sign-in/:path*",
     "/sign-up/:path*",
-    "/api/:path*",
+    "/api/((?!cron/).*)",
     "/__clerk/:path*",
   ],
 };

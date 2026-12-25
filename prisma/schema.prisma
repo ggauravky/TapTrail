@@ -82,6 +82,8 @@ model Click {
   clickedAt    DateTime    @default(now()) @db.Timestamptz(3)
   trafficType  TrafficType
   country      String?     @db.Char(2)
+  /// Second part of an ISO 3166-2 code, "KA" in IN-KA. Means nothing without its country.
+  region       String?     @db.VarChar(3)
   device       Device
   /// Names from lib/clicks/classify.ts. Empty on clicks from before they were saved.
   browser      String?     @db.VarChar(30)
@@ -91,6 +93,11 @@ model Click {
   source       String?     @db.VarChar(30)
   /// Random, one per visit: saving a visit again cannot count it twice.
   visitId      String?     @unique @db.Uuid
+  /// Keyed code of the network, for people only. Another one every day and for
+  /// every link. The daily job reads it, then empties it: lib/clicks/daily.ts.
+  networkHash  String?     @db.Char(43)
+  /// Possibly automated, set by the daily job. Still counted.
+  automated    Boolean     @default(false)
 
   link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
 

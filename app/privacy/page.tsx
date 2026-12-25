@@ -22,20 +22,27 @@ export default function PrivacyPage() {
       <LandingHeader />
       <main id="main" className="mx-auto w-full max-w-[70ch] flex-1 px-4 py-8 text-lg text-pretty sm:py-12">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Privacy</h1>
-        <p className="mt-2 text-muted-foreground">Last changed on December 25, 2026</p>
+        <p className="mt-2 text-muted-foreground">Last changed on December 26, 2026</p>
 
         <Section title="When you open a short link">
           <p>TapTrail sets no cookies on short links. For each visit it stores:</p>
           <ul>
             <li>the time, and whether it was a person, a bot or a link preview</li>
-            <li>the country, the kind of device, the names of the browser and operating system, and the site you came from</li>
+            <li>the country and an approximate state or region, the kind of device, the names of the browser and operating system, and the site you came from</li>
             <li>the label of the copy you opened, such as “QR code”</li>
             <li>a random number for the visit, so it is counted only once. It says nothing about you</li>
+            <li>
+              for up to 7 days, a code made from your IP address. Once a day, a check looks for clicks that a program may
+              have made and marks them. The code is then no longer needed and is erased
+            </li>
           </ul>
           <p>
+            The country and region come from your IP address. TapTrail does not look up your city or exact position.
+          </p>
+          <p>
             Your IP address is never stored in the database. To count visitors, TapTrail turns the IP address and
-            browser name into a code that cannot be turned back. It is different for every link and every day, so it
-            cannot follow you around. To stop abuse, similar codes are kept for a short time to count requests.
+            browser name into a code that cannot be turned back. This code and the one above are different for every
+            link and every day, so they cannot follow you around. To stop abuse, similar codes are kept for a short time to count requests.
           </p>
         </Section>
 

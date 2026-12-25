@@ -7,7 +7,7 @@ import { ExportButton } from "@/components/export-button";
 import { LinkToolbar } from "@/components/link-actions";
 import { StatsSkeleton } from "@/components/links-states";
 import { LocalDate, LocalTime } from "@/components/local-time";
-import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
+import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
 import { markActive } from "@/lib/activity";
 import { requireUserId } from "@/lib/auth";
@@ -142,9 +142,7 @@ async function LinkDetail({ params, searchParams }: Props) {
         </div>
         <StatStrip
           stats={[
-            { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.before.clicks, range) },
-            { label: "Unique visitors", value: number.format(stats.visitors), note: trend(stats.visitors, stats.before.visitors, range) },
-            busiest(stats),
+            ...counts(stats, range),
             { label: "All clicks", value: number.format(link.clicks), note: <>Since <LocalDate iso={row.createdAt.toISOString()} /></> },
           ]}
         />
@@ -166,6 +164,7 @@ async function LinkDetail({ params, searchParams }: Props) {
           <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
           <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
           <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
+          <Breakdown title="Regions (approximate)" shares={stats.regions} total={stats.clicks} />
           <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
           <Breakdown title="Browsers" shares={stats.browsers} total={stats.clicks} />
           <Breakdown title="Operating systems" shares={stats.systems} total={stats.clicks} />

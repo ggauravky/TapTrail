@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { DashboardSkeleton, NoLinks } from "@/components/links-states";
 import { LinksBrowser } from "@/components/links-browser";
-import { Breakdown, ChartPanel, StatStrip, trend } from "@/components/stats";
+import { Breakdown, ChartPanel, counts, StatStrip } from "@/components/stats";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUserId } from "@/lib/auth";
 import { linkItems } from "@/lib/links/queries";
@@ -23,15 +23,12 @@ async function Overview() {
   ]);
   if (links.length === 0) return <NoLinks />;
 
-  const on = links.filter((link) => link.state === "on").length;
   const best = top[0];
   return (
     <div className="space-y-6">
       <StatStrip
         stats={[
-          { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.before.clicks, 30) },
-          { label: "Unique visitors", value: number.format(stats.visitors), note: trend(stats.visitors, stats.before.visitors, 30) },
-          { label: "Links on", value: number.format(on), note: `${number.format(links.length)} in total` },
+          ...counts(stats, 30, true),
           best
             ? { label: "Top link", value: best.label, href: best.href, note: `${number.format(best.clicks)} ${best.clicks === 1 ? "click" : "clicks"}` }
             : { label: "Top link", value: "None yet" },

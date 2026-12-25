@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
 import { NoLinks, StatsSkeleton } from "@/components/links-states";
-import { Breakdown, busiest, ChartPanel, CountingNote, RangePicker, StatStrip, trend } from "@/components/stats";
+import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
 import { requireUserId } from "@/lib/auth";
 import { linkItems } from "@/lib/links/queries";
 import { getAllStats, getTopLinks } from "@/lib/stats/queries";
@@ -31,9 +31,7 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
     <div className="space-y-4 sm:space-y-6">
       <StatStrip
         stats={[
-          { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.before.clicks, range) },
-          { label: "Unique visitors", value: number.format(stats.visitors), note: trend(stats.visitors, stats.before.visitors, range) },
-          busiest(stats),
+          ...counts(stats, range, true),
           { label: "Links clicked", value: number.format(stats.linksClicked), note: `of ${number.format(links.length)}` },
         ]}
       />
@@ -50,6 +48,7 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
         <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
         <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
         <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />
+        <Breakdown title="Regions (approximate)" shares={stats.regions} total={stats.clicks} />
         <Breakdown title="Devices" shares={stats.devices} total={stats.clicks} />
         <Breakdown title="Browsers" shares={stats.browsers} total={stats.clicks} />
         <Breakdown title="Operating systems" shares={stats.systems} total={stats.clicks} />

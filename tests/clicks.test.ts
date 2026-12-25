@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { clientOf, countryOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
+import { clientOf, placeOf, referrerHostOf, trafficType } from "@/lib/clicks/classify";
 import { clientIp, visitorHash } from "@/lib/security/visitor";
+import { regionName } from "@/lib/stats/regions";
 import { fillDays, parseRange, rangeStart } from "@/lib/stats/series";
 
 const CHROME =
@@ -52,10 +53,59 @@ describe("click details", () => {
     const made = clientOf(h({ "user-agent": "someone@example.com/1.0 (secret) x" }));
     expect(made).toEqual({ device: "OTHER", browser: "Other", os: "Other" });
   });
-  it("accepts only two-letter countries", () => {
-    expect(countryOf(h({ "x-vercel-ip-country": "in" }))).toBe("IN");
-    expect(countryOf(h({ "x-vercel-ip-country": "<b>" }))).toBeNull();
-    expect(countryOf(h({}))).toBeNull();
+
+  // Headers as real browsers send them: the hint, its system, then the user agent.
+  const ANDROID = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko)";
+  const FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0";
+  const SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+  it.each([
+    ["Chrome", '"Google Chrome";v="143", "Chromium";v="143", "Not A(Brand";v="24"', '"Windows"', CHROME, "Chrome", "Windows"],
+    ["Brave, which hides in its user agent", '"Brave";v="143", "Chromium";v="143", "Not A(Brand";v="24"', '"Linux"', CHROME, "Brave", "Linux"],
+    ["Edge", '"Not;A=Brand";v="99", "Chromium";v="143", "Microsoft Edge";v="143"', '"Windows"', `${CHROME} Edg/143.0.0.0`, "Edge", "Windows"],
+    ["Opera", '"Opera";v="124", "Chromium";v="140", "Not=A?Brand";v="24"', '"macOS"', `${CHROME} OPR/124.0.0.0`, "Opera", "macOS"],
+    ["Opera GX, by its user agent", '"Opera GX";v="124", "Chromium";v="140", "Not=A?Brand";v="24"', '"Windows"', `${CHROME} OPR/124.0.0.0`, "Opera", "Windows"],
+    ["only the engine", '" Not A;Brand";v="99", "Chromium";v="143"', '"Chromium OS"', CHROME, "Chromium", "Chrome OS"],
+    ["Samsung Internet that hints Chrome", '"Google Chrome";v="130", "Chromium";v="130", "Not?A_Brand";v="99"', '"Android"', `${ANDROID} SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36`, "Samsung Internet", "Android"],
+    ["WeChat", '"Android WebView";v="130", "Chromium";v="130", "Not?A_Brand";v="99"', '"Android"', `${ANDROID} Version/4.0 Chrome/130.0.0.0 Mobile Safari/537.36 MicroMessenger/8.0.50`, "WeChat", "Android"],
+    ["another app's browser", '"Android WebView";v="143", "Chromium";v="143", "Not A(Brand";v="24"', '"Android"', `${ANDROID} Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 Instagram 395.0`, "Chrome", "Android"],
+    ["Firefox, without hints", undefined, undefined, FIREFOX, "Firefox", "Windows"],
+    ["Safari, without hints", undefined, undefined, SAFARI, "Safari", "macOS"],
+    ["an empty hint", "", "", CHROME, "Chrome", "Windows"],
+    ["a made-up hint", '"<script>";v="1", "someone@example.com";v="2"', '"Toaster"', CHROME, "Chrome", "Windows"],
+    ["a broken hint", `${'"'.repeat(5000)};v=`, '"'.repeat(5000), CHROME, "Chrome", "Windows"],
+    ["two answers: the hint wins", '"Google Chrome";v="143", "Chromium";v="143"', '"Windows"', FIREFOX, "Chrome", "Windows"],
+  ])("reads %s", (_, hint, platform, agent, browser, os) => {
+    const headers = h({ "user-agent": agent });
+    if (hint !== undefined) headers.set("sec-ch-ua", hint);
+    if (platform !== undefined) headers.set("sec-ch-ua-platform", platform);
+    expect(clientOf(headers)).toMatchObject({ browser, os });
+  });
+
+  it.each([
+    ["in", "ka", { country: "IN", region: "KA" }],
+    ["GB", "ENG", { country: "GB", region: "ENG" }],
+    ["FR", "75", { country: "FR", region: "75" }],
+    ["IN", undefined, { country: "IN", region: null }],
+    ["IN", "", { country: "IN", region: null }],
+    ["IN", "Karnataka", { country: "IN", region: null }],
+    ["IN", "<b>", { country: "IN", region: null }],
+    // A region without its country could be anywhere.
+    [undefined, "KA", { country: null, region: null }],
+    ["XX", "KA", { country: null, region: null }],
+    ["<b>", "KA", { country: null, region: null }],
+    [undefined, undefined, { country: null, region: null }],
+  ])("places %s and %s", (country, region, place) => {
+    const headers = h({});
+    if (country !== undefined) headers.set("x-vercel-ip-country", country);
+    if (region !== undefined) headers.set("x-vercel-ip-country-region", region);
+    expect(placeOf(headers)).toEqual(place);
+  });
+  it("names a region only together with its country", () => {
+    expect(regionName("IN", "KA")).toBe("Karnataka");
+    expect(regionName("US", "GA")).toBe("Georgia");
+    expect(regionName("IN", "GA")).toBe("Goa");
+    expect(regionName("DE", "BY")).toBe("BY");
+    expect(regionName("IN", null)).toBe("Unknown");
   });
   it("keeps only the referring site", () => {
     const app = "https://taptrail.example";

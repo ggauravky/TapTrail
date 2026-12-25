@@ -1,6 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { reportError } from "@/lib/errors";
-import { clickRows } from "@/lib/export/clicks";
+import { clickRows, dayRows } from "@/lib/export/clicks";
 import { parsePeriod } from "@/lib/export/csv";
 import { getOwnLink } from "@/lib/links/queries";
 import { allowed } from "@/lib/security/rate-limit";
@@ -23,7 +23,8 @@ export async function GET(request: Request) {
   const link = id === null ? null : await getOwnLink(userId, id);
   if (id !== null && !link) return refuse(404, "This link no longer exists.");
 
-  const rows = clickRows(userId, link?.id ?? null, period);
+  const perDay = query.get("rows") === "days";
+  const rows = (perDay ? dayRows : clickRows)(userId, link?.id ?? null, period);
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
     },
     cancel: () => void rows.return(undefined),
   });
-  const name = `taptrail-${link?.code ?? "all-links"}-${query.get("from")}-to-${query.get("to")}.csv`;
+  const name = `taptrail-${perDay ? "days-" : ""}${link?.code ?? "all-links"}-${query.get("from")}-to-${query.get("to")}.csv`;
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

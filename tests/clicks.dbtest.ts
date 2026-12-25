@@ -22,6 +22,7 @@ const click = (part: Partial<ClickInput> = {}): ClickInput => ({
   browser: "Chrome",
   os: "Windows",
   country: "IN",
+  region: "KA",
   referrerHost: null,
   source: null,
   ip: "203.0.113.1",
@@ -59,7 +60,7 @@ describe("recording clicks", () => {
     const link = await getOwnLink(owner, linkId);
     expect(link?.totalClicks).toBe(40);
     expect(stats?.clicks).toBe(40);
-    expect(stats?.visitors).toBe(4);
+    expect(stats?.visitorsPerDay).toBe(4);
     expect(stats?.countries).toEqual([{ label: "India", clicks: 40 }]);
     expect(stats?.devices.map((d) => d.clicks)).toEqual([20, 20]);
     expect(stats?.referrers).toEqual([
@@ -74,7 +75,7 @@ describe("recording clicks", () => {
     }
     const stats = await getStats(owner, linkId, 7);
     expect(stats?.clicks).toBe(40);
-    expect(stats?.visitors).toBe(4);
+    expect(stats?.visitorsPerDay).toBe(4);
     expect(stats?.countries).toEqual([{ label: "India", clicks: 40 }]);
     expect(await db().click.count({ where: { linkId, trafficType: { not: "HUMAN" } } })).toBe(4);
   });
