@@ -16,14 +16,14 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
-- **Tags and search** to find links by name, address or tag.
+- **Tags and search** to find links by name, address or tag. Turn off or delete many at once.
 - **CSV export** of one link or all of them, for any period: every click, or totals per day. Without IP addresses or visitor hashes.
 - **Click stats.** Clicks and unique visitors by day, with country, region, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
 - **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
 - **Safe destinations.** Links cannot lead to TapTrail itself, private networks or fake copies of well-known sites. Doubtful ones need a confirmation and go to the report queue.
 - **Link reports.** Anyone can report a harmful link at `/report`, without an account.
-- **Admin panel.** Totals, health, a report queue, and tools to disable links, block users and block domains. See [Admin panel](#admin-panel).
+- **Admin panel.** Totals, health, a report queue, and tools to disable, delete and restore links, block users and block domains. See [Admin panel](#admin-panel).
 - **Light and dark themes** that follow the device until you choose one.
 
 | Dashboard | Link page, dark | Phone |
@@ -88,7 +88,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
 | `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin |
-| `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local`. Also lost connections while a click is saved, midnight and month ends, and equal totals everywhere |
+| `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted links and accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local`. Also lost connections while a click is saved, midnight and month ends, and equal totals everywhere |
 | `npm run test:load` | 500 visitors at once on one link, on 100 links, and on a link with a limit of 100. Needs `npm run build` and `npm start` first, and a test database in `.env.local`. It makes its own account and links and removes them |
 | `npm run build` | Production build |
 
@@ -107,6 +107,14 @@ New and changed addresses are checked with [Google Safe Browsing](https://develo
 3. Save it in Vercel as `SAFE_BROWSING_API_KEY`, for Production, and deploy again.
 
 Google allows this only for [non-commercial use](https://developers.google.com/safe-browsing/terms), "not for sale or revenue generating purposes". Before TapTrail earns money, remove the key or move to Google's paid Web Risk.
+
+## Deleted links
+
+Deleting hides a link from its owner and closes it for good. Nothing is erased: the link, its clicks and its reports stay in the database, and its name is never given out again. Admins still see deleted links and can restore them. Restoring undoes only the deletion, so a blocked link, a blocked user or a deleted account keeps the link closed.
+
+A deleted link is also turned off, with the same time stamp in `disabledAt` and `deletedAt`. If you go back to a version from before this feature, deleted links therefore stay closed, but their owners see them again as "Off".
+
+[PRIVACY_TODO.md](PRIVACY_TODO.md) lists what the privacy page still has to say about this.
 
 ## Deleted accounts
 
@@ -135,6 +143,7 @@ Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy ag
 - Addresses with `+clerk_test` never count in production. On a Clerk development instance anyone can verify those.
 - Disabling a link or blocking a user takes effect at once, also for links kept in Redis. Blocking a user keeps each link's own state, so unblocking brings back only the links that were on.
 - A blocked domain covers its subdomains. It stops new links and edits. Links that already lead there keep working until you disable them.
+- Deleting a link asks for a reason, which goes into the log. See [Deleted links](#deleted-links).
 - Every change is written to the log in the same transaction: who, what, target and time.
 - The panel never shows IP addresses, visitor hashes or link passwords. The [privacy page](https://usetaptrail.vercel.app/privacy) tells users what admins can see.
 - Usage is shown for Postgres, Redis and Clerk, which report it to the app. For Vercel and for computing time, use the dashboards of those services.

@@ -57,6 +57,15 @@ async function removeKeys(codes: string[]): Promise<void> {
   }
 }
 
+/** Redis gets a second chance, because an old entry would keep a closed link alive. */
+export async function updateCache(codes: string[], closed: boolean): Promise<boolean> {
+  if (codes.length === 0) return true;
+  const run = () => (closed ? blockCache(codes) : clearCache(...codes));
+  if (await run()) return true;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  return run();
+}
+
 /**
  * Makes links stop working at once. Unlike an empty place, "missing" cannot be
  * filled by a visit that read the old row a moment before. Call it after the

@@ -13,7 +13,8 @@ async function Links({ searchParams }: Pick<PageProps<"/admin/links">, "searchPa
   await requireAdmin();
   const params = await searchParams;
   const q = one(params.q);
-  const show = one(params.show) === "blocked" ? "blocked" : "";
+  const wanted = one(params.show);
+  const show = wanted === "blocked" || wanted === "deleted" ? wanted : "";
   const owner = isUserId(one(params.owner)) ? one(params.owner) : "";
   const { links, next } = await searchLinks(q, show || "all", owner, one(params.before));
 
@@ -21,7 +22,7 @@ async function Links({ searchParams }: Pick<PageProps<"/admin/links">, "searchPa
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBar path={path} label="Search links" placeholder="Search by name, address or owner’s email" query={q} keep={{ show, owner }} />
-        <Tabs label="Show" path={path} params={{ q, owner }} name="show" current={show} options={[["", "All"], ["blocked", "Disabled"]]} />
+        <Tabs label="Show" path={path} params={{ q, owner }} name="show" current={show} options={[["", "All"], ["blocked", "Disabled"], ["deleted", "Deleted"]]} />
       </div>
       {owner ? (
         <p className="mb-4 text-muted-foreground">

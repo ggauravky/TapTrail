@@ -100,6 +100,7 @@ async function readRules(id: string, at: Date, { evenFull = false } = {}) {
   const row = await db().link.findUnique({
     where: { id },
     select: {
+      deletedAt: true,
       disabledAt: true,
       blockedAt: true,
       owner: { select: { blockedAt: true, deletedAt: true } },
@@ -109,7 +110,7 @@ async function readRules(id: string, at: Date, { evenFull = false } = {}) {
       passwordHash: true,
     },
   });
-  const state = row ? linkState(row, at) : "off";
+  const state = row && !row.deletedAt ? linkState(row, at) : "off";
   if (!row || state === "off" || state === "blocked") return missing();
   if (state === "expired") return expired();
   if (state === "full" && !evenFull) return full();

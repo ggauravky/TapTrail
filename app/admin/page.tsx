@@ -53,10 +53,10 @@ async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
         <h2 id="links" className="text-2xl font-bold tracking-tight">Links</h2>
         <StatStrip
           stats={[
-            { label: "Links", value: number.format(links.total), note: `New: ${fresh(links.new7, links.new30)}` },
+            { label: "Links made", value: number.format(links.total), note: `New: ${fresh(links.new7, links.new30)}` },
             { label: "Active", value: number.format(links.on), note: links.full > 0 ? `${number.format(links.full)} more at their limit` : undefined },
             { label: "Turned off", value: number.format(links.off), note: `${number.format(links.blocked)} more disabled by admins` },
-            { label: "Expired", value: number.format(links.expired) },
+            { label: "Deleted", value: number.format(links.deleted), note: `${number.format(links.expired)} others expired` },
           ]}
         />
       </section>

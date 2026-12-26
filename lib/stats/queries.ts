@@ -16,7 +16,7 @@ const recorded = (name: string | null) => name ?? "Not recorded";
 const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
 
 /** Whose clicks to read: one link, or every link of one owner. */
-type Scope = { linkId: string } | { link: { ownerId: string } };
+type Scope = { linkId: string } | { link: { ownerId: string; deletedAt: null } };
 
 async function readStats(scope: Scope, range: Range) {
   await io(); // The clock is read per request, never while prerendering.
@@ -105,13 +105,13 @@ export async function getStats(ownerId: string, linkId: string, range: Range) {
 }
 
 export const getAllStats = (ownerId: string, range: Range) =>
-  readStats({ link: { ownerId } }, range);
+  readStats({ link: { ownerId, deletedAt: null } }, range);
 
 export async function getTopLinks(ownerId: string, range: Range): Promise<Share[]> {
   await io();
   const rows = await db().dailyStat.groupBy({
     by: ["linkId"],
-    where: { link: { ownerId }, day: { gte: rangeStart(new Date(), range) }, clicks: { gt: 0 } },
+    where: { link: { ownerId, deletedAt: null }, day: { gte: rangeStart(new Date(), range) }, clicks: { gt: 0 } },
     _sum: { clicks: true },
     orderBy: { _sum: { clicks: "desc" } },
     take: TOP,

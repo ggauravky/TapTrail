@@ -37,6 +37,10 @@ model Link {
   disabledAt   DateTime? @db.Timestamptz(3)
   /// Disabled by an admin. The owner cannot undo it.
   blockedAt    DateTime? @db.Timestamptz(3)
+  /// Hidden from its owner and closed for good, see lib/links/delete.ts. Only admins can undo it.
+  deletedAt    DateTime? @db.Timestamptz(3)
+  /// User id of the owner or the admin who deleted it.
+  deletedBy    String?
   expiresAt    DateTime? @db.Timestamptz(3)
   /// Compared with totalClicks, so it covers every click since the link was made.
   clickLimit   Int?
@@ -173,4 +177,6 @@ model AdminAction {
   targetId   String   @db.VarChar(255)
   /// Short name, email or domain, as it was at that time.
   target     String   @db.VarChar(320)
+  /// In the words of the admin. Only some actions ask for one.
+  reason     String?  @db.VarChar(500)
 }

@@ -14,6 +14,7 @@ type LinkCounts = {
   total: number;
   new7: number;
   new30: number;
+  deleted: number;
   on: number;
   off: number;
   blocked: number;
@@ -50,6 +51,7 @@ async function readOverview(range: Range) {
       SELECT count(*)::int AS "total",
         count(*) FILTER (WHERE "createdAt" >= ${week}::timestamptz)::int AS "new7",
         count(*) FILTER (WHERE "createdAt" >= ${month}::timestamptz)::int AS "new30",
+        count(*) FILTER (WHERE "state" = 'deleted')::int AS "deleted",
         count(*) FILTER (WHERE "state" = 'on')::int AS "on",
         count(*) FILTER (WHERE "state" = 'off')::int AS "off",
         count(*) FILTER (WHERE "state" = 'blocked')::int AS "blocked",
@@ -58,6 +60,7 @@ async function readOverview(range: Range) {
         coalesce(sum("totalClicks"), 0)::float8 AS "clicks"
       FROM (
         SELECT l."createdAt", l."totalClicks", CASE
+          WHEN l."deletedAt" IS NOT NULL THEN 'deleted'
           WHEN l."blockedAt" IS NOT NULL OR u."blockedAt" IS NOT NULL THEN 'blocked'
           WHEN l."disabledAt" IS NOT NULL OR u."deletedAt" IS NOT NULL THEN 'off'
           WHEN l."expiresAt" <= ${now}::timestamptz THEN 'expired'
@@ -132,7 +135,7 @@ export type Overview = Awaited<ReturnType<typeof readOverview>>;
 /** Kept for a minute, so opening the page often costs the database nothing. */
 export async function getOverview(range: Range): Promise<Overview> {
   await io(); // The clock is read per request, never while prerendering.
-  const key = redisKey(`admin:overview:${range}`);
+  const key = redisKey(`admin:overview2:${range}`);
   const cached = await redis().get<Overview>(key).catch(() => null);
   if (cached) return cached;
   const fresh = await readOverview(range);

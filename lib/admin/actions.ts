@@ -6,12 +6,23 @@ import { logAction } from "@/lib/admin/log";
 import { findPeople, isUserId } from "@/lib/admin/people";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
-import { blockCache, clearCache } from "@/lib/links/cache";
+import { isBlockedDestination } from "@/lib/links/blocked-domains";
+import { updateCache } from "@/lib/links/cache";
+import { markDeleted, unmarkDeleted } from "@/lib/links/delete";
 import { cleanDomain } from "@/lib/links/host";
 import { isLinkId } from "@/lib/links/queries";
+import { linkState } from "@/lib/links/state";
 import { allowed } from "@/lib/security/rate-limit";
 
 export type Reply = { ok: boolean; message: string; at?: number };
+
+const REASON_MAX = 300;
+const stillClosed = {
+  blocked: "It stays closed, because the link or its owner is blocked.",
+  off: "It stays closed, because its owner turned it off or deleted their account.",
+  expired: "It stays closed, because it has expired.",
+  full: "It stays closed, because it reached its click limit.",
+};
 
 const no = (message: string): Reply => ({ ok: false, message });
 
@@ -31,14 +42,6 @@ async function asAdmin(run: (admin: Admin) => Promise<Reply>): Promise<Reply> {
     await reportError("Admin action", error);
     return { ...no("TapTrail could not save this. Try again in a moment."), at: Date.now() };
   }
-}
-
-/** Redis gets a second chance, because an old entry would keep a harmful link alive. */
-async function updateCache(codes: string[], blocked: boolean): Promise<boolean> {
-  const run = () => (blocked ? blockCache(codes) : clearCache(...codes));
-  if (await run()) return true;
-  await new Promise((resolve) => setTimeout(resolve, 500));
-  return run();
 }
 
 const saved = (message: string, cacheUpdated: boolean): Reply => ({
@@ -70,7 +73,57 @@ export async function setLinkBlocked(id: string, blocked: boolean): Promise<Repl
     });
     if (!link) return no("This link no longer exists.");
     const cached = await updateCache([link.code], blocked);
-    return saved(blocked ? "Link disabled." : "Link restored.", cached);
+    return saved(blocked ? "Link disabled." : "Link enabled.", cached);
+  });
+}
+
+export async function deleteLink(id: string, reason: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof id !== "string" || !isLinkId(id)) return no("This link no longer exists.");
+    const why = typeof reason === "string" ? reason.trim() : "";
+    if (why.length < 3 || why.length > REASON_MAX) return no(`Write a reason, up to ${REASON_MAX} characters.`);
+    const code = await db().$transaction(async (tx) => {
+      const [deleted] = await markDeleted(tx, [id], admin.id, null);
+      if (!deleted) return null;
+      await tx.report.updateMany({ where: { linkId: id, closedAt: null }, data: { closedAt: new Date() } });
+      await logAction(tx, admin, "link.delete", { id, name: deleted }, why);
+      return deleted;
+    });
+    if (!code) return no("This link was deleted already.");
+    return saved("Link deleted.", await updateCache([code], true));
+  });
+}
+
+/** Undoes only the deletion. Everything else that closes the link stays as it is. */
+export async function undeleteLink(id: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof id !== "string" || !isLinkId(id)) return no("This link no longer exists.");
+    const link = await db().link.findFirst({
+      where: { id, deletedAt: { not: null } },
+      select: {
+        code: true,
+        ownerId: true,
+        destination: true,
+        deletedAt: true,
+        deletedBy: true,
+      },
+    });
+    if (!link) return no("This link is not deleted.");
+    if (await isBlockedDestination(link.destination)) {
+      return no("This link leads to a blocked domain. Unblock the domain first.");
+    }
+    const restored = await db().$transaction(async (tx) => {
+      if (!(await unmarkDeleted(tx, id))) return false;
+      const by = link.deletedBy === link.ownerId ? "its owner" : "an admin";
+      // The link forgets this when it comes back, so the log keeps it.
+      await logAction(tx, admin, "link.undelete", { id, name: link.code }, `Was deleted by ${by} on ${link.deletedAt?.toISOString().slice(0, 16).replace("T", " ")} UTC`);
+      return true;
+    });
+    if (!restored) return no("This link is not deleted.");
+    const now = await db().link.findUniqueOrThrow({ where: { id }, include: { owner: true } });
+    const cached = await updateCache([link.code], false);
+    const state = linkState(now, new Date());
+    return saved(state === "on" ? "Link restored. It works again." : `Link restored. ${stillClosed[state]}`, cached);
   });
 }
 
@@ -105,7 +158,7 @@ export async function setUserBlocked(id: string, blocked: boolean): Promise<Repl
     });
     // Read after the change: a link made in between is found here too.
     const links = await db().link.findMany({ where: { ownerId: id }, select: { code: true } });
-    const cached = links.length === 0 || (await updateCache(links.map((link) => link.code), blocked));
+    const cached = await updateCache(links.map((link) => link.code), blocked);
     return saved(
       blocked ? "User blocked. Their links no longer work." : "User unblocked. Their links work as before.",
       cached,
@@ -126,7 +179,7 @@ export async function blockDomain(_: Reply | null, data: FormData): Promise<Repl
     });
     if (!added) return no(`${domain} is already blocked.`);
     const existing = await db().link.count({
-      where: { blockedAt: null, OR: [{ host: domain }, { host: { endsWith: `.${domain}` } }] },
+      where: { blockedAt: null, deletedAt: null, OR: [{ host: domain }, { host: { endsWith: `.${domain}` } }] },
     });
     return {
       ok: true,

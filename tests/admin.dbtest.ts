@@ -250,7 +250,7 @@ describe("what admins see", () => {
 
   it("adds up every link exactly once", async () => {
     const { links, series, active } = await getOverview(7);
-    expect(links.on + links.off + links.blocked + links.expired + links.full).toBe(links.total);
+    expect(links.deleted + links.on + links.off + links.blocked + links.expired + links.full).toBe(links.total);
     expect(series).toHaveLength(7);
     expect(active.month).toBeGreaterThanOrEqual(active.week);
   });

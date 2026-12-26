@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, Download, MoreHorizontal, Pencil, Power, QrCode, Share2 } from "lucide-react";
+import { Check, Copy, Download, MoreHorizontal, Pencil, Power, QrCode, Share2, Trash2 } from "lucide-react";
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { LinkFields } from "@/components/link-fields";
 import { TaggedCopy } from "@/components/tagged-copy";
@@ -9,7 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useCopy } from "@/components/use-copy";
-import { setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
+import { deleteAndLeave, deleteLinks, setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
 import type { LinkState } from "@/lib/links/state";
 
 export type LinkItem = {
@@ -101,9 +102,69 @@ function EditForm({ link, onDone }: { link: LinkItem; onDone: () => void }) {
   );
 }
 
-type Open = "qr" | "edit" | "tagged" | null;
+/** Asks first, and says what a deletion means. `run` answers with the message to show. */
+export function DeleteDialog({
+  title,
+  about,
+  many = false,
+  run,
+  open,
+  onOpenChange,
+}: {
+  title: string;
+  about?: string;
+  many?: boolean;
+  run: () => Promise<FormState>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [pending, start] = useTransition();
+  const remove = () =>
+    start(async () => {
+      let reply: FormState;
+      try {
+        reply = await run();
+      } catch (error) {
+        try {
+          unstable_rethrow(error);
+        } catch (redirect) {
+          // The link was deleted from its own page, and the list opens now.
+          toast("Link deleted.");
+          throw redirect;
+        }
+        reply = { message: "TapTrail did not answer. Try again." };
+      }
+      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
+      if (reply.ok) onOpenChange(false);
+    });
+  return (
+    <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
+      <DialogContent title={title} description={about}>
+        <ul className="list-disc space-y-1.5 pl-5 text-pretty marker:text-muted-foreground">
+          <li>Visitors can no longer open {many ? "them" : "it"}, also through a printed QR code.</li>
+          <li>{many ? "They disappear" : "It disappears"} from your links, totals and exports.</li>
+          <li>Nobody can use {many ? "their names" : "its name"} again, not even you.</li>
+        </ul>
+        <p className="mt-4 text-pretty text-muted-foreground">
+          You cannot undo this. To pause {many ? "them" : "it"} instead, choose “Turn off”. TapTrail keeps a record of deleted links.
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <Button variant="outline" size="lg" disabled={pending} onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button variant="destructive" size="lg" disabled={pending} onClick={remove}>
+            {pending ? "Deleting…" : "Delete"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-function LinkDialogs({ link, open, setOpen }: { link: LinkItem; open: Open; setOpen: (open: Open) => void }) {
+type Open = "qr" | "edit" | "tagged" | "delete" | null;
+
+/** `leave` is for the page of the link, which is gone after a deletion. */
+function LinkDialogs({ link, open, setOpen, leave }: { link: LinkItem; open: Open; setOpen: (open: Open) => void; leave?: boolean }) {
   const close = (next: boolean) => !next && setOpen(null);
   return (
     <>
@@ -121,6 +182,13 @@ function LinkDialogs({ link, open, setOpen }: { link: LinkItem; open: Open; setO
           <EditForm link={link} onDone={() => setOpen(null)} />
         </DialogContent>
       </Dialog>
+      <DeleteDialog
+        title="Delete this link?"
+        about={withoutScheme(link.url)}
+        run={() => (leave ? deleteAndLeave(link.id) : deleteLinks([link.id]))}
+        open={open === "delete"}
+        onOpenChange={close}
+      />
     </>
   );
 }
@@ -175,6 +243,10 @@ export function RowActions({ link }: { link: LinkItem }) {
               </MenuItem>
             </>
           )}
+          <MenuItem className="text-destructive" onClick={() => setOpen("delete")}>
+            <Trash2 aria-hidden="true" />
+            Delete
+          </MenuItem>
         </MenuContent>
       </Menu>
       <LinkDialogs link={link} open={open} setOpen={setOpen} />
@@ -214,7 +286,11 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
           </Button>
         </>
       )}
-      <LinkDialogs link={link} open={open} setOpen={setOpen} />
+      <Button variant="destructive" onClick={() => setOpen("delete")}>
+        <Trash2 aria-hidden="true" />
+        Delete
+      </Button>
+      <LinkDialogs link={link} open={open} setOpen={setOpen} leave />
     </div>
   );
 }

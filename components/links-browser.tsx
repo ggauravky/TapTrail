@@ -1,13 +1,15 @@
 "use client";
 
-import { ChevronDown, Lock, Search } from "lucide-react";
+import { ChevronDown, ListChecks, Lock, Power, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { RowActions, type LinkItem } from "@/components/link-actions";
+import { useState, useTransition } from "react";
+import { DeleteDialog, RowActions, type LinkItem } from "@/components/link-actions";
 import { LocalDate } from "@/components/local-time";
+import { toast } from "@/components/toaster";
 import { TrailMarker } from "@/components/trail-marker";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { deleteLinks, turnOffLinks } from "@/lib/links/actions";
 
 const number = new Intl.NumberFormat("en");
 
@@ -15,19 +17,37 @@ const states = { all: "All", on: "On", off: "Off" };
 const stateNames = { on: null, blocked: "Disabled by TapTrail", off: "Off", expired: "Expired", full: "Limit reached" };
 const orders = { newest: "Newest first", clicks: "Most clicks" };
 
-function Row({ link }: { link: LinkItem }) {
+const countOf = (links: number) => `${number.format(links)} ${links === 1 ? "link" : "links"}`;
+
+/** `select` is only set while links are being chosen. The whole row is then a checkbox. */
+function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; toggle: () => void } }) {
+  const name =
+    "truncate rounded-sm text-[1.0625rem] font-bold outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/60 focus-visible:after:ring-inset";
   return (
     <li className="relative flex items-center gap-3 px-4 py-2 transition-colors duration-150 hover:bg-muted/50 sm:gap-4 sm:px-5">
-      <TrailMarker active={link.state === "on"} />
+      {select ? (
+        <input
+          id={`choose-${link.id}`}
+          type="checkbox"
+          checked={select.chosen}
+          onChange={select.toggle}
+          className="size-5 shrink-0 cursor-pointer accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+        />
+      ) : (
+        <TrailMarker active={link.state === "on"} />
+      )}
       <div className="min-w-0 flex-1 py-1">
         <p className="flex items-center gap-2">
           {/* The link covers the row; the buttons sit above it. */}
-          <Link
-            href={`/dashboard/links/${link.id}`}
-            className="truncate rounded-sm text-[1.0625rem] font-bold outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/60 focus-visible:after:ring-inset"
-          >
-            {link.code}
-          </Link>
+          {select ? (
+            <label htmlFor={`choose-${link.id}`} className={`${name} cursor-pointer`}>
+              {link.code}
+            </label>
+          ) : (
+            <Link href={`/dashboard/links/${link.id}`} className={name}>
+              {link.code}
+            </Link>
+          )}
           {link.locked ? (
             <>
               <Lock aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
@@ -60,10 +80,60 @@ function Row({ link }: { link: LinkItem }) {
           {link.clicks === 1 ? "click" : "clicks"}
         </span>
       </p>
-      <div className="relative z-10 -mr-2">
-        <RowActions link={link} />
-      </div>
+      {select ? null : (
+        <div className="relative z-10 -mr-2">
+          <RowActions link={link} />
+        </div>
+      )}
     </li>
+  );
+}
+
+/** Stays in view at the bottom while links are chosen. */
+function ChosenBar({ ids, all, onAll, onDone }: { ids: string[]; all: boolean; onAll: () => void; onDone: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [pending, start] = useTransition();
+  const none = ids.length === 0;
+  const turnOff = () =>
+    start(async () => {
+      const reply = await turnOffLinks(ids).catch(() => ({ ok: false, message: "TapTrail did not answer. Try again." }));
+      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
+      if (reply.ok) onDone();
+    });
+  return (
+    <div
+      role="group"
+      aria-label="Chosen links"
+      className="sticky bottom-3 z-20 mt-3 flex flex-wrap items-center gap-2 rounded-xl border bg-popover p-2 pl-4 shadow-float"
+    >
+      <p role="status" className="mr-auto font-semibold tabular-nums">
+        {none ? "Choose links" : `${number.format(ids.length)} chosen`}
+      </p>
+      <Button variant="ghost" onClick={onAll}>
+        {all ? "Choose none" : "Choose all"}
+      </Button>
+      <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
+        <Button variant="outline" disabled={none || pending} onClick={turnOff}>
+          <Power aria-hidden="true" />
+          {pending ? "Saving…" : "Turn off"}
+        </Button>
+        <Button variant="destructive" disabled={none || pending} onClick={() => setAsking(true)}>
+          <Trash2 aria-hidden="true" />
+          Delete
+        </Button>
+      </div>
+      <DeleteDialog
+        title={`Delete ${countOf(ids.length)}?`}
+        many={ids.length > 1}
+        run={async () => {
+          const reply = await deleteLinks(ids);
+          if (reply.ok) onDone();
+          return reply;
+        }}
+        open={asking}
+        onOpenChange={setAsking}
+      />
+    </div>
   );
 }
 
@@ -116,6 +186,8 @@ export function LinksBrowser({
   const [state, setState] = useState<keyof typeof states>("all");
   const [order, setOrder] = useState<keyof typeof orders>("newest");
   const [chosen, setChosen] = useState("");
+  /** The links being chosen, or null while nothing is being chosen. */
+  const [marked, setMarked] = useState<ReadonlySet<string> | null>(null);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const wanted = words.length > 0;
   const tags = [...new Set(links.flatMap((link) => link.tags))].sort((a, b) => a.localeCompare(b));
@@ -132,6 +204,14 @@ export function LinksBrowser({
   );
   if (order === "clicks") found.sort((a, b) => b.clicks - a.clicks);
   const shown = limit && !wanted ? found.slice(0, limit) : found;
+  // Only what is on the screen counts, so a filter never hides something that is about to be deleted.
+  const ids = marked ? shown.filter((link) => marked.has(link.id)).map((link) => link.id) : [];
+  const toggle = (id: string) =>
+    setMarked((before) => {
+      const next = new Set(before);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
 
   return (
     <div>
@@ -179,6 +259,15 @@ export function LinksBrowser({
               onChange={(value) => setOrder(value as keyof typeof orders)}
               options={Object.entries(orders)}
             />
+            <Button
+              variant="outline"
+              size="lg"
+              aria-pressed={marked !== null}
+              onClick={() => setMarked(marked ? null : new Set())}
+            >
+              <ListChecks aria-hidden="true" />
+              {marked ? "Cancel" : "Select"}
+            </Button>
           </>
         ) : null}
       </div>
@@ -189,7 +278,11 @@ export function LinksBrowser({
       {shown.length > 0 ? (
         <ul className="mt-3 divide-y overflow-hidden rounded-xl border bg-card shadow-card">
           {shown.map((link) => (
-            <Row key={link.id} link={link} />
+            <Row
+              key={link.id}
+              link={link}
+              select={marked ? { chosen: marked.has(link.id), toggle: () => toggle(link.id) } : undefined}
+            />
           ))}
         </ul>
       ) : (
@@ -215,6 +308,14 @@ export function LinksBrowser({
           </button>
         </div>
       )}
+      {marked && shown.length > 0 ? (
+        <ChosenBar
+          ids={ids}
+          all={ids.length === shown.length}
+          onAll={() => setMarked(new Set(ids.length === shown.length ? [] : shown.map((link) => link.id)))}
+          onDone={() => setMarked(null)}
+        />
+      ) : null}
       {truncated ? (
         <p className="mt-3 text-sm text-muted-foreground">Showing and searching your {links.length} newest links.</p>
       ) : null}

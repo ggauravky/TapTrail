@@ -44,7 +44,7 @@ export async function findLink(code: string, visitorKey: () => string): Promise<
     { id: string; destination: string; expiresAt: Date | null; off: boolean; guarded: boolean }[]
   >`
     SELECT l."id", l."destination", l."expiresAt",
-      (l."disabledAt" IS NOT NULL OR l."blockedAt" IS NOT NULL
+      (l."deletedAt" IS NOT NULL OR l."disabledAt" IS NOT NULL OR l."blockedAt" IS NOT NULL
         OR u."blockedAt" IS NOT NULL OR u."deletedAt" IS NOT NULL) AS "off",
       (l."passwordHash" IS NOT NULL OR l."clickLimit" IS NOT NULL) AS "guarded"
     FROM "Link" l JOIN "User" u ON u."id" = l."ownerId"

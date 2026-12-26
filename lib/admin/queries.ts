@@ -16,6 +16,8 @@ const linkFields = {
   id: true,
   code: true,
   destination: true,
+  deletedAt: true,
+  deletedBy: true,
   disabledAt: true,
   blockedAt: true,
   expiresAt: true,
@@ -31,7 +33,8 @@ export type AdminLink = {
   id: string;
   code: string;
   destination: string;
-  state: LinkState;
+  state: LinkState | "deleted";
+  deleted: { at: string; byOwner: boolean } | null;
   /** Disabled itself, not only through its owner. */
   blocked: boolean;
   ownerBlocked: boolean;
@@ -44,7 +47,8 @@ const toAdminLink = (row: LinkRow, people: Map<string, Person>, now: Date): Admi
   id: row.id,
   code: row.code,
   destination: row.destination,
-  state: linkState(row, now),
+  state: row.deletedAt ? "deleted" : linkState(row, now),
+  deleted: row.deletedAt && { at: row.deletedAt.toISOString(), byOwner: row.deletedBy === row.owner.id },
   blocked: row.blockedAt !== null,
   ownerBlocked: row.owner.blockedAt !== null,
   owner: { id: row.owner.id, email: people.get(row.owner.id)?.email ?? "Deleted account" },
@@ -58,7 +62,7 @@ function searchText(query: string): string {
   return codeFrom(text, env().NEXT_PUBLIC_APP_URL) ?? text;
 }
 
-export async function searchLinks(query: string, only: "all" | "blocked", owner: string, before: string) {
+export async function searchLinks(query: string, only: "all" | "blocked" | "deleted", owner: string, before: string) {
   await io(); // The clock is read per request, never while prerendering.
   const text = searchText(query);
   const where: Prisma.LinkWhereInput[] = [];
@@ -72,6 +76,7 @@ export async function searchLinks(query: string, only: "all" | "blocked", owner:
   }
   if (owner) where.push({ ownerId: owner });
   if (only === "blocked") where.push({ OR: [{ blockedAt: { not: null } }, { owner: { blockedAt: { not: null } } }] });
+  if (only === "deleted") where.push({ deletedAt: { not: null } });
   if (isLinkId(before)) where.push({ id: { lt: before } });
 
   // Ids start with the time, so this order is newest first and needs no extra index.

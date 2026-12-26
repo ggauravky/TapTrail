@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
-import { LinkSwitch } from "@/components/admin-controls";
+import { DeleteLink, LinkSwitch, UndeleteLink } from "@/components/admin-controls";
 import { LocalTime } from "@/components/local-time";
 import { panel } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
@@ -134,6 +134,7 @@ export const textLink =
   "rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
 
 const stateNames = {
+  deleted: "Deleted",
   blocked: "Disabled",
   off: "Turned off by owner",
   expired: "Expired",
@@ -163,17 +164,33 @@ export function LinkSummary({ link }: { link: AdminLink }) {
           <span>
             Made <LocalTime iso={link.created} />
           </span>
+          {link.deleted ? (
+            <span>
+              Deleted by {link.deleted.byOwner ? "its owner" : "an admin"} <LocalTime iso={link.deleted.at} />
+            </span>
+          ) : null}
         </p>
       </div>
     </div>
   );
 }
 
+/** A deleted link has to come back before anything else can be changed. */
+export const LinkControls = ({ link }: { link: Pick<AdminLink, "id" | "code" | "state" | "blocked"> }) =>
+  link.state === "deleted" ? (
+    <UndeleteLink id={link.id} code={link.code} />
+  ) : (
+    <>
+      <LinkSwitch id={link.id} code={link.code} blocked={link.blocked} />
+      <DeleteLink id={link.id} code={link.code} />
+    </>
+  );
+
 export const LinkRow = ({ link }: { link: AdminLink }) => (
   <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
     <LinkSummary link={link} />
-    <div className="shrink-0 max-sm:pl-5.5">
-      <LinkSwitch id={link.id} code={link.code} blocked={link.blocked} />
+    <div className="flex shrink-0 gap-2 max-sm:pl-5.5">
+      <LinkControls link={link} />
     </div>
   </li>
 );

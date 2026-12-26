@@ -8,8 +8,9 @@ import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
-import { clearCache } from "@/lib/links/cache";
+import { clearCache, updateCache } from "@/lib/links/cache";
 import { checkAlias, isReserved, randomCode } from "@/lib/links/code";
+import { BULK_LIMIT, markDeleted } from "@/lib/links/delete";
 import { checkDestination } from "@/lib/links/destination";
 import { hostOf } from "@/lib/links/host";
 import { findLookalike } from "@/lib/links/lookalike";
@@ -61,7 +62,7 @@ async function findSubmitted(ownerId: string, requestKey?: string | null) {
   if (!requestKey) return null;
   return db().link.findUnique({
     where: { ownerId_requestKey: { ownerId, requestKey } },
-    select: { id: true, code: true },
+    select: { id: true, code: true, deletedAt: true },
   });
 }
 
@@ -117,7 +118,7 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
   const alias = text(data, "alias").trim() ? checkAlias(text(data, "alias")) : null;
   const { options, errors } = readOptions(data, new Date());
-  const requestKey = isLinkId(text(data, "requestKey")) ? text(data, "requestKey") : null;
+  let requestKey = isLinkId(text(data, "requestKey")) ? text(data, "requestKey") : null;
   if (!destination.ok || (alias && !alias.ok) || hasErrors(errors)) {
     return fail({
       errors: {
@@ -132,7 +133,9 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   let link: Awaited<ReturnType<typeof insertLink>>;
   try {
     const submitted = await findSubmitted(userId, requestKey);
-    if (submitted) redirect(`/dashboard/links/${submitted.id}`);
+    if (submitted && !submitted.deletedAt) redirect(`/dashboard/links/${submitted.id}`);
+    // Its link was deleted since, so sending the form again asks for a new one.
+    if (submitted) requestKey = null;
 
     const [minute, day] = await Promise.all([
       allowed("createMinute", userId),
@@ -226,7 +229,7 @@ async function change(
     if (!("data" in next)) return { ...next, at: Date.now() };
     await db().$transaction(async (tx) => {
       const { count } = await tx.link.updateMany({
-        where: { id: link.id, ownerId: userId, blockedAt: null },
+        where: { id: link.id, ownerId: userId, blockedAt: null, deletedAt: null },
         data: next.data,
       });
       if (next.report && count > 0) await tx.report.create({ data: next.report });
@@ -284,5 +287,73 @@ export async function setLinkActive(id: string, active: boolean): Promise<FormSt
     String(id),
     () => ({ data: { disabledAt: active === true ? null : new Date() } }),
     active === true ? "Link is on." : "Link is off.",
+  );
+}
+
+/** Ids from the browser, each once, or null when the list makes no sense. */
+function readIds(ids: unknown): string[] | null {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > BULK_LIMIT) return null;
+  return ids.every((id) => typeof id === "string" && isLinkId(id)) ? [...new Set(ids as string[])] : null;
+}
+
+const links = (count: number) => (count === 1 ? "1 link" : `${count} links`);
+
+/** Several links count as one change. `run` returns the names it closed. */
+async function closeLinks(
+  ids: unknown,
+  run: (userId: string, wanted: string[]) => Promise<string[] | FormState>,
+  done: (closed: number, wanted: number) => string,
+): Promise<FormState> {
+  const userId = await requireUserId();
+  const wanted = readIds(ids);
+  if (!wanted) return { message: `Choose between 1 and ${BULK_LIMIT} links.`, at: Date.now() };
+  try {
+    if (!(await allowed("change", userId))) return { message: TOO_FAST, at: Date.now() };
+    const codes = await run(userId, wanted);
+    if (!Array.isArray(codes)) return { ...codes, at: Date.now() };
+    const closed = await updateCache(codes, true);
+    revalidatePath("/dashboard", "layout");
+    return { ok: true, message: closed ? done(codes.length, wanted.length) : SLOW_CACHE, at: Date.now() };
+  } catch (error) {
+    await reportError("Close links", error);
+    return { message: OFFLINE, at: Date.now() };
+  }
+}
+
+/** Blocked links and accounts may be deleted too: that opens nothing, and admins still see them. */
+export async function deleteLinks(ids: string[]): Promise<FormState> {
+  return closeLinks(
+    ids,
+    (userId, wanted) => markDeleted(db(), wanted, userId, userId),
+    // One that is already gone was deleted in another tab, which is what they wanted.
+    (_, wanted) => (wanted === 1 ? "Link deleted." : `${links(wanted)} deleted.`),
+  );
+}
+
+/** For the page of the link itself, which is gone afterwards. */
+export async function deleteAndLeave(id: string): Promise<FormState> {
+  const reply = await deleteLinks([id]);
+  if (reply.ok && reply.message !== SLOW_CACHE) redirect("/dashboard/links");
+  return reply;
+}
+
+export async function turnOffLinks(ids: string[]): Promise<FormState> {
+  return closeLinks(
+    ids,
+    async (userId, wanted) => {
+      const owner = await db().user.findUnique({ where: { id: userId }, select: { blockedAt: true } });
+      if (owner?.blockedAt) return { message: BLOCKED_USER };
+      const rows = await db().link.updateManyAndReturn({
+        where: { id: { in: wanted }, ownerId: userId, deletedAt: null, blockedAt: null, disabledAt: null },
+        data: { disabledAt: new Date() },
+        select: { code: true },
+      });
+      return rows.map((row) => row.code);
+    },
+    (closed, wanted) => {
+      if (closed === 0) return "These links were already off.";
+      const rest = wanted - closed;
+      return `${links(closed)} turned off.${rest > 0 ? ` ${links(rest)} did not work before either.` : ""}`;
+    },
   );
 }

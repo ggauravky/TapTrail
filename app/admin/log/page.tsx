@@ -21,6 +21,7 @@ async function Log({ searchParams }: Pick<PageProps<"/admin/log">, "searchParams
               {actionNames[row.action as ActionName] ?? row.action}{" "}
               <strong className="break-all">{row.target}</strong>
             </p>
+            {row.reason ? <p className="max-w-[75ch] break-words">{row.reason}</p> : null}
             <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
               <span className="break-all">{row.adminEmail}</span>
               <LocalTime iso={row.at.toISOString()} />

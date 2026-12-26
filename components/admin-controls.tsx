@@ -7,18 +7,22 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   blockDomain,
+  deleteLink,
   dismissReports,
   setLinkBlocked,
   setUserBlocked,
   unblockDomain,
+  undeleteLink,
   type Reply,
 } from "@/lib/admin/actions";
+
+const NO_ANSWER: Reply = { ok: false, message: "TapTrail did not answer. Try again." };
 
 function useAction(run: () => Promise<Reply>) {
   const [pending, start] = useTransition();
   const go = (after?: () => void) =>
     start(async () => {
-      const reply = await run().catch(() => ({ ok: false, message: "TapTrail did not answer. Try again." }));
+      const reply = await run().catch(() => NO_ANSWER);
       toast(reply.message, reply.ok ? "done" : "error");
       after?.();
     });
@@ -74,16 +78,66 @@ function PlainButton({ label, about, run }: { label: string; about: string; run:
 
 export const LinkSwitch = ({ id, code, blocked }: { id: string; code: string; blocked: boolean }) =>
   blocked ? (
-    <PlainButton label="Restore" about={code} run={() => setLinkBlocked(id, false)} />
+    <PlainButton label="Enable" about={code} run={() => setLinkBlocked(id, false)} />
   ) : (
     <ConfirmButton
       label="Disable"
       title="Disable this link?"
       about={code}
-      text="It stops working at once, for everyone. Its owner sees that TapTrail disabled it and cannot turn it back on. You can restore it later."
+      text="It stops working at once, for everyone. Its owner sees that TapTrail disabled it and cannot turn it back on. You can enable it later."
       run={() => setLinkBlocked(id, true)}
     />
   );
+
+export const UndeleteLink = ({ id, code }: { id: string; code: string }) => (
+  <PlainButton label="Restore" about={code} run={() => undeleteLink(id)} />
+);
+
+export function DeleteLink({ id, code }: { id: string; code: string }) {
+  const [open, setOpen] = useState(false);
+  // The reason is kept, because React empties a form after its action.
+  const [state, action, pending] = useActionState(async (_: { reason: string; error?: string }, data: FormData) => {
+    const reason = String(data.get("reason") ?? "");
+    const reply = await deleteLink(id, reason).catch(() => NO_ANSWER);
+    if (!reply.ok) return { reason, error: reply.message };
+    toast(reply.message);
+    setOpen(false);
+    return { reason: "" };
+  }, { reason: "" });
+  return (
+    <>
+      <Button variant="destructive" aria-label={`Delete: ${code}`} onClick={() => setOpen(true)}>
+        Delete
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title="Delete this link?" description={code}>
+          <form action={action} noValidate>
+            <p className="mb-5 text-pretty">
+              It stops working at once and disappears for its owner. Its name stays taken. You can restore it later.
+            </p>
+            <Field
+              name="reason"
+              label="Reason"
+              maxLength={300}
+              autoComplete="off"
+              defaultValue={state.reason}
+              error={state.error}
+              hint="Only admins see it, in the log."
+            />
+            <div className="mt-6 grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" size="lg" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive" size="lg" disabled={pending}>
+                {pending ? "Deleting…" : "Delete"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 export const UserSwitch = ({ id, email, blocked }: { id: string; email: string; blocked: boolean }) =>
   blocked ? (

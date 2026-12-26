@@ -4,7 +4,9 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 
 export const actionNames = {
   "link.disable": "Disabled link",
-  "link.restore": "Restored link",
+  "link.restore": "Enabled link",
+  "link.delete": "Deleted link",
+  "link.undelete": "Restored deleted link",
   "user.block": "Blocked user",
   "user.unblock": "Unblocked user",
   "domain.block": "Blocked domain",
@@ -20,6 +22,7 @@ export async function logAction(
   admin: Admin,
   action: ActionName,
   target: { id: string; name: string },
+  reason?: string,
 ): Promise<void> {
   await tx.adminAction.create({
     data: {
@@ -28,6 +31,7 @@ export async function logAction(
       action,
       targetId: target.id.slice(0, 255),
       target: target.name.slice(0, 320),
+      reason: reason?.slice(0, 500),
     },
   });
 }

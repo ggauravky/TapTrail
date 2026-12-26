@@ -70,7 +70,8 @@ async function claimOnce(click: ClickInput, redirected: boolean): Promise<string
       WHERE "id" = ${linkId}::uuid
         AND NOT EXISTS (SELECT 1 FROM "Click" WHERE "visitId" = ${visitId}::uuid)
         AND (${redirected}::boolean OR (
-          "disabledAt" IS NULL
+          "deletedAt" IS NULL
+          AND "disabledAt" IS NULL
           AND "blockedAt" IS NULL
           AND NOT EXISTS (
             SELECT 1 FROM "User" WHERE "User"."id" = "Link"."ownerId" AND ("User"."blockedAt" IS NOT NULL OR "User"."deletedAt" IS NOT NULL)

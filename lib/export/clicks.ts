@@ -21,6 +21,7 @@ async function linksIn(ownerId: string, linkId: string | null, { start, until }:
   const links = await db().link.findMany({
     where: {
       ownerId,
+      deletedAt: null,
       ...(linkId && { id: linkId }),
       days: { some: { day: { gte: start, lt: until } } },
     },

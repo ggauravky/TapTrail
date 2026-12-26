@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { count, Empty, LinkSummary, ListSkeleton, PageTitle } from "@/components/admin";
-import { DismissReports, LinkSwitch } from "@/components/admin-controls";
+import { count, Empty, LinkControls, LinkSummary, ListSkeleton, PageTitle } from "@/components/admin";
+import { DismissReports } from "@/components/admin-controls";
 import { LocalTime } from "@/components/local-time";
 import { panel } from "@/components/stats";
 import { requireAdmin } from "@/lib/admin/access";
@@ -23,9 +23,9 @@ async function Queue() {
         <li key={link.id} className={cn(panel, "p-4 sm:p-5")}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
             <LinkSummary link={link} />
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <DismissReports linkId={link.id} code={link.code} />
-              {link.blocked ? null : <LinkSwitch id={link.id} code={link.code} blocked={false} />}
+              <LinkControls link={link} />
             </div>
           </div>
           <h2 className="mt-4 border-t pt-4 font-bold">{count(reports.length, "report")}</h2>
@@ -55,7 +55,7 @@ export default function ReportsPage() {
   return (
     <>
       <PageTitle title="Reports">
-        The longest waiting come first. Disabling a link also closes its reports.
+        The longest waiting come first. Disabling or deleting a link also closes its reports.
       </PageTitle>
       <Suspense fallback={<ListSkeleton />}>
         <Queue />

@@ -1,0 +1,44 @@
+# Privacy page: what to change
+
+The page `app/privacy/page.tsx` was not edited. This list says what it has to say so that it matches what TapTrail does. It is updated with every phase. It is not legal advice.
+
+**Change the page in the same release as the feature.** Until then the page is wrong about the points in the first table.
+
+## Phase 1: deleting links
+
+### Sentences that are no longer true
+
+| On the page now | Why it is wrong | It has to say |
+| --- | --- | --- |
+| Your choices: "To have your account and links **deleted** … open an issue on GitHub" | Nothing is erased. Deleting hides and closes. | What really happens on such a request, see [the open decision](#you-have-to-decide) |
+| Your choices: "You can … turn a link off at any time" | Not complete. | You can also delete a link. It stops working and disappears from your pages, but TapTrail keeps it and its clicks |
+| What admins can see: "Admins can disable a link, block an account and block destinations" | Not complete. | Admins can also delete a link, and bring back a link that you or an admin deleted |
+| What admins can see: "Every such change is logged with the admin's email address, what they changed, and when" | Not complete. | For a deletion, the log also has the reason the admin wrote. When a link is brought back, it has who deleted it (its owner or an admin) and when |
+
+### What has to be added
+
+- Deleted links are kept without an end date: short name, address, settings, tags, password hash, clicks and visitor codes.
+- TapTrail stores when a link was deleted and the account ID of who deleted it.
+- Admins still see deleted links, with their address, owner and clicks. The page says "all short links", which readers will not take to include deleted ones.
+- The name of a deleted link is never given out again, so that nobody can take over a printed link.
+- Reports about a link stay when its owner deletes it.
+
+### Already missing before this phase
+
+- When you delete your account, your links stop working, but the links, their clicks and your account ID are kept.
+- There is no end date for click data. Only the network code is erased, within 7 days.
+
+## Coming in later phases
+
+Not built yet. Add each point when its phase goes live, not before.
+
+- **Phase 2:** the time of each sign-in, and the browser and device if Clerk sends them. From which date they are collected. Admins see them together with your links, clicks and reports on one page, and can download a list of users.
+- **Phase 3:** messages sent with the feedback button, and who sent them. Logs with a request number.
+
+Google Safe Browsing is already on the page.
+
+## You have to decide
+
+1. **What happens when someone asks you to erase their data?** The rule "never erase" can conflict with privacy law. The EU's GDPR and India's DPDP Act both give people a right to erasure, with exceptions. Until you decide, the page must not promise a deletion that does not happen.
+2. **How long is data kept, and why?** "Forever" needs a reason that you can explain.
+3. **A private way to contact you.** The page sends people to public GitHub issues, where a request shows who they are.

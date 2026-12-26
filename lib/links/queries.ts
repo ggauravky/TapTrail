@@ -12,7 +12,7 @@ export const isLinkId = (id: string) => z.uuid().safeParse(id).success;
 
 const listLinks = cache((ownerId: string) =>
   db().link.findMany({
-    where: { ownerId },
+    where: { ownerId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     take: LIST_LIMIT,
     select: {
@@ -32,11 +32,11 @@ const listLinks = cache((ownerId: string) =>
   }),
 );
 
-/** The owner is part of the query, so another user's link simply is not found. */
+/** The owner is part of the query, so another user's link, or a deleted one, simply is not found. */
 export const getOwnLink = cache(async (ownerId: string, id: string) =>
   isLinkId(id)
     ? db().link.findFirst({
-        where: { id, ownerId },
+        where: { id, ownerId, deletedAt: null },
         include: { owner: { select: { blockedAt: true, deletedAt: true } } },
       })
     : null,

@@ -10,7 +10,10 @@ export type LinkRules = {
   totalClicks: number;
 };
 
-/** The same rules as the SQL in lib/clicks/record.ts, which has the last word. */
+/**
+ * For links that are not deleted. The same rules as the SQL in lib/clicks/record.ts, which
+ * has the last word.
+ */
 export function linkState(link: LinkRules, now: Date): LinkState {
   if (link.blockedAt || link.owner.blockedAt) return "blocked";
   if (link.disabledAt || link.owner.deletedAt) return "off";
