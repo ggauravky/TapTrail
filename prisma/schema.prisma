@@ -18,8 +18,59 @@ model User {
   /// The last time they made a link or opened one of their link pages.
   lastActiveAt DateTime? @db.Timestamptz(3)
   links        Link[]
+  qrStyles     QrStyle[]
+  qrLogos      QrLogo[]
+  brandKit     BrandKit?
 
   @@index([lastActiveAt])
+}
+
+/// A saved look for QR codes, see lib/qr/design.ts.
+model QrStyle {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  ownerId   String
+  name      String    @db.VarChar(60)
+  design    Json
+  logoId    String?   @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  /// Hidden from its owner. Nothing is erased.
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  owner User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  logo  QrLogo? @relation(fields: [logoId], references: [id])
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([logoId])
+}
+
+/// A small PNG without metadata, see lib/qr/png.ts. The same picture is stored once per user.
+model QrLogo {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  ownerId   String
+  png       Bytes
+  /// SHA-256 of the picture.
+  hash      String   @db.Char(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  owner  User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  styles QrStyle[]
+  kits   BrandKit[]
+
+  @@unique([ownerId, hash])
+}
+
+/// One set of colours and a logo per user.
+model BrandKit {
+  ownerId   String   @id
+  colors    Json
+  logoId    String?  @db.Uuid
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  owner User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  logo  QrLogo? @relation(fields: [logoId], references: [id])
+
+  @@index([logoId])
 }
 
 /// A link works while it is on, before expiresAt and below clickLimit. Later

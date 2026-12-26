@@ -15,6 +15,8 @@ const rules = {
   miss: [60, "1 m"],
   /** Password tries per visitor and link. The right password starts the count again. */
   password: [10, "10 m"],
+  /** Saved QR styles and brand kits per user. */
+  qr: [30, "1 m"],
   /** CSV downloads per user. */
   export: [10, "1 m"],
   /** Changes per admin. */

@@ -74,6 +74,16 @@ export const LinksSkeleton = () => (
   </Loading>
 );
 
+/** The same two columns as the studio, so nothing moves when it arrives. */
+export const StudioSkeleton = () => (
+  <Loading>
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-6">
+      <Skeleton className="h-[38rem] rounded-xl max-lg:h-[8.6rem] lg:order-2" />
+      <Skeleton className="h-[60rem] rounded-xl" />
+    </div>
+  </Loading>
+);
+
 export const StatsSkeleton = () => (
   <Loading>
     <Strip />

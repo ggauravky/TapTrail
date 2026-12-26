@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ListChecks, Lock, Power, Search, Trash2 } from "lucide-react";
+import { ListChecks, Lock, Power, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { DeleteDialog, RowActions, type LinkItem } from "@/components/link-actions";
@@ -8,6 +8,7 @@ import { LocalDate } from "@/components/local-time";
 import { toast } from "@/components/toaster";
 import { TrailMarker } from "@/components/trail-marker";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { deleteLinks, turnOffLinks } from "@/lib/links/actions";
 
@@ -132,39 +133,6 @@ function ChosenBar({ ids, all, onAll, onDone }: { ids: string[]; all: boolean; o
         }}
         open={asking}
         onOpenChange={setAsking}
-      />
-    </div>
-  );
-}
-
-function Select({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: [value: string, label: string][];
-}) {
-  return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-11 max-w-48 cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pt-[0.15em] pr-10 pl-3.5 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-      >
-        {options.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
       />
     </div>
   );

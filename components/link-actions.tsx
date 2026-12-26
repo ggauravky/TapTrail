@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, Download, MoreHorizontal, Pencil, Power, QrCode, Share2, Trash2 } from "lucide-react";
+import { Check, Copy, Download, MoreHorizontal, Palette, Pencil, Power, QrCode, Share2, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { LinkFields } from "@/components/link-fields";
@@ -12,6 +13,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useCopy } from "@/components/use-copy";
 import { deleteAndLeave, deleteLinks, setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
 import type { LinkState } from "@/lib/links/state";
+import { cn } from "cn";
 
 export type LinkItem = {
   id: string;
@@ -67,6 +69,13 @@ function QrDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpenCh
               {label}
             </a>
           ))}
+          <Link
+            href={`/dashboard/qr?link=${link.id}`}
+            className={cn(buttonVariants({ variant: "outline" }), "col-span-2")}
+          >
+            <Palette aria-hidden="true" />
+            Change colours, shape and logo
+          </Link>
         </div>
       </DialogContent>
     </Dialog>

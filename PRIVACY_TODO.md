@@ -28,6 +28,15 @@ The page `app/privacy/page.tsx` was not edited. This list says what it has to sa
 - When you delete your account, your links stop working, but the links, their clicks and your account ID are kept.
 - There is no end date for click data. Only the network code is erased, within 7 days.
 
+## QR studio, phase 1: styles and brand kit
+
+No sentence on the page becomes untrue. What has to be added:
+
+- TapTrail stores the QR styles you save (name, colours, shapes), your brand colours, and your logos. A logo is stored only when you save it with a style or the brand kit. Until then it stays on your device.
+- Logos are made smaller in the browser, and text, dates and places inside the file are taken out. The original file is never sent.
+- Only you can open your saved logos in TapTrail. They sit in the same database as your links, so whoever runs it can technically see them.
+- A deleted style is hidden but kept. A logo you no longer use is kept too. Neither has an end date.
+
 ## Coming in later phases
 
 Not built yet. Add each point when its phase goes live, not before.

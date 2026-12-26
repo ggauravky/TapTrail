@@ -12,7 +12,7 @@ Short links with honest click counts. Shorten an address, share it or print its 
 
 - **Short links and aliases.** A random 7-character code, or a name you choose.
 - **Changeable after sharing.** Point a link somewhere new or turn it off. The short address stays the same.
-- **QR codes** for every link, as PNG or SVG. Scans are counted apart from other clicks.
+- **QR codes** for every link, with your own colours, shapes and logo, as PNG, SVG or a PDF in real print size. Every code is read back before you can download it. Styles and a brand kit can be saved. Scans are counted apart from other clicks.
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
@@ -87,7 +87,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | --- | --- |
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
-| `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin |
+| `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin. Every QR style is drawn as PNG, SVG and PDF and read back |
 | `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted links and accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local`. Also lost connections while a click is saved, midnight and month ends, and equal totals everywhere |
 | `npm run test:load` | 500 visitors at once on one link, on 100 links, and on a link with a limit of 100. Needs `npm run build` and `npm start` first, and a test database in `.env.local`. It makes its own account and links and removes them |
 | `npm run build` | Production build |
@@ -97,6 +97,17 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
 
 To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md). It also explains why many users need it.
+
+## QR codes
+
+Everything at `/dashboard/qr` is drawn in the browser. `lib/qr/draw.ts` turns an address and a design into shapes, and the preview, PNG, SVG and PDF all draw those same shapes.
+
+- Codes that phones could miss are refused: the contrast has to be 4.5 or more, the code has to be darker than its background, and the four empty modules around it always stay. The server checks saved styles with the same rules.
+- With a logo the code uses error correction level H. The logo covers at most 24% of the width.
+- A worker reads the finished picture back with jsQR, once in full size and once small. Downloads stay locked until both match the address.
+- The smallest print width assumes 0.5 mm per module, and never less than 2 cm. Test a printed copy before you order many.
+- The PDF has exactly the width you choose. Its colours are RGB, so a print shop converts them to CMYK.
+- Logos are stored in the database as PNG, up to 512 pixels and 80 KB, 20 per user.
 
 ## Unsafe addresses
 
