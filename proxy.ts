@@ -1,11 +1,13 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { adminEmail } from "@/lib/admin/access";
+import { env } from "@/lib/env";
+import { movedPage } from "@/lib/links/own-hosts";
 
 // Access is checked beside each resource with requireUserId() or requireAdmin().
 // Admin pages are also checked here, because a streamed page has already sent
 // status 200 when its own check runs, and other people should get a real 404.
-export default clerkMiddleware(
+const clerk = clerkMiddleware(
   async (auth, request) => {
     if (!/^\/admin(?:\/|$)/i.test(request.nextUrl.pathname)) return;
     const { userId } = await auth();
@@ -15,6 +17,12 @@ export default clerkMiddleware(
   },
   { signInUrl: "/sign-in", signUpUrl: "/sign-up" },
 );
+
+export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  const moved = movedPage(request.headers.get("host") ?? "", request.nextUrl, env().NEXT_PUBLIC_APP_URL);
+  // Temporary, so browsers do not remember it if the domain has to change back.
+  return moved ? NextResponse.redirect(moved, 307) : clerk(request, event);
+}
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily
@@ -28,6 +36,7 @@ export const config = {
     "/report",
     "/sign-in/:path*",
     "/sign-up/:path*",
+    "/terms",
     "/api/((?!cron/).*)",
     "/__clerk/:path*",
   ],

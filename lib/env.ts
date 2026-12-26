@@ -10,6 +10,8 @@ const schema = z.object({
   VISITOR_HASH_SECRET: z.string().min(32),
   /** Empty means the daily job is off: app/api/cron/daily. */
   CRON_SECRET: z.string().default(""),
+  /** Google Safe Browsing. Empty means new addresses are not checked there. */
+  SAFE_BROWSING_API_KEY: z.string().default(""),
   /** Comma-separated. Empty means nobody is an admin. */
   ADMIN_EMAILS: z.string().default(""),
 });

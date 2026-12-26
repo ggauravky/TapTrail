@@ -88,7 +88,7 @@ function EditForm({ link, onDone }: { link: LinkItem; onDone: () => void }) {
 
   return (
     <form ref={form} action={action} noValidate className="space-y-5">
-      <LinkFields link={link} errors={state.errors} confirmHost={state.confirmHost} />
+      <LinkFields link={link} errors={state.errors} confirmHost={state.confirmHost} threat={state.threat} />
       {state.message && !state.ok ? (
         <p role="alert" className="text-destructive">
           {state.message}

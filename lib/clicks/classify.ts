@@ -1,5 +1,6 @@
 import Bowser from "bowser";
 import { isbot } from "isbot";
+import { isOwnHost } from "@/lib/links/own-hosts";
 
 export type TrafficType = "HUMAN" | "BOT" | "PREVIEW" | "HEAD" | "PREFETCH";
 export type Device = "DESKTOP" | "MOBILE" | "TABLET" | "OTHER";
@@ -145,7 +146,7 @@ export function referrerHostOf(headers: Headers, appUrl: string): string | null 
   try {
     const url = new URL(referrer);
     if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    if (url.hostname === new URL(appUrl).hostname) return null;
+    if (isOwnHost(url.hostname, appUrl)) return null;
     return url.hostname.toLowerCase().replace(/^www\./, "").slice(0, 255) || null;
   } catch {
     return null;

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { checkAlias, isCodeShape, isReserved, randomCode } from "@/lib/links/code";
 import { checkDestination } from "@/lib/links/destination";
 import { findLookalike } from "@/lib/links/lookalike";
-import { ownHosts } from "@/lib/links/own-hosts";
+import { movedPage, ownHosts } from "@/lib/links/own-hosts";
 
 const OWN = ["taptrail.example", "taptrail.vercel.app"];
 
+const OLD = "usetaptrail.vercel.app";
 describe("random codes", () => {
   it("are 7 base62 characters and do not repeat", () => {
     const codes = Array.from({ length: 5000 }, randomCode);
@@ -94,8 +95,27 @@ describe("TapTrail's own addresses", () => {
   it("include production and preview addresses", () => {
     expect(
       ownHosts("https://preview.example", { VERCEL_PROJECT_PRODUCTION_URL: "live.example", VERCEL_URL: "one-off.example" }),
-    ).toEqual(["preview.example", "live.example", "one-off.example"]);
-    expect(ownHosts("http://localhost:3000", {})).toEqual(["localhost"]);
+    ).toEqual(["preview.example", "live.example", "one-off.example", OLD]);
+    expect(ownHosts("http://localhost:3000", {})).toEqual(["localhost", OLD]);
+  });
+
+  it("still knows the old address after a move to a new domain", () => {
+    const hosts = ownHosts("https://tap.example", { VERCEL_PROJECT_PRODUCTION_URL: "tap.example" });
+    expect(checkDestination(`https://${OLD}/spring-menu`, hosts).ok).toBe(false);
+  });
+
+  it.each([
+    [`https://${OLD}/dashboard/links/1?days=30`, "https://tap.example", "https://tap.example/dashboard/links/1?days=30"],
+    [`https://${OLD}/`, "https://tap.example", "https://tap.example/"],
+    [`https://${OLD}//evil.example/x`, "https://tap.example", "https://tap.example//evil.example/x"],
+    // Not moved: there is no new domain yet, other hosts, and addresses for programs.
+    [`https://${OLD}/dashboard`, `https://${OLD}`, null],
+    ["https://tap.example/dashboard", "https://tap.example", null],
+    ["https://preview.example/dashboard", "https://tap.example", null],
+    ["http://localhost:3000/", "http://localhost:3000", null],
+    [`https://${OLD}/api/webhooks/clerk`, "https://tap.example", null],
+  ])("moves the page %s of an app at %s to %s", (from, app, to) => {
+    expect(movedPage(new URL(from).host, new URL(from), app)?.href ?? null).toBe(to);
   });
 });
 

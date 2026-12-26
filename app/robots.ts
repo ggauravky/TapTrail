@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
         "/$",
         "/privacy$",
         "/report$",
+        "/terms$",
         "/_next/",
         "/contours.svg",
         "/favicon.ico",

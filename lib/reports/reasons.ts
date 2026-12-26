@@ -1,4 +1,5 @@
 import type { ReportReason } from "@/lib/generated/prisma/enums";
+import { isOwnHost } from "@/lib/links/own-hosts";
 
 export const reasonNames: Record<ReportReason, string> = {
   PHISHING: "Phishing or fraud",
@@ -18,7 +19,7 @@ export function codeFrom(input: string, appUrl: string): string | null {
   if (/^[A-Za-z0-9-]+$/.test(text)) return text;
   try {
     const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
-    if (url.host !== new URL(appUrl).host) return null;
+    if (url.host !== new URL(appUrl).host && !isOwnHost(url.host, appUrl)) return null;
     return /^\/([A-Za-z0-9-]+)\/?$/.exec(url.pathname)?.[1] ?? null;
   } catch {
     return null;

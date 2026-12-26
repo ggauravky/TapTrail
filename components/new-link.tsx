@@ -49,7 +49,7 @@ function NewLinkForm({ host }: { host: string }) {
       className="space-y-5"
     >
       <input type="hidden" name="requestKey" value={requestKey} />
-      <LinkFields errors={state.errors} confirmHost={state.confirmHost}>
+      <LinkFields errors={state.errors} confirmHost={state.confirmHost} threat={state.threat}>
         <Field
           name="alias"
           label="Short name (optional)"

@@ -8,7 +8,7 @@ The checks in `requireAdmin()` stay as they are. Access comes on top of them.
 
 1. Add the domain to Cloudflare, and point its name servers there.
 2. Add the domain to the Vercel project, and create the DNS record that Vercel shows you. Leave it on **DNS only** until Vercel says the domain is valid.
-3. Set `NEXT_PUBLIC_APP_URL` in Vercel to the new address and deploy again. New links and QR codes then use it. Add the new hostname to the Turnstile widget and to Clerk.
+3. Follow [Move to your own domain](custom-domain.md) to the end, and check that everything works.
 4. In Cloudflare, set **SSL/TLS** to **Full (strict)**. The Flexible mode causes an endless redirect with Vercel.
 5. Switch the DNS record to **Proxied**.
 

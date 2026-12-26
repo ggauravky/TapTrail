@@ -67,6 +67,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk: API keys, or `npx clerk env pull` |
    | `CLERK_WEBHOOK_SIGNING_SECRET` | Optional. Stops the links of deleted accounts, see [Deleted accounts](#deleted-accounts) |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
+   | `SAFE_BROWSING_API_KEY` | Optional. Google Cloud: a key for the Safe Browsing API, see [Unsafe addresses](#unsafe-addresses) |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
    | `CRON_SECRET` | Only in Vercel. Any random text of 32 characters or more, see [Daily check](#daily-check) |
    | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent |
@@ -94,6 +95,18 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 ## Deploy it
 
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
+
+To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md). It also explains why many users need it.
+
+## Unsafe addresses
+
+New and changed addresses are checked with [Google Safe Browsing](https://developers.google.com/safe-browsing). Google gets the first 4 bytes of some hashes, never the address. If Google does not answer within 2 seconds, the link is saved and the error goes to Sentry. Links are not checked again later. To turn the check on:
+
+1. In [Google Cloud](https://console.cloud.google.com), create a project and enable the **Safe Browsing API**. It is free and needs no billing account.
+2. Under **Credentials**, create an API key and restrict it to the Safe Browsing API.
+3. Save it in Vercel as `SAFE_BROWSING_API_KEY`, for Production, and deploy again.
+
+Google allows this only for [non-commercial use](https://developers.google.com/safe-browsing/terms), "not for sale or revenue generating purposes". Before TapTrail earns money, remove the key or move to Google's paid Web Risk.
 
 ## Deleted accounts
 

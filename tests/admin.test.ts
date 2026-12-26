@@ -55,6 +55,7 @@ describe("reported links", () => {
     expect(codeFrom("spring-menu", app)).toBe("spring-menu");
     expect(codeFrom(" https://tap.example/spring-menu?via=qr ", app)).toBe("spring-menu");
     expect(codeFrom("tap.example/x7Kp2Qa", app)).toBe("x7Kp2Qa");
+    expect(codeFrom("https://usetaptrail.vercel.app/x7Kp2Qa", app)).toBe("x7Kp2Qa");
     for (const bad of ["", "https://other.example/x", "https://tap.example/a/b", "https://tap.example/", "a b"]) {
       expect(codeFrom(bad, app)).toBeNull();
     }

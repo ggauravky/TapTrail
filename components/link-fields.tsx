@@ -9,6 +9,7 @@ import type { FormState } from "@/lib/links/actions";
 import { toInstant, toLocalInput } from "@/lib/links/expiry";
 import { cleanTag, PASSWORD_MAX, TAG_LENGTH_MAX, TAGS_MAX } from "@/lib/links/options";
 import { readUtm, setUtm, UTM_FIELDS } from "@/lib/links/utm";
+import { ADVISORY, threats, type Threat } from "@/lib/security/threats";
 
 type Errors = NonNullable<FormState["errors"]>;
 
@@ -139,17 +140,23 @@ function ExpiryInput({ initial, error }: { initial: string | null; error?: strin
   );
 }
 
+const advice =
+  "inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
+
 /** Every setting a link can have, shared by the forms that create and edit one. */
 export function LinkFields({
   link,
   errors = {},
   confirmHost,
+  threat,
   children,
 }: {
   link?: LinkItem;
   errors?: Errors;
   /** The host that looks like a well-known site, when the owner has to confirm it. */
   confirmHost?: string;
+  /** What Google Safe Browsing says about the address. */
+  threat?: Threat;
   /** Shown right after the address. */
   children?: React.ReactNode;
 }) {
@@ -177,6 +184,17 @@ export function LinkFields({
         error={errors.destination}
         hint={link ? "The short link and its QR code stay the same." : undefined}
       />
+      {threat ? (
+        <p className="-mt-2 flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
+          <a href={ADVISORY} target="_blank" rel="noreferrer" className={advice}>
+            Advisory provided by Google
+          </a>
+          <a href={threats[threat].more.href} target="_blank" rel="noreferrer" className={advice}>
+            {threats[threat].more.label}
+          </a>
+          <span>It can be wrong.</span>
+        </p>
+      ) : null}
       {confirmHost ? (
         <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3 font-semibold">
           <input key={confirmHost} type="checkbox" name="confirmHost" value={confirmHost} className={checkbox} />

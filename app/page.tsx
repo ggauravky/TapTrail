@@ -84,6 +84,7 @@ const footer = [
       [`${site.repo}/issues`, "Report a problem"],
       ["/report", "Report a link"],
       ["/privacy", "Privacy"],
+      ["/terms", "Terms of use"],
     ],
   },
 ];

@@ -18,6 +18,8 @@ import { ownHosts } from "@/lib/links/own-hosts";
 import { getOwnLink, isLinkId } from "@/lib/links/queries";
 import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
+import { findThreat } from "@/lib/security/safe-browsing";
+import { threats, type Threat } from "@/lib/security/threats";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 
 export type FormState = {
@@ -26,6 +28,8 @@ export type FormState = {
   errors?: OptionErrors & { destination?: string; alias?: string };
   /** A host that looks like a well-known site. The owner has to confirm it. */
   confirmHost?: string;
+  /** Google Safe Browsing lists the address. Its terms ask for a note next to the warning. */
+  threat?: Threat;
   /** Changes on every reply, so the form can fetch a new Turnstile token. */
   at?: number;
 };
@@ -79,6 +83,12 @@ async function insertLink(link: NewLink, alias: string | null) {
     }
   }
   throw new Error("No free random code after five tries");
+}
+
+/** The form's answer when Google lists the address, or null. */
+async function checkThreat(url: string): Promise<Pick<FormState, "errors" | "threat"> | null> {
+  const threat = await findThreat(url);
+  return threat && { errors: { destination: `${threats[threat].warning} TapTrail does not allow it.` }, threat };
 }
 
 type Doubt = Pick<FormState, "errors" | "confirmHost"> | { report: string } | null;
@@ -140,6 +150,8 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     if (blockedPlace) return fail({ errors: { destination: BLOCKED_PLACE } });
     const doubt = checkLookalike(host, data);
     if (doubt && !("report" in doubt)) return fail(doubt);
+    const listed = await checkThreat(destination.value);
+    if (listed) return fail(listed);
 
     // Ad blockers and some networks stop the browser check. Those people can
     // still create links, only fewer of them.
@@ -194,7 +206,7 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
 type OwnLink = NonNullable<Awaited<ReturnType<typeof getOwnLink>>>;
 type Change =
   | { data: Prisma.LinkUpdateManyMutationInput; report?: Prisma.ReportUncheckedCreateInput }
-  | Pick<FormState, "errors" | "confirmHost">;
+  | Pick<FormState, "errors" | "confirmHost" | "threat">;
 
 async function change(
   id: string,
@@ -246,6 +258,9 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
       // Confirmed before, or older than this check: other settings can still be saved.
       const doubt = host === hostOf(link.destination) ? null : checkLookalike(host, data);
       if (doubt && !("report" in doubt)) return doubt;
+      // Only a new address, so other settings can be saved whatever Google says today.
+      const listed = destination.value === link.destination ? null : await checkThreat(destination.value);
+      if (listed) return listed;
       const { password, ...rest } = options;
       return {
         data: {

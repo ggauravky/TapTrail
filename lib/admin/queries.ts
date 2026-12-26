@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { isLinkId } from "@/lib/links/queries";
 import { linkState, type LinkState } from "@/lib/links/state";
+import { codeFrom } from "@/lib/reports/reasons";
 
 export const PAGE = 25;
 const REPORTS = 200;
@@ -54,9 +55,7 @@ const toAdminLink = (row: LinkRow, people: Map<string, Person>, now: Date): Admi
 /** A whole short link can be pasted into the search too. */
 function searchText(query: string): string {
   const text = query.trim().slice(0, 200);
-  const { host } = new URL(env().NEXT_PUBLIC_APP_URL);
-  const plain = text.replace(/^https?:\/\//i, "");
-  return plain.toLowerCase().startsWith(`${host}/`) ? plain.slice(host.length + 1).split(/[?#/]/)[0] : text;
+  return codeFrom(text, env().NEXT_PUBLIC_APP_URL) ?? text;
 }
 
 export async function searchLinks(query: string, only: "all" | "blocked", owner: string, before: string) {
