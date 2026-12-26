@@ -1,6 +1,7 @@
 import { NewLinkButton } from "@/components/new-link";
 import { TrailMarker } from "@/components/trail-marker";
 import { Skeleton } from "@/components/ui/skeleton";
+import { imagesOn } from "@/lib/images/limits";
 import { appHost } from "@/lib/links/short-url";
 
 export function NoLinks() {
@@ -15,7 +16,7 @@ export function NoLinks() {
       <p className="mx-auto mt-2 max-w-[46ch] text-pretty text-muted-foreground">
         Shorten an address, share it, and see here how people reached it.
       </p>
-      <NewLinkButton host={appHost()} label="Shorten a link" className="mt-6" />
+      <NewLinkButton host={appHost()} images={imagesOn()} label="Shorten a link" className="mt-6" />
     </div>
   );
 }

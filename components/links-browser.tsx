@@ -4,7 +4,7 @@ import { ListChecks, Lock, Power, QrCode, Search, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { DeleteDialog, RowActions, type LinkItem } from "@/components/link-actions";
+import { leadsTo, DeleteDialog, RowActions, type LinkItem } from "@/components/link-actions";
 import { LocalDate } from "@/components/local-time";
 import { toast } from "@/components/toaster";
 import { TrailMarker } from "@/components/trail-marker";
@@ -62,7 +62,7 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
             </span>
           )}
         </p>
-        <p className="truncate text-muted-foreground">{link.destination.replace(/^https?:\/\//, "")}</p>
+        <p className="truncate text-muted-foreground">{leadsTo(link)}</p>
         {/* On a phone the number stands here, so the name keeps its room. */}
         <p className="text-sm text-muted-foreground tabular-nums sm:hidden">
           <strong className="text-foreground">{number.format(link.clicks)}</strong> {link.clicks === 1 ? "click" : "clicks"}
@@ -184,7 +184,7 @@ export function LinksBrowser({
       (state === "all" || (link.state === "on") === (state === "on")) &&
       (!tag || link.tags.includes(tag)) &&
       words.every((word) =>
-        [link.code, link.destination, ...link.tags].some((text) => text.toLowerCase().includes(word)),
+        [link.code, leadsTo(link), ...link.tags].some((text) => text.toLowerCase().includes(word)),
       ),
   );
   if (order === "clicks") found.sort((a, b) => b.clicks - a.clicks);

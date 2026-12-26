@@ -21,8 +21,17 @@ const clerk = clerkMiddleware(
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const moved = movedPage(request.headers.get("host") ?? "", request.nextUrl, env().NEXT_PUBLIC_APP_URL);
   // Temporary, so browsers do not remember it if the domain has to change back.
-  return moved ? NextResponse.redirect(moved, 307) : clerk(request, event);
+  if (moved) return NextResponse.redirect(moved, 307);
+  return isPlainHome(request.nextUrl) ? NextResponse.next() : clerk(request, event);
 }
+
+/**
+ * The landing page is the same for everyone. Clerk would send a first-time
+ * visitor to its own server and back before the page can start to load.
+ * Addresses that Clerk itself sends people to still go through it.
+ */
+const isPlainHome = ({ pathname, searchParams }: URL) =>
+  pathname === "/" && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily

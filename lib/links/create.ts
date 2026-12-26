@@ -1,0 +1,100 @@
+import "server-only";
+import type { FormState } from "@/lib/links/actions";
+import { db } from "@/lib/db";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { isReserved, randomCode } from "@/lib/links/code";
+import { allowed } from "@/lib/security/rate-limit";
+import { verifyTurnstile } from "@/lib/security/turnstile";
+
+/** What the two ways to make a link share: an address, and an image. */
+
+export const text = (data: FormData, name: string) => {
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
+};
+
+export const TOO_FAST = "That was a lot of changes at once. Wait a minute, then try again.";
+export const OFFLINE = "TapTrail could not save this. Try again in a moment.";
+export const BLOCKED_USER = "TapTrail blocked your account, so you cannot make or change links.";
+export const DELETED_USER = "This account was deleted, so it cannot make or change links.";
+export const TAKEN = "This name is taken. Choose another.";
+
+function isDuplicate(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+type NewLink = Pick<
+  Prisma.LinkUncheckedCreateInput,
+  | "ownerId"
+  | "destination"
+  | "host"
+  | "tags"
+  | "expiresAt"
+  | "clickLimit"
+  | "passwordHash"
+  | "requestKey"
+  | "reports"
+  | "image"
+>;
+
+/** The link that an earlier submit of the same form already made. */
+export async function findSubmitted(ownerId: string, requestKey?: string | null) {
+  if (!requestKey) return null;
+  return db().link.findUnique({
+    where: { ownerId_requestKey: { ownerId, requestKey } },
+    select: { id: true, code: true, deletedAt: true },
+  });
+}
+
+/** Returns null when the name is taken. */
+export async function insertLink(link: NewLink, alias: string | null) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = alias ?? randomCode();
+    if (!alias && isReserved(code)) continue;
+    try {
+      return await db().link.create({
+        data: { ...link, code, isCustom: alias !== null },
+        select: { id: true, code: true },
+      });
+    } catch (error) {
+      if (!isDuplicate(error)) throw error;
+      // Either the same form arrived twice at once, or the name is taken.
+      const submitted = await findSubmitted(link.ownerId, link.requestKey);
+      if (submitted || alias) return submitted;
+    }
+  }
+  throw new Error("No free random code after five tries");
+}
+
+export async function checkSpeed(userId: string): Promise<FormState | null> {
+  const [minute, day] = await Promise.all([allowed("createMinute", userId), allowed("createDay", userId)]);
+  if (!minute) return { message: TOO_FAST };
+  return day ? null : { message: "You reached today’s limit of 200 new links." };
+}
+
+export async function checkAccount(userId: string): Promise<FormState | null> {
+  const known = await db().user.findUnique({ where: { id: userId }, select: { blockedAt: true, deletedAt: true } });
+  if (known?.blockedAt) return { message: BLOCKED_USER };
+  return known?.deletedAt ? { message: DELETED_USER } : null;
+}
+
+/**
+ * Ad blockers and some networks stop the browser check. Those people can still
+ * create links, only fewer of them.
+ */
+export async function checkBrowser(userId: string, data: FormData): Promise<FormState | null> {
+  if (await verifyTurnstile(text(data, "cf-turnstile-response"), "create-link")) return null;
+  const [minute, day] = await Promise.all([allowed("uncheckedMinute", userId), allowed("uncheckedDay", userId)]);
+  if (!minute) return { message: TOO_FAST };
+  return day
+    ? null
+    : {
+        message:
+          "You reached today’s limit of 30 new links without the browser check. To add more, allow challenges.cloudflare.com in your ad blocker.",
+      };
+}
+
+export async function touchUser(id: string): Promise<void> {
+  const lastActiveAt = new Date();
+  await db().user.upsert({ where: { id }, create: { id, lastActiveAt }, update: { lastActiveAt } });
+}

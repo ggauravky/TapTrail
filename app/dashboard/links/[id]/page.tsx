@@ -85,20 +85,46 @@ async function LinkDetail({ params, searchParams }: Props) {
               {link.code}
             </span>
           </h1>
-          <p className="mt-2 flex min-w-0 items-center gap-1.5 text-muted-foreground">
-            <span className="shrink-0">Leads to</span>
-            <a
-              href={link.destination}
-              title={link.destination}
-              rel="noreferrer noopener"
-              target="_blank"
-              className="flex min-h-11 min-w-0 items-center gap-1 rounded-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-6"
-            >
-              <span className="truncate">{link.destination.replace(/^https?:\/\//, "")}</span>
-              <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              <span className="sr-only">(opens in a new tab)</span>
-            </a>
-          </p>
+          {link.image ? (
+            <p className="mt-3 flex min-w-0 items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- private, shown to its owner only */}
+              <img
+                src={`/api/images/${link.image.id}`}
+                alt=""
+                width={64}
+                height={64}
+                className="size-16 shrink-0 rounded-lg border bg-muted object-cover"
+              />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{link.image.title ?? "Image"}</span>
+                <a
+                  href={link.destination}
+                  rel="noreferrer noopener"
+                  target="_blank"
+                  className="flex min-h-11 w-fit items-center gap-1 rounded-sm text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-6"
+                >
+                  See the page
+                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </span>
+            </p>
+          ) : (
+            <p className="mt-2 flex min-w-0 items-center gap-1.5 text-muted-foreground">
+              <span className="shrink-0">Leads to</span>
+              <a
+                href={link.destination}
+                title={link.destination}
+                rel="noreferrer noopener"
+                target="_blank"
+                className="flex min-h-11 min-w-0 items-center gap-1 rounded-sm font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60 sm:min-h-6"
+              >
+                <span className="truncate">{link.destination.replace(/^https?:\/\//, "")}</span>
+                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </p>
+          )}
           {link.locked || link.expiresAt || link.clickLimit !== null ? (
             <ul aria-label="Settings" className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
               {link.locked ? (

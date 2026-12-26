@@ -6,10 +6,24 @@ import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
-import { Prisma } from "@/lib/generated/prisma/client";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
 import { clearCache, updateCache } from "@/lib/links/cache";
-import { checkAlias, isReserved, randomCode } from "@/lib/links/code";
+import { checkAlias } from "@/lib/links/code";
+import {
+  BLOCKED_USER,
+  checkAccount,
+  checkBrowser,
+  checkSpeed,
+  DELETED_USER,
+  findSubmitted,
+  insertLink,
+  OFFLINE,
+  TAKEN,
+  text,
+  TOO_FAST,
+  touchUser,
+} from "@/lib/links/create";
 import { BULK_LIMIT, markDeleted } from "@/lib/links/delete";
 import { checkDestination } from "@/lib/links/destination";
 import { hostOf } from "@/lib/links/host";
@@ -21,7 +35,6 @@ import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
 import { findThreat } from "@/lib/security/safe-browsing";
 import { threats, type Threat } from "@/lib/security/threats";
-import { verifyTurnstile } from "@/lib/security/turnstile";
 
 export type FormState = {
   ok?: boolean;
@@ -35,56 +48,9 @@ export type FormState = {
   at?: number;
 };
 
-const text = (data: FormData, name: string) => {
-  const value = data.get(name);
-  return typeof value === "string" ? value : "";
-};
-
-const TOO_FAST = "That was a lot of changes at once. Wait a minute, then try again.";
-const OFFLINE = "TapTrail could not save this. Try again in a moment.";
-const BLOCKED_USER = "TapTrail blocked your account, so you cannot make or change links.";
-const DELETED_USER = "This account was deleted, so it cannot make or change links.";
 const BLOCKED_LINK = "TapTrail disabled this link, so it cannot be changed.";
 const BLOCKED_PLACE = "TapTrail does not allow links to this site.";
 const SLOW_CACHE = "Saved. Visitors may still get the old result for up to ten minutes.";
-
-function isDuplicate(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
-type NewLink = Pick<
-  Prisma.LinkUncheckedCreateInput,
-  "ownerId" | "destination" | "host" | "tags" | "expiresAt" | "clickLimit" | "passwordHash" | "requestKey" | "reports"
->;
-
-/** The link that an earlier submit of the same form already made. */
-async function findSubmitted(ownerId: string, requestKey?: string | null) {
-  if (!requestKey) return null;
-  return db().link.findUnique({
-    where: { ownerId_requestKey: { ownerId, requestKey } },
-    select: { id: true, code: true, deletedAt: true },
-  });
-}
-
-/** Returns null when the name is taken. */
-async function insertLink(link: NewLink, alias: string | null) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const code = alias ?? randomCode();
-    if (!alias && isReserved(code)) continue;
-    try {
-      return await db().link.create({
-        data: { ...link, code, isCustom: alias !== null },
-        select: { id: true, code: true },
-      });
-    } catch (error) {
-      if (!isDuplicate(error)) throw error;
-      // Either the same form arrived twice at once, or the name is taken.
-      const submitted = await findSubmitted(link.ownerId, link.requestKey);
-      if (submitted || alias) return submitted;
-    }
-  }
-  throw new Error("No free random code after five tries");
-}
 
 /** The form's answer when Google lists the address, or null. */
 async function checkThreat(url: string): Promise<Pick<FormState, "errors" | "threat"> | null> {
@@ -137,47 +103,24 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     // Its link was deleted since, so sending the form again asks for a new one.
     if (submitted) requestKey = null;
 
-    const [minute, day] = await Promise.all([
-      allowed("createMinute", userId),
-      allowed("createDay", userId),
-    ]);
-    if (!minute) return fail({ message: TOO_FAST });
-    if (!day) return fail({ message: "You reached today’s limit of 200 new links." });
+    const tooFast = await checkSpeed(userId);
+    if (tooFast) return fail(tooFast);
 
-    const [known, blockedPlace] = await Promise.all([
-      db().user.findUnique({ where: { id: userId }, select: { blockedAt: true, deletedAt: true } }),
+    const [refused, blockedPlace] = await Promise.all([
+      checkAccount(userId),
       isBlockedDestination(destination.value),
     ]);
-    if (known?.blockedAt) return fail({ message: BLOCKED_USER });
-    if (known?.deletedAt) return fail({ message: DELETED_USER });
+    if (refused) return fail(refused);
     if (blockedPlace) return fail({ errors: { destination: BLOCKED_PLACE } });
     const doubt = checkLookalike(host, data);
     if (doubt && !("report" in doubt)) return fail(doubt);
     const listed = await checkThreat(destination.value);
     if (listed) return fail(listed);
 
-    // Ad blockers and some networks stop the browser check. Those people can
-    // still create links, only fewer of them.
-    if (!(await verifyTurnstile(text(data, "cf-turnstile-response"), "create-link"))) {
-      const [uncheckedMinute, uncheckedDay] = await Promise.all([
-        allowed("uncheckedMinute", userId),
-        allowed("uncheckedDay", userId),
-      ]);
-      if (!uncheckedMinute) return fail({ message: TOO_FAST });
-      if (!uncheckedDay) {
-        return fail({
-          message:
-            "You reached today’s limit of 30 new links without the browser check. To add more, allow challenges.cloudflare.com in your ad blocker.",
-        });
-      }
-    }
+    const unchecked = await checkBrowser(userId, data);
+    if (unchecked) return fail(unchecked);
 
-    const lastActiveAt = new Date();
-    await db().user.upsert({
-      where: { id: userId },
-      create: { id: userId, lastActiveAt },
-      update: { lastActiveAt },
-    });
+    await touchUser(userId);
     const { password, ...rest } = options;
     link = await insertLink(
       {
@@ -198,7 +141,7 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     await reportError("Create link", error);
     return fail({ message: OFFLINE });
   }
-  if (!link) return fail({ errors: { alias: "This name is taken. Choose another." } });
+  if (!link) return fail({ errors: { alias: TAKEN } });
 
   // An earlier visit to this code may have cached "no such link".
   await clearCache(link.code);
@@ -247,8 +190,14 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
   return change(
     String(id),
     async (link) => {
-      const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
       const { options, errors } = readOptions(data, new Date(), link);
+      // An image link keeps its page. TapTrail wrote that address itself, and nobody else may.
+      if (link.image) {
+        if (hasErrors(errors)) return { errors };
+        const { password, ...rest } = options;
+        return { data: { ...rest, passwordHash: password ? await hashPassword(password) : password } };
+      }
+      const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
       if (!destination.ok || hasErrors(errors)) {
         return {
           errors: { ...errors, destination: destination.ok ? undefined : destination.error },

@@ -17,6 +17,10 @@ const rules = {
   password: [10, "10 m"],
   /** Saved QR styles and brand kits per user. */
   qr: [30, "1 m"],
+  /** Image links per user, on top of the limits for new links. */
+  imageDay: [30, "1 d"],
+  /** Views of one picture per network. A lecture hall may share one address. */
+  image: [600, "10 m"],
   /** CSV downloads per user. */
   export: [10, "1 m"],
   /** Changes per admin. */

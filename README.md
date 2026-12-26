@@ -112,6 +112,19 @@ Every link has its own editor at `/dashboard/links/[id]/qr`, and templates below
 - A saved design gets its own tag, such as `?via=qr-night-market`. The link page compares designs by it. Link, template and tag never change afterwards, and a deleted design keeps its tag, because printed copies may still be scanned.
 - Choose links in the list to download their codes as one ZIP, made in the browser by `lib/zip.ts`.
 
+## Image links
+
+Under **New link**, choose **Image** to share a picture instead of an address. The short link opens a page on TapTrail that shows it.
+
+Set it up with a free [Cloudinary](https://cloudinary.com) account: open **Settings, API Keys** and put `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` into `.env.local` and into Vercel. Without all three, the option does not appear.
+
+- JPG, PNG and WebP, up to 2,000 pixels on each side. Larger pictures are made smaller in the browser.
+- The browser draws the picture again before the upload, so its place and camera details never leave the device. The server reads the real type and size from the bytes, not from the name, and Cloudinary keeps only a new WebP copy.
+- Uploads are signed on the server. The files are private at Cloudinary: TapTrail checks the link on every view and passes the picture on, so a link that is off, expired or deleted shows no picture.
+- A password and a click limit are checked by the short link. Someone who got through can pass on the address of the page behind it, as with any other link.
+- Up to 100 images for each account and 30 a day. Deleted ones count, because their files are kept.
+- Admins can look at a picture and erase it for good if it is illegal or harmful. That is written to the log. The overview shows how much of the free plan is used and warns from 80%.
+
 ## Unsafe addresses
 
 New and changed addresses are checked with [Google Safe Browsing](https://developers.google.com/safe-browsing). Google gets the first 4 bytes of some hashes, never the address. If Google does not answer within 2 seconds, the link is saved and the error goes to Sentry. Links are not checked again later. To turn the check on:

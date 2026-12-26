@@ -24,6 +24,7 @@ const linkFields = {
   clickLimit: true,
   totalClicks: true,
   createdAt: true,
+  image: { select: { id: true, erasedAt: true } },
   owner: { select: { id: true, blockedAt: true, deletedAt: true } },
 } satisfies Prisma.LinkSelect;
 
@@ -33,6 +34,7 @@ export type AdminLink = {
   id: string;
   code: string;
   destination: string;
+  image: { id: string; erased: boolean } | null;
   state: LinkState | "deleted";
   deleted: { at: string; byOwner: boolean } | null;
   /** Disabled itself, not only through its owner. */
@@ -47,6 +49,7 @@ const toAdminLink = (row: LinkRow, people: Map<string, Person>, now: Date): Admi
   id: row.id,
   code: row.code,
   destination: row.destination,
+  image: row.image && { id: row.image.id, erased: row.image.erasedAt !== null },
   state: row.deletedAt ? "deleted" : linkState(row, now),
   deleted: row.deletedAt && { at: row.deletedAt.toISOString(), byOwner: row.deletedBy === row.owner.id },
   blocked: row.blockedAt !== null,

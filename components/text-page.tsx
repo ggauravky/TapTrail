@@ -1,4 +1,4 @@
-import { LandingHeader } from "@/components/site-header";
+import { LandingHeader } from "@/components/landing-header";
 
 export const inlineLink =
   "font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 rounded-sm";

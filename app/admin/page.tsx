@@ -100,6 +100,11 @@ async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
   );
 }
 
+const credits = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+/** Time enough to act before a free plan ends. */
+const WARN_AT = 0.8;
+
 const bytes = (amount: number) => {
   if (amount < 1000) return `${amount} B`;
   const units = ["kB", "MB", "GB"];
@@ -153,6 +158,11 @@ function ServicePanel({
               />
             </div>
           ) : null}
+          {usage.limit && usage.used >= usage.limit * WARN_AT ? (
+            <p role="alert" className="mt-2 font-semibold text-destructive">
+              {Math.floor((usage.used / usage.limit) * 100)}% of the free plan is used.
+            </p>
+          ) : null}
         </>
       ) : up ? (
         <p className="mt-3 text-muted-foreground">Usage not available</p>
@@ -163,14 +173,22 @@ function ServicePanel({
 
 async function Health() {
   await requireAdmin();
-  const { postgres, redis, clerk, errors } = await getHealth();
+  const { postgres, redis, clerk, images, errors } = await getHealth();
   return (
     <section aria-labelledby="health" className="space-y-3">
       <h2 id="health" className="text-2xl font-bold tracking-tight">Health</h2>
-      <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-3">
+      <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-2">
         <ServicePanel name="Database (Neon)" service={postgres} format={bytes} what="on the free plan" />
         <ServicePanel name="Cache (Upstash Redis)" service={redis} format={bytes} what="stored" />
         <ServicePanel name="Accounts (Clerk)" service={clerk} format={number.format} what={clerk.usage?.limit ? "accounts, the limit of Clerk’s development mode" : "accounts"} />
+        {images ? (
+          <ServicePanel name="Images (Cloudinary)" service={images} format={credits.format} what="credits in 30 days" />
+        ) : (
+          <div className="bg-card p-4 sm:p-5">
+            <h3 className="font-bold">Images (Cloudinary)</h3>
+            <p className="mt-3 text-muted-foreground">Not set up. The image option is hidden.</p>
+          </div>
+        )}
       </div>
       <p className="max-w-[75ch] text-sm text-muted-foreground">
         The database size covers this database only. Computing time, Redis commands and Vercel usage are not

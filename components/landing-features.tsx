@@ -1,170 +1,138 @@
-import { Bot, Check, Pencil, Power, X } from "lucide-react";
+import { CalendarClock, ImageIcon, Pencil, Power } from "lucide-react";
+import { LazyArt } from "@/components/lazy-art";
 import { TrailChart } from "@/components/trail-chart";
 import { TrailMarker } from "@/components/trail-marker";
+import { templates, type Template } from "@/lib/posters/content";
+import { pageOf } from "@/lib/posters/scene";
+import { presets } from "@/lib/qr/design";
+import { drawQr } from "@/lib/qr/draw";
+import { toSvg } from "@/lib/qr/svg";
 import { cn } from "cn";
 
-const Card = ({
-  title,
-  text,
-  className,
-  children,
-}: {
-  title: string;
-  text: string;
-  className?: string;
-  children: React.ReactNode;
-}) => (
-  <li
-    className={cn(
-      "group flex min-w-0 reveal flex-col justify-between gap-7 rounded-2xl border bg-card p-5 shadow-card transition-[border-color,box-shadow] duration-200 hover:border-input hover:shadow-lift sm:p-7",
-      className,
-    )}
-  >
-    <div>
-      <h3 className="text-xl font-bold tracking-tight">{title}</h3>
-      <p className="mt-2 max-w-[52ch] text-pretty text-muted-foreground">{text}</p>
-    </div>
-    {children}
-  </li>
-);
+const sample = [6, 9, 7, 12, 10, 4, 5, 11, 14, 13, 18, 9, 7, 15, 17, 21, 16, 12, 19, 24, 20].map((clicks, index) => ({
+  day: `2026-03-${String(index + 1).padStart(2, "0")}`,
+  clicks,
+  visitors: Math.ceil(clicks * 0.7),
+}));
 
-const sample = [6, 9, 7, 12, 10, 4, 5, 11, 14, 13, 18, 9, 7, 15, 17, 21, 16, 12, 19, 24, 20].map(
-  (clicks, index) => ({
-    day: `2026-03-${String(index + 1).padStart(2, "0")}`,
-    clicks,
-    visitors: Math.ceil(clicks * 0.7),
-  }),
-);
-
-const visits = [
-  ["Phone in India", true],
-  ["Search engine bot", false],
-  ["Chat app preview", false],
-  ["Laptop in Germany", true],
+// They add up to the 269 clicks of the chart.
+const parts = [
+  { title: "Regions", rows: [["Karnataka", 118], ["Maharashtra", 87], ["Bavaria", 64]] },
+  { title: "Browsers", rows: [["Chrome", 152], ["Safari", 74], ["Firefox", 43]] },
 ] as const;
 
-const Marks = ({ items, kept }: { items: string[]; kept: boolean }) => {
-  const Icon = kept ? Check : X;
-  return (
-    <ul className="space-y-2">
-      {items.map((item) => (
-        <li key={item} className="flex gap-2">
-          <Icon
-            aria-hidden="true"
-            className={cn("mt-0.5 size-4.5 shrink-0", kept ? "text-trail" : "text-muted-foreground")}
-          />
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-};
+const Text = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div>
+    <h3 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h3>
+    <p className="mt-2 max-w-[52ch] text-lg text-pretty text-current/80">{children}</p>
+  </div>
+);
 
-export function LandingFeatures({ host, qr }: { host: string; qr: string }) {
+/** Width divided by height. Of the folded table stand, only the side in front is shown. */
+export const posterRatio = (template: Template) =>
+  pageOf(template).width / (pageOf(template).height / (template === "table" ? 2 : 1));
+
+/** A design as it comes out of the studio, with the texts of its template. */
+const Sheet = ({ template, target, className }: { template: Template; target: string; className?: string }) => (
+  <LazyArt
+    className={className}
+    target={target}
+    ratio={posterRatio(template)}
+    art={{ kind: "poster", template, content: templates[template].sample, label: `Sample: ${templates[template].name}` }}
+  />
+);
+
+export function LandingFeatures({ target, images }: { target: string; images: boolean }) {
   return (
-    <ul className="mt-10 grid grid-cols-1 gap-4 sm:mt-14 sm:gap-5 md:grid-cols-6">
-      <Card
-        className="md:col-span-6 lg:col-span-4"
-        title="See the clicks behind a link"
-        text="Clicks and unique visitors by day, with the country, device and site they came from. This chart shows sample data."
-      >
-        <TrailChart series={sample} className="h-44 sm:h-52" />
-      </Card>
-      <Card
-        className="md:col-span-3 lg:col-span-2"
-        title="A QR code for every link"
-        text="Download it as PNG or SVG and print it. This one opens TapTrail."
-      >
-        <div
-          role="img"
-          aria-label={`QR code that opens ${host}`}
-          className="size-48 self-center lg:size-60 overflow-hidden rounded-xl border bg-white p-1 transition-transform duration-300 ease-out-soft group-hover:-rotate-2 motion-reduce:transform-none [&>svg]:size-full"
-          dangerouslySetInnerHTML={{ __html: qr }}
-        />
-      </Card>
-      <Card
-        className="md:col-span-3 lg:col-span-2"
-        title="Short in one step"
-        text="Paste an address and get a random 7-character code, ready to copy."
-      >
-        <div aria-hidden="true" className="rounded-lg bg-muted p-4">
-          <p className="truncate text-sm text-muted-foreground">https://cafe.example/menus/2026/spring?ref=table</p>
-          <p className="mt-2 flex items-center gap-2.5 truncate text-lg font-bold">
-            <TrailMarker />
-            <span className="pt-[0.2em]">/k7Rm2Xq</span>
-          </p>
-        </div>
-      </Card>
-      <Card
-        className="md:col-span-3 lg:col-span-2"
-        title="Or pick the name yourself"
-        text="Choose an alias people can read, remember and type from a poster."
-      >
-        <ul aria-hidden="true" className="flex flex-wrap gap-2 font-bold">
-          {["/spring-menu", "/open-day", "/my-portfolio"].map((name) => (
-            <li key={name} className="flex h-10 items-center rounded-lg bg-sign px-3.5 pt-[0.2em] text-white">
-              {name}
-            </li>
+    <ul className="mt-10 grid gap-4 sm:mt-14 sm:gap-5 lg:grid-cols-12">
+      <li className="contours flex min-w-0 flex-col justify-between gap-8 rounded-2xl bg-sign p-5 text-white sm:p-8 lg:col-span-5">
+        <Text title="Short links with a name">
+          Choose a name people can read and type, or take a random 7-character code. You can change where it leads later.
+        </Text>
+        <div aria-hidden="true" className="space-y-2.5">
+          {["/open-day", "/our-menu", "/my-work"].map((name, index) => (
+            <p
+              key={name}
+              className={cn(
+                "flex h-14 items-center gap-3 rounded-lg bg-white px-4 text-xl font-bold text-[#15201a] dark:bg-[#e8eeea]",
+                ["mr-[24%]", "mr-[12%]", ""][index],
+              )}
+            >
+              <TrailMarker className="h-6 w-3" />
+              <span className="pt-[0.2em]">{name}</span>
+            </p>
           ))}
-        </ul>
-      </Card>
-      <Card
-        className="md:col-span-3 lg:col-span-2"
-        title="Change it after sharing"
-        text="Point the link somewhere new or turn it off. The address and its QR code stay the same."
-      >
-        <div aria-hidden="true" className="rounded-lg bg-muted p-4">
-          <p className="truncate text-muted-foreground line-through">cafe.example/spring</p>
-          <p className="truncate font-semibold">cafe.example/summer</p>
-          <p className="mt-3 flex gap-5 text-sm font-semibold text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <Pencil className="size-4" />
+          <p className="flex flex-wrap gap-x-6 gap-y-2 pt-3 font-semibold [&_svg]:size-4.5 [&>span]:flex [&>span]:items-center [&>span]:gap-2">
+            <span>
+              <Pencil />
               Edit
             </span>
-            <span className="flex items-center gap-1.5">
-              <Power className="size-4" />
+            <span>
+              <Power />
               Turn off
+            </span>
+            <span>
+              <CalendarClock />
+              Set an end date
             </span>
           </p>
         </div>
-      </Card>
-      <Card
-        className="md:col-span-6 lg:col-span-3"
-        title="Only real clicks count"
-        text="Known bots, chat previews and pages loaded in advance are left out of your numbers."
-      >
-        <ul aria-label="Example visits" className="divide-y rounded-lg border">
-          {visits.map(([visit, counted]) => (
-            <li key={visit} className="flex min-h-11 items-center gap-3 px-4">
-              {counted ? (
-                <TrailMarker className="h-4 w-2" />
-              ) : (
-                <Bot aria-hidden="true" className="-mx-1 size-4 text-muted-foreground" />
-              )}
-              <span className={cn("pt-[0.15em]", !counted && "text-muted-foreground")}>{visit}</span>
-              <span className={cn("ml-auto pt-[0.15em] text-sm", counted ? "font-semibold" : "text-muted-foreground")}>
-                {counted ? "Counted" : "Left out"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card
-        className="md:col-span-6 lg:col-span-3"
-        title="People counted, not followed"
-        text="Unique visitors are counted with a scrambled code that changes every day. Opening a short link sets no cookies."
-      >
-        <div className="grid gap-5 rounded-lg border p-4 min-[26rem]:grid-cols-2">
-          <div>
-            <h4 className="mb-2.5 font-semibold">Saved with a click</h4>
-            <Marks kept items={["Time", "Country", "Kind of device", "Site it came from"]} />
-          </div>
-          <div>
-            <h4 className="mb-2.5 font-semibold">Never saved</h4>
-            <Marks kept={false} items={["IP address", "Name or email", "Exact page it came from"]} />
-          </div>
+        {images ? (
+          <p className="flex gap-3 border-t border-white/30 pt-5 text-lg text-pretty">
+            <ImageIcon aria-hidden="true" className="mt-0.5 size-6 shrink-0" />
+            No website? Upload a picture, and the short link shows it.
+          </p>
+        ) : null}
+      </li>
+
+      <li className="min-w-0 rounded-2xl border bg-card p-5 shadow-card sm:p-8 lg:col-span-7">
+        <Text title="Clicks you can understand">
+          See clicks and visitors by day, and where they come from: country, region, device, browser and app or site.
+        </Text>
+        <div className="mt-7">
+          <TrailChart series={sample} className="h-40 sm:h-48" />
         </div>
-      </Card>
+        <div className="mt-7 grid gap-6 border-t pt-6 sm:grid-cols-2 sm:gap-8">
+          {parts.map(({ title, rows }) => (
+            <div key={title}>
+              <h4 className="font-semibold">{title}</h4>
+              <ul className="mt-2 space-y-1">
+                {rows.map(([name, count]) => (
+                  <li key={name} className="relative flex h-9 items-center justify-between overflow-hidden rounded-md px-3 pt-[0.15em]">
+                    <span className="absolute inset-y-0 left-0 rounded-md bg-trail-tint" style={{ width: `${(count / rows[0][1]) * 100}%` }} />
+                    <span className="relative">{name}</span>
+                    <span className="relative font-semibold tabular-nums">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-muted-foreground">Sample data</p>
+      </li>
+
+      <li className="grid min-w-0 items-center gap-8 rounded-2xl border bg-card p-5 shadow-card sm:grid-cols-[1fr_auto] sm:p-8 lg:col-span-6">
+        <Text title="QR codes in your style">
+          Pick shapes and colours and add your logo. TapTrail reads every code back before you download it as PNG, SVG or
+          PDF.
+        </Text>
+        <div
+          role="img"
+          aria-label="QR code that opens TapTrail"
+          className="size-52 justify-self-center overflow-hidden rounded-xl border bg-white p-1.5 [&>svg]:size-full"
+          dangerouslySetInnerHTML={{ __html: toSvg(drawQr(target, presets[1].design), null) }}
+        />
+      </li>
+
+      <li className="grid min-w-0 items-center gap-8 overflow-hidden rounded-2xl bg-trail-tint p-5 sm:grid-cols-[1fr_auto] sm:p-8 lg:col-span-6">
+        <Text title="Posters ready to print">
+          Seven templates, from an A3 poster to stickers. Change the words, and download a PDF in real size.
+        </Text>
+        <div className="relative h-52 w-60 justify-self-center">
+          <Sheet template="flyer" target={target} className="absolute top-1 left-1 w-32 -rotate-6" />
+          <Sheet template="post" target={target} className="absolute top-4 right-0 w-36 rotate-3" />
+        </div>
+      </li>
     </ul>
   );
 }

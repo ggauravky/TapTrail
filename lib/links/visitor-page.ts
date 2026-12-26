@@ -9,20 +9,20 @@ export type VisitorForm = {
   visitId: string;
 };
 
-const escape = (text: string) =>
+export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const formHtml = ({ password, button, error, from, visitId }: VisitorForm) => `<form method="post">
-<input type="hidden" name="from" value="${escape(from ?? "")}">
-<input type="hidden" name="visit" value="${escape(visitId)}">
+<input type="hidden" name="from" value="${escapeHtml(from ?? "")}">
+<input type="hidden" name="visit" value="${escapeHtml(visitId)}">
 ${
   password
     ? `<label for="password">Password</label>
 <input id="password" name="password" type="password" autocomplete="off" required autofocus maxlength="100"${error ? ' aria-invalid="true" aria-describedby="error"' : ""}>`
     : ""
 }
-${error ? `<p id="error" role="alert">${escape(error)}</p>` : ""}
-<button>${escape(button)}</button>
+${error ? `<p id="error" role="alert">${escapeHtml(error)}</p>` : ""}
+<button>${escapeHtml(button)}</button>
 </form>`;
 
 /** Plain HTML because route handlers cannot render a React page with a status. */

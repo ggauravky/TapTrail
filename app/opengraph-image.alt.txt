@@ -1,1 +1,1 @@
-TapTrail: every short link leaves a trail. Short links, QR codes and honest click counts.
+TapTrail: short links that show where clicks come from. A signpost counts clicks from Instagram, WhatsApp and a QR code.

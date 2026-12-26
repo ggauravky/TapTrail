@@ -20,6 +20,8 @@ export type LinkItem = {
   code: string;
   url: string;
   destination: string;
+  /** Set when the link shows a picture on TapTrail instead of leading away. */
+  image: { id: string; title: string | null } | null;
   state: LinkState;
   expiresAt: string | null;
   clickLimit: number | null;
@@ -30,6 +32,10 @@ export type LinkItem = {
 };
 
 const withoutScheme = (url: string) => url.replace(/^https?:\/\//, "");
+
+/** Where a link leads, in words its owner knows. */
+export const leadsTo = ({ destination, image }: Pick<LinkItem, "destination" | "image">) =>
+  image ? (image.title ? `Image: ${image.title}` : "Image") : withoutScheme(destination);
 
 function useToggle({ id, state }: LinkItem) {
   const [pending, start] = useTransition();

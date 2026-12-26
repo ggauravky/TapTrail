@@ -3,6 +3,8 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { recentErrors, type ErrorEntry } from "@/lib/errors";
+import { imageCredits } from "@/lib/images/cloudinary";
+import { imagesOn } from "@/lib/images/limits";
 
 /** Neon's free plan: 1 GB for each project (neon.com/docs/introduction/plans). */
 const NEON_FREE_BYTES = 1e9;
@@ -69,11 +71,12 @@ const accounts = () =>
   });
 
 export async function getHealth() {
-  const [postgres, redis, clerk, errors] = await Promise.all([
+  const [postgres, redis, clerk, images, errors] = await Promise.all([
     database(),
     cacheServer(),
     accounts(),
+    imagesOn() ? check(imageCredits) : null,
     recentErrors().catch((): ErrorEntry[] | null => null),
   ]);
-  return { postgres, redis, clerk, errors };
+  return { postgres, redis, clerk, images, errors };
 }

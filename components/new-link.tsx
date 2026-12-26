@@ -1,101 +1,107 @@
 "use client";
 
-import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
-import { Plus } from "lucide-react";
-import { useTheme } from "next-themes";
+import { ImageIcon, Link2, Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { Field } from "@/components/field";
-import { LinkFields } from "@/components/link-fields";
+import { useActionState, useEffect, useEffectEvent, useRef, useState } from "react";
+import { useBrowserCheck } from "@/components/browser-check";
+import { AliasField, LinkFields } from "@/components/link-fields";
+import { NewImageForm } from "@/components/new-image";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { createLink, type FormState } from "@/lib/links/actions";
 import { cn } from "cn";
 
-/** How long to wait for the browser check before letting people go on without it. */
-const CHECK_TIMEOUT_MS = 6000;
-
 function NewLinkForm({ host }: { host: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createLink, {});
-  const [check, setCheck] = useState<"waiting" | "done" | "blocked">("waiting");
+  const check = useBrowserCheck(pending);
   const [alias, setAlias] = useState("");
   // The same for every try from this form, so a double submit cannot make two links.
   const [requestKey] = useState(() => crypto.randomUUID());
-  const turnstile = useRef<TurnstileInstance>(null);
   const form = useRef<HTMLFormElement>(null);
-  const { resolvedTheme } = useTheme();
 
   // A Turnstile token works once, so every reply needs a new one.
-  useEffect(() => {
-    if (!state.at) return;
-    turnstile.current?.reset();
+  const answered = useEffectEvent(() => {
+    check.reset();
     form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
+  });
+  useEffect(() => {
+    if (state.at) answered();
   }, [state.at]);
 
-  // Ad blockers can stop the check without any error, so it never holds up the
-  // form for long. The server allows fewer links without it.
-  useEffect(() => {
-    if (check !== "waiting" || pending) return;
-    const timer = setTimeout(() => setCheck("done"), CHECK_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [check, pending]);
-
   return (
-    <form
-      ref={form}
-      action={action}
-      onSubmit={() => setCheck((now) => (now === "blocked" ? now : "waiting"))}
-      noValidate
-      className="space-y-5"
-    >
+    <form ref={form} action={action} onSubmit={check.used} noValidate className="space-y-5">
       <input type="hidden" name="requestKey" value={requestKey} />
       <LinkFields errors={state.errors} confirmHost={state.confirmHost} threat={state.threat}>
-        <Field
-          name="alias"
-          label="Short name (optional)"
-          prefix={`${host}/`}
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={50}
-          value={alias}
-          onChange={(event) => setAlias(event.target.value)}
-          error={state.errors?.alias}
-          hint="Leave it empty for a random 7-character code. A name cannot be changed later."
-        />
+        <AliasField host={host} value={alias} onChange={setAlias} error={state.errors?.alias} />
       </LinkFields>
-      <Turnstile
-        ref={turnstile}
-        siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
-        options={{
-          action: "create-link",
-          size: "flexible",
-          appearance: "interaction-only",
-          theme: resolvedTheme === "dark" ? "dark" : "light",
-        }}
-        className={check === "blocked" ? "hidden" : undefined}
-        onSuccess={() => setCheck("done")}
-        onError={() => setCheck("blocked")}
-      />
+      {check.widget}
       {state.message ? (
         <p role="alert" className="text-destructive">
           {state.message}
         </p>
       ) : null}
-      <Button type="submit" size="lg" disabled={pending || check === "waiting"} className="w-full">
-        {pending ? "Shortening…" : check === "waiting" ? "Checking your browser…" : "Shorten link"}
+      <Button type="submit" size="lg" disabled={pending || check.waiting} className="w-full">
+        {pending ? "Shortening…" : check.waiting ? "Checking your browser…" : "Shorten link"}
       </Button>
     </form>
+  );
+}
+
+const kinds = [
+  { id: "address", label: "Address", Icon: Link2 },
+  { id: "image", label: "Image", Icon: ImageIcon },
+] as const;
+
+/** An address or a picture. Both forms stay, so switching loses nothing that was typed. */
+function NewLinkForms({ host }: { host: string }) {
+  const [kind, setKind] = useState<(typeof kinds)[number]["id"]>("address");
+  const [imageSeen, setImageSeen] = useState(false);
+  return (
+    <>
+      <fieldset className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        <legend className="sr-only">What the link opens</legend>
+        {kinds.map(({ id, label, Icon }) => (
+          <label
+            key={id}
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+          >
+            <input
+              type="radio"
+              name="kind"
+              checked={kind === id}
+              onChange={() => {
+                setKind(id);
+                if (id === "image") setImageSeen(true);
+              }}
+              className="sr-only"
+            />
+            <Icon aria-hidden="true" className="size-4" />
+            <span className="pt-[0.15em]">{label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div hidden={kind !== "address"}>
+        <NewLinkForm host={host} />
+      </div>
+      {imageSeen ? (
+        <div hidden={kind !== "image"}>
+          <NewImageForm host={host} />
+        </div>
+      ) : null}
+    </>
   );
 }
 
 /** Creating a link opens its page, and a new page closes the dialog. */
 export function NewLinkButton({
   host,
+  images,
   label,
   className,
 }: {
   host: string;
+  /** False when no image service is set up. */
+  images: boolean;
   label?: string;
   className?: string;
 }) {
@@ -112,8 +118,8 @@ export function NewLinkButton({
           </span>
         )}
       </DialogTrigger>
-      <DialogContent title="Shorten a link">
-        <NewLinkForm host={host} />
+      <DialogContent title={images ? "New link" : "Shorten a link"}>
+        {images ? <NewLinkForms host={host} /> : <NewLinkForm host={host} />}
       </DialogContent>
     </Dialog>
   );

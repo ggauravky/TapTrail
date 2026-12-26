@@ -32,7 +32,6 @@
   --animate-stamp: stamp 380ms var(--ease-out-soft) backwards;
   --animate-tick: tick 260ms var(--ease-out-soft);
   --animate-arrive: arrive 360ms var(--ease-out-soft) backwards;
-  --animate-settle: settle 620ms var(--ease-out-soft) backwards;
   @keyframes stamp {
     from {
       opacity: 0;
@@ -48,12 +47,6 @@
     from {
       opacity: 0;
       transform: translateX(-0.75rem);
-    }
-  }
-  /* Movement only: the headline is readable from the first frame. */
-  @keyframes settle {
-    from {
-      transform: translateY(1.25rem);
     }
   }
   @keyframes grow {
@@ -152,38 +145,10 @@
   background-position: center;
 }
 
-/* Sections settle into place as they scroll in, without any script. */
-@utility reveal {
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 40%;
-    }
-  }
-}
-@utility draw-trail {
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: draw-trail linear both;
-      animation-timeline: view();
-      animation-range: cover 15% cover 45%;
-    }
-  }
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(1.75rem);
-  }
-}
-@keyframes draw-trail {
-  from {
-    clip-path: inset(0 100% 100% 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
+/* A part of a long page that never changes the layout around it, so a change elsewhere is
+   quick. Not content-visibility: links to a section would then stop at the wrong place. */
+@utility alone {
+  contain: content;
 }
 
 @layer base {

@@ -1,0 +1,26 @@
+import { env } from "@/lib/env";
+import { reportError } from "@/lib/errors";
+import { fetchImage } from "@/lib/images/cloudinary";
+import { imageReply } from "@/lib/images/reply";
+import { openImage } from "@/lib/images/view";
+import { allowed } from "@/lib/security/rate-limit";
+import { clientIp, visitorHash } from "@/lib/security/visitor";
+
+const refuse = (status: number, text: string) =>
+  new Response(text, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export async function GET({ headers }: Request, { params }: RouteContext<"/i/[id]/image">) {
+  // Only TapTrail's own pages show it, so other sites cannot use up its traffic.
+  if (headers.get("sec-fetch-site") === "cross-site") return refuse(403, "Open the link instead");
+  const { id } = await params;
+  try {
+    const image = await openImage(id);
+    if (typeof image === "string") return refuse(404, "Not found");
+    const viewer = visitorHash(env().VISITOR_HASH_SECRET, { scope: `image:${id}`, day: "", ip: clientIp(headers), agent: "" });
+    if (!(await allowed("image", viewer).catch(() => true))) return refuse(429, "Too many views. Try again later.");
+    return imageReply(await fetchImage(image.publicId));
+  } catch (error) {
+    await reportError("Image view", error);
+    return refuse(503, "The image service does not answer");
+  }
+}

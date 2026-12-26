@@ -28,6 +28,7 @@ const listLinks = cache((ownerId: string) =>
       tags: true,
       totalClicks: true,
       createdAt: true,
+      image: { select: { id: true, title: true } },
     },
   }),
 );
@@ -37,7 +38,10 @@ export const getOwnLink = cache(async (ownerId: string, id: string) =>
   isLinkId(id)
     ? db().link.findFirst({
         where: { id, ownerId, deletedAt: null },
-        include: { owner: { select: { blockedAt: true, deletedAt: true } } },
+        include: {
+          owner: { select: { blockedAt: true, deletedAt: true } },
+          image: { select: { id: true, title: true } },
+        },
       })
     : null,
 );
@@ -50,6 +54,7 @@ export const toItem = (row: Row, now: Date): LinkItem => ({
   code: row.code,
   url: shortUrl(row.code),
   destination: row.destination,
+  image: row.image,
   state: linkState(row, now),
   expiresAt: row.expiresAt?.toISOString() ?? null,
   clickLimit: row.clickLimit,

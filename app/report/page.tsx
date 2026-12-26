@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ReportForm } from "@/components/report-form";
-import { LandingHeader } from "@/components/site-header";
+import { LandingHeader } from "@/components/landing-header";
 import { panel } from "@/components/stats";
 import { appHost } from "@/lib/links/short-url";
 import { cn } from "cn";

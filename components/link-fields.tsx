@@ -143,6 +143,96 @@ function ExpiryInput({ initial, error }: { initial: string | null; error?: strin
 const advice =
   "inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
 
+export function AliasField({
+  host,
+  value,
+  onChange,
+  error,
+}: {
+  host: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  return (
+    <Field
+      name="alias"
+      label="Short name (optional)"
+      prefix={`${host}/`}
+      autoComplete="off"
+      autoCapitalize="none"
+      spellCheck={false}
+      maxLength={50}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      error={error}
+      hint="Leave it empty for a random 7-character code. A name cannot be changed later."
+    />
+  );
+}
+
+/** Tags, end date, click limit and password: the same for an address and an image. */
+export function LinkOptions({ link, errors = {} }: { link?: LinkItem; errors?: Errors }) {
+  const [limit, setLimit] = useState(link?.clickLimit?.toString() ?? "");
+  const [password, setPassword] = useState("");
+  const [removing, setRemoving] = useState(false);
+  return (
+    <Section
+      title="Limits, password and tags"
+      force={Boolean(errors.tags || errors.expiresAt || errors.clickLimit || errors.password)}
+    >
+      <TagInput initial={link?.tags ?? []} error={errors.tags} />
+      <ExpiryInput initial={link?.expiresAt ?? null} error={errors.expiresAt} />
+      <Field
+        name="clickLimit"
+        label="Stops after this many clicks"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={7}
+        value={limit}
+        onChange={(event) => setLimit(event.target.value)}
+        error={errors.clickLimit}
+        hint={
+          link && link.clicks > 0
+            ? `Leave it empty for no limit. The ${link.clicks.toLocaleString("en")} clicks so far count too.`
+            : "Leave it empty for no limit. Bots and previews don’t count."
+        }
+      />
+      <div>
+        <Field
+          name="password"
+          label={link?.locked ? "New password" : "Password"}
+          type="password"
+          autoComplete="new-password"
+          maxLength={PASSWORD_MAX}
+          disabled={removing}
+          value={removing ? "" : password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={errors.password}
+          hint={
+            link?.locked
+              ? "Leave it empty to keep the current one, which TapTrail cannot show."
+              : "Visitors enter it before the link opens. Leave it empty for none."
+          }
+        />
+        {link?.locked ? (
+          <label className="mt-1 flex min-h-11 w-fit cursor-pointer items-center gap-3 font-semibold">
+            <input
+              type="checkbox"
+              name="removePassword"
+              checked={removing}
+              onChange={(event) => setRemoving(event.target.checked)}
+              className={checkbox}
+            />
+            Remove the password
+          </label>
+        ) : null}
+      </div>
+    </Section>
+  );
+}
+
 /** Every setting a link can have, shared by the forms that create and edit one. */
 export function LinkFields({
   link,
@@ -161,12 +251,20 @@ export function LinkFields({
   children?: React.ReactNode;
 }) {
   const [address, setAddress] = useState(link?.destination ?? "");
-  const [limit, setLimit] = useState(link?.clickLimit?.toString() ?? "");
-  const [password, setPassword] = useState("");
-  const [removing, setRemoving] = useState(false);
   // The address is the only copy of these values, so the two can never disagree.
   const utm = readUtm(address);
   const hasUtm = UTM_FIELDS.some((field) => utm[field]);
+
+  if (link?.image) {
+    return (
+      <>
+        <p className="text-pretty text-muted-foreground">
+          This link shows your image. To share another one, make a new link.
+        </p>
+        <LinkOptions link={link} errors={errors} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -233,59 +331,7 @@ export function LinkFields({
         ) : null}
       </Section>
 
-      <Section
-        title="Limits, password and tags"
-        force={Boolean(errors.tags || errors.expiresAt || errors.clickLimit || errors.password)}
-      >
-        <TagInput initial={link?.tags ?? []} error={errors.tags} />
-        <ExpiryInput initial={link?.expiresAt ?? null} error={errors.expiresAt} />
-        <Field
-          name="clickLimit"
-          label="Stops after this many clicks"
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={7}
-          value={limit}
-          onChange={(event) => setLimit(event.target.value)}
-          error={errors.clickLimit}
-          hint={
-            link && link.clicks > 0
-              ? `Leave it empty for no limit. The ${link.clicks.toLocaleString("en")} clicks so far count too.`
-              : "Leave it empty for no limit. Bots and previews don’t count."
-          }
-        />
-        <div>
-          <Field
-            name="password"
-            label={link?.locked ? "New password" : "Password"}
-            type="password"
-            autoComplete="new-password"
-            maxLength={PASSWORD_MAX}
-            disabled={removing}
-            value={removing ? "" : password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={errors.password}
-            hint={
-              link?.locked
-                ? "Leave it empty to keep the current one, which TapTrail cannot show."
-                : "Visitors enter it before the link opens. Leave it empty for none."
-            }
-          />
-          {link?.locked ? (
-            <label className="mt-1 flex min-h-11 w-fit cursor-pointer items-center gap-3 font-semibold">
-              <input
-                type="checkbox"
-                name="removePassword"
-                checked={removing}
-                onChange={(event) => setRemoving(event.target.checked)}
-                className={checkbox}
-              />
-              Remove the password
-            </label>
-          ) : null}
-        </div>
-      </Section>
+      <LinkOptions link={link} errors={errors} />
     </>
   );
 }

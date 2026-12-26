@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
-import { DeleteLink, LinkSwitch, UndeleteLink } from "@/components/admin-controls";
+import { DeleteLink, EraseImage, LinkSwitch, UndeleteLink } from "@/components/admin-controls";
 import { LocalTime } from "@/components/local-time";
 import { panel } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
@@ -155,7 +155,20 @@ export function LinkSummary({ link }: { link: AdminLink }) {
             </Badge>
           )}
         </p>
-        <p className="break-all">{link.destination}</p>
+        {link.image ? (
+          <p>
+            {link.image.erased ? (
+              "Image, erased for good"
+            ) : (
+              // Opens only on request, since a reported picture may be hard to look at.
+              <a href={`/api/images/${link.image.id}`} target="_blank" rel="noreferrer" className={cn(textLink, "underline")}>
+                Look at the image
+              </a>
+            )}
+          </p>
+        ) : (
+          <p className="break-all">{link.destination}</p>
+        )}
         <p className="mt-1 flex flex-wrap gap-x-4 text-sm text-muted-foreground">
           <Link href={address("/admin/links", { owner: link.owner.id })} className={cn(textLink, "break-all")}>
             {link.owner.email}
@@ -176,20 +189,28 @@ export function LinkSummary({ link }: { link: AdminLink }) {
 }
 
 /** A deleted link has to come back before anything else can be changed. */
-export const LinkControls = ({ link }: { link: Pick<AdminLink, "id" | "code" | "state" | "blocked"> }) =>
-  link.state === "deleted" ? (
-    <UndeleteLink id={link.id} code={link.code} />
-  ) : (
-    <>
-      <LinkSwitch id={link.id} code={link.code} blocked={link.blocked} />
-      <DeleteLink id={link.id} code={link.code} />
-    </>
-  );
+export const LinkControls = ({
+  link,
+}: {
+  link: Pick<AdminLink, "id" | "code" | "state" | "blocked" | "image">;
+}) => (
+  <>
+    {link.state !== "deleted" ? (
+      <>
+        <LinkSwitch id={link.id} code={link.code} blocked={link.blocked} />
+        <DeleteLink id={link.id} code={link.code} />
+      </>
+    ) : link.image?.erased ? null : (
+      <UndeleteLink id={link.id} code={link.code} />
+    )}
+    {link.image && !link.image.erased ? <EraseImage id={link.id} code={link.code} /> : null}
+  </>
+);
 
 export const LinkRow = ({ link }: { link: AdminLink }) => (
   <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
     <LinkSummary link={link} />
-    <div className="flex shrink-0 gap-2 max-sm:pl-5.5">
+    <div className="flex shrink-0 flex-wrap gap-2 max-sm:pl-5.5">
       <LinkControls link={link} />
     </div>
   </li>

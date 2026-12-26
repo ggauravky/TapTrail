@@ -7,6 +7,7 @@ export const actionNames = {
   "link.restore": "Enabled link",
   "link.delete": "Deleted link",
   "link.undelete": "Restored deleted link",
+  "image.erase": "Erased image of link",
   "user.block": "Blocked user",
   "user.unblock": "Unblocked user",
   "domain.block": "Blocked domain",

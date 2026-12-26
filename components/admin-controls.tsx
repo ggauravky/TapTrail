@@ -9,6 +9,7 @@ import {
   blockDomain,
   deleteLink,
   dismissReports,
+  eraseImage,
   setLinkBlocked,
   setUserBlocked,
   unblockDomain,
@@ -93,12 +94,27 @@ export const UndeleteLink = ({ id, code }: { id: string; code: string }) => (
   <PlainButton label="Restore" about={code} run={() => undeleteLink(id)} />
 );
 
-export function DeleteLink({ id, code }: { id: string; code: string }) {
+/** For what cannot be taken back quietly: the admin writes down why. */
+function ReasonButton({
+  label,
+  busy,
+  title,
+  text,
+  about,
+  run,
+}: {
+  label: string;
+  busy: string;
+  title: string;
+  text: string;
+  about: string;
+  run: (reason: string) => Promise<Reply>;
+}) {
   const [open, setOpen] = useState(false);
   // The reason is kept, because React empties a form after its action.
   const [state, action, pending] = useActionState(async (_: { reason: string; error?: string }, data: FormData) => {
     const reason = String(data.get("reason") ?? "");
-    const reply = await deleteLink(id, reason).catch(() => NO_ANSWER);
+    const reply = await run(reason).catch(() => NO_ANSWER);
     if (!reply.ok) return { reason, error: reply.message };
     toast(reply.message);
     setOpen(false);
@@ -106,15 +122,13 @@ export function DeleteLink({ id, code }: { id: string; code: string }) {
   }, { reason: "" });
   return (
     <>
-      <Button variant="destructive" aria-label={`Delete: ${code}`} onClick={() => setOpen(true)}>
-        Delete
+      <Button variant="destructive" aria-label={`${label}: ${about}`} onClick={() => setOpen(true)}>
+        {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title="Delete this link?" description={code}>
+        <DialogContent title={title} description={about}>
           <form action={action} noValidate>
-            <p className="mb-5 text-pretty">
-              It stops working at once and disappears for its owner. Its name stays taken. You can restore it later.
-            </p>
+            <p className="mb-5 text-pretty">{text}</p>
             <Field
               name="reason"
               label="Reason"
@@ -129,7 +143,7 @@ export function DeleteLink({ id, code }: { id: string; code: string }) {
                 Cancel
               </Button>
               <Button type="submit" variant="destructive" size="lg" disabled={pending}>
-                {pending ? "Deleting…" : "Delete"}
+                {pending ? busy : label}
               </Button>
             </div>
           </form>
@@ -138,6 +152,28 @@ export function DeleteLink({ id, code }: { id: string; code: string }) {
     </>
   );
 }
+
+export const DeleteLink = ({ id, code }: { id: string; code: string }) => (
+  <ReasonButton
+    label="Delete"
+    busy="Deleting…"
+    title="Delete this link?"
+    about={code}
+    text="It stops working at once and disappears for its owner. Its name stays taken. You can restore it later."
+    run={(reason) => deleteLink(id, reason)}
+  />
+);
+
+export const EraseImage = ({ id, code }: { id: string; code: string }) => (
+  <ReasonButton
+    label="Erase image"
+    busy="Erasing…"
+    title="Erase this image for good?"
+    about={code}
+    text="Only for illegal or harmful pictures. The file is removed from Cloudinary and nobody can bring it back. The link is deleted too, and the log keeps your reason."
+    run={(reason) => eraseImage(id, reason)}
+  />
+);
 
 export const UserSwitch = ({ id, email, blocked }: { id: string; email: string; blocked: boolean }) =>
   blocked ? (

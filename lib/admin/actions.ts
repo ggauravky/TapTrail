@@ -6,6 +6,7 @@ import { logAction } from "@/lib/admin/log";
 import { findPeople, isUserId } from "@/lib/admin/people";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
+import { destroyImage } from "@/lib/images/cloudinary";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
 import { updateCache } from "@/lib/links/cache";
 import { markDeleted, unmarkDeleted } from "@/lib/links/delete";
@@ -22,6 +23,13 @@ const stillClosed = {
   off: "It stays closed, because its owner turned it off or deleted their account.",
   expired: "It stays closed, because it has expired.",
   full: "It stays closed, because it reached its click limit.",
+};
+
+const REASON_NEEDED = `Write a reason, up to ${REASON_MAX} characters.`;
+
+const readReason = (reason: unknown): string | null => {
+  const why = typeof reason === "string" ? reason.trim() : "";
+  return why.length < 3 || why.length > REASON_MAX ? null : why;
 };
 
 const no = (message: string): Reply => ({ ok: false, message });
@@ -80,8 +88,8 @@ export async function setLinkBlocked(id: string, blocked: boolean): Promise<Repl
 export async function deleteLink(id: string, reason: string): Promise<Reply> {
   return asAdmin(async (admin) => {
     if (typeof id !== "string" || !isLinkId(id)) return no("This link no longer exists.");
-    const why = typeof reason === "string" ? reason.trim() : "";
-    if (why.length < 3 || why.length > REASON_MAX) return no(`Write a reason, up to ${REASON_MAX} characters.`);
+    const why = readReason(reason);
+    if (!why) return no(REASON_NEEDED);
     const code = await db().$transaction(async (tx) => {
       const [deleted] = await markDeleted(tx, [id], admin.id, null);
       if (!deleted) return null;
@@ -91,6 +99,37 @@ export async function deleteLink(id: string, reason: string): Promise<Reply> {
     });
     if (!code) return no("This link was deleted already.");
     return saved("Link deleted.", await updateCache([code], true));
+  });
+}
+
+/**
+ * The one exception to keeping everything: an illegal or harmful picture is
+ * erased for good, and its link is deleted. The log keeps who did it and why.
+ */
+export async function eraseImage(id: string, reason: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof id !== "string" || !isLinkId(id)) return no("This link no longer exists.");
+    const why = readReason(reason);
+    if (!why) return no(REASON_NEEDED);
+    const link = await db().link.findUnique({
+      where: { id },
+      select: { code: true, image: { select: { publicId: true, erasedAt: true } } },
+    });
+    if (!link?.image) return no("This link has no image.");
+    if (link.image.erasedAt) return no("This image was erased already.");
+    try {
+      await destroyImage(link.image.publicId);
+    } catch (error) {
+      await reportError("Erase image", error);
+      return no("Cloudinary did not answer, so the image is still there. Disable the link now, then try again.");
+    }
+    await db().$transaction(async (tx) => {
+      await markDeleted(tx, [id], admin.id, null);
+      await tx.linkImage.update({ where: { linkId: id }, data: { erasedAt: new Date() } });
+      await tx.report.updateMany({ where: { linkId: id, closedAt: null }, data: { closedAt: new Date() } });
+      await logAction(tx, admin, "image.erase", { id, name: link.code }, why);
+    });
+    return saved("Image erased for good.", await updateCache([link.code], true));
   });
 }
 
@@ -106,9 +145,11 @@ export async function undeleteLink(id: string): Promise<Reply> {
         destination: true,
         deletedAt: true,
         deletedBy: true,
+        image: { select: { erasedAt: true } },
       },
     });
     if (!link) return no("This link is not deleted.");
+    if (link.image?.erasedAt) return no("The image of this link was erased for good, so there is nothing to restore.");
     if (await isBlockedDestination(link.destination)) {
       return no("This link leads to a blocked domain. Unblock the domain first.");
     }

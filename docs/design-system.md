@@ -41,5 +41,13 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 ## Motion
 
 - `ease-out-soft` for everything. 150ms for colour, 250ms for menus, about 400ms for charts.
-- The landing page has one demo, which can be paused. Its sections settle in while scrolling, in plain CSS.
+- The landing page has one demo, a signpost, which can be paused. Nothing else there moves by itself.
 - With reduced motion, the demo shows its result and nothing slides.
+
+## Landing page
+
+- The signpost is the one bold element: the short link is the board on top, each source is an arm, each click a painted mark. The share image shows it too.
+- Example links are short names such as `/open-day`, never made-up addresses.
+- QR codes and posters are drawn by the studio's own code (`components/landing-art.tsx`), loaded when they are nearly on screen. Their boxes have the right shape from the start.
+- The page is the same for everyone and does not wait for Clerk. `components/visitor.tsx` only changes the buttons for people who are signed in.
+- Image links and the safe-link check are mentioned only if their keys are set when the site is built.
