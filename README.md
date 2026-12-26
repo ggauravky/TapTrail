@@ -100,7 +100,7 @@ To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-doma
 
 ## QR codes
 
-Everything at `/dashboard/qr` is drawn in the browser. `lib/qr/draw.ts` turns an address and a design into shapes, and the preview, PNG, SVG and PDF all draw those same shapes.
+Every link has its own editor at `/dashboard/links/[id]/qr`, and templates below it at `/qr/designs`. The old `/dashboard/qr` leads to the list of links. Everything is drawn in the browser. `lib/qr/draw.ts` turns an address and a design into shapes, and the preview, PNG, SVG and PDF all draw those same shapes.
 
 - Codes that phones could miss are refused: the contrast has to be 4.5 or more, the code has to be darker than its background, and the four empty modules around it always stay. The server checks saved styles with the same rules.
 - With a logo the code uses error correction level H. The logo covers at most 24% of the width.
@@ -108,6 +108,9 @@ Everything at `/dashboard/qr` is drawn in the browser. `lib/qr/draw.ts` turns an
 - The smallest print width assumes 0.5 mm per module, and never less than 2 cm. Test a printed copy before you order many.
 - The PDF has exactly the width you choose. Its colours are RGB, so a print shop converts them to CMYK.
 - Logos are stored in the database as PNG, up to 512 pixels and 80 KB, 20 per user.
+- `lib/posters/scene.ts` places the texts, logo and code of a template on its page. The preview, PNG and PDF all draw that same scene. Text shrinks, then wraps, then ends with “…”. In a PDF it is a 600 dpi picture, so every script prints without a font in the file.
+- A saved design gets its own tag, such as `?via=qr-night-market`. The link page compares designs by it. Link, template and tag never change afterwards, and a deleted design keeps its tag, because printed copies may still be scanned.
+- Choose links in the list to download their codes as one ZIP, made in the browser by `lib/zip.ts`.
 
 ## Unsafe addresses
 

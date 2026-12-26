@@ -37,6 +37,15 @@ No sentence on the page becomes untrue. What has to be added:
 - Only you can open your saved logos in TapTrail. They sit in the same database as your links, so whoever runs it can technically see them.
 - A deleted style is hidden but kept. A logo you no longer use is kept too. Neither has an end date.
 
+## QR templates
+
+True once this version is live. What has to be added:
+
+- TapTrail stores the designs you save: their name, texts, colours, logo, link and tracking tag. Do not put private details in a design that you would not print.
+- Scans of a design are counted with its tag. They are the same clicks as before, with the same details, and no new information about visitors is collected.
+- A deleted design is hidden but kept, with its tag, and has no end date.
+- Codes, PDFs and ZIP files are made on your device. TapTrail does not get a copy.
+
 ## Coming in later phases
 
 Not built yet. Add each point when its phase goes live, not before.
