@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Field } from "@/components/field";
 import { useCopy } from "@/components/use-copy";
 import { Button } from "@/components/ui/button";
-import { SOURCE_MAX, sourceName, taggedUrl, toSource } from "@/lib/links/source";
+import { SOURCE_MAX, sourceName, taggedUrl, toCopySource } from "@/lib/links/source";
 
 const places = ["whatsapp", "instagram", "resume", "custom"] as const;
 
@@ -13,7 +13,7 @@ const places = ["whatsapp", "instagram", "resume", "custom"] as const;
 export function TaggedCopy({ url }: { url: string }) {
   const [place, setPlace] = useState<(typeof places)[number]>("whatsapp");
   const [name, setName] = useState("");
-  const source = place === "custom" ? toSource(name) : place;
+  const source = place === "custom" ? toCopySource(name) : place;
   const tagged = source ? taggedUrl(url, source) : null;
   const [copied, copy] = useCopy(tagged ?? url);
 

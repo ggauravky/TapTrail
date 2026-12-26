@@ -9,18 +9,19 @@ datasource db {
 
 /// Identity lives in Clerk; this row only anchors ownership.
 model User {
-  id           String    @id
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  id           String     @id
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
   /// Set by an admin. Their links stop working and they cannot make new ones.
-  blockedAt    DateTime? @db.Timestamptz(3)
+  blockedAt    DateTime?  @db.Timestamptz(3)
   /// Clerk said the account is gone. Their links stop working.
-  deletedAt    DateTime? @db.Timestamptz(3)
+  deletedAt    DateTime?  @db.Timestamptz(3)
   /// The last time they made a link or opened one of their link pages.
-  lastActiveAt DateTime? @db.Timestamptz(3)
+  lastActiveAt DateTime?  @db.Timestamptz(3)
   links        Link[]
   qrStyles     QrStyle[]
   qrLogos      QrLogo[]
   brandKit     BrandKit?
+  posters      QrPoster[]
 
   @@index([lastActiveAt])
 }
@@ -53,9 +54,10 @@ model QrLogo {
   hash      String   @db.Char(64)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 
-  owner  User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  styles QrStyle[]
-  kits   BrandKit[]
+  owner   User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  styles  QrStyle[]
+  kits    BrandKit[]
+  posters QrPoster[]
 
   @@unique([ownerId, hash])
 }
@@ -109,6 +111,7 @@ model Link {
   days     DailyStat[]
   visitors DailyVisitor[]
   reports  Report[]
+  posters  QrPoster[]
 
   @@unique([ownerId, requestKey])
   @@index([ownerId, createdAt(sort: Desc)])
@@ -230,4 +233,29 @@ model AdminAction {
   target     String   @db.VarChar(320)
   /// In the words of the admin. Only some actions ask for one.
   reason     String?  @db.VarChar(500)
+}
+
+/// A filled-in advertising template. Its link and tag never change, because printed copies carry them.
+model QrPoster {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  ownerId   String
+  linkId    String    @db.Uuid
+  template  String    @db.VarChar(20)
+  name      String    @db.VarChar(60)
+  content   Json
+  logoId    String?   @db.Uuid
+  /// Its own ?via= tag, or null when it counts with all other QR codes of the link.
+  tag       String?   @db.VarChar(30)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  /// Hidden from its owner. Its tag stays taken, because printed copies may still be scanned.
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  owner User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  link  Link    @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  logo  QrLogo? @relation(fields: [logoId], references: [id])
+
+  @@unique([linkId, tag])
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([logoId])
 }

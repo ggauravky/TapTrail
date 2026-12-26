@@ -12,7 +12,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useCopy } from "@/components/use-copy";
 import { deleteAndLeave, deleteLinks, setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
-import type { LinkState } from "@/lib/links/state";
+import { codeNotes, type LinkState } from "@/lib/links/state";
 import { cn } from "cn";
 
 export type LinkItem = {
@@ -54,29 +54,33 @@ function QrDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpenCh
           height={256}
           className="mx-auto size-64 rounded-xl border bg-white"
         />
+        {codeNotes[link.state] ? <p className="mt-4 text-center text-muted-foreground">{codeNotes[link.state]}</p> : null}
         <div className="mt-5 grid grid-cols-2 gap-2">
+          <Link
+            href={`/dashboard/links/${link.id}/qr`}
+            className={cn(buttonVariants({ size: "lg" }), "col-span-2")}
+          >
+            <Palette aria-hidden="true" />
+            Customise
+          </Link>
           {[
-            ["png", "PNG for screens"],
-            ["svg", "SVG for print"],
+            ["png", "Download PNG"],
+            ["svg", "Download SVG"],
           ].map(([type, label]) => (
             <a
               key={type}
               href={`${qr}?format=${type}&download`}
               download
-              className={buttonVariants({ variant: "outline" })}
+              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "px-2")}
             >
               <Download aria-hidden="true" />
               {label}
             </a>
           ))}
-          <Link
-            href={`/dashboard/qr?link=${link.id}`}
-            className={cn(buttonVariants({ variant: "outline" }), "col-span-2")}
-          >
-            <Palette aria-hidden="true" />
-            Change colours, shape and logo
-          </Link>
         </div>
+        <p className="mt-3 text-center text-sm text-muted-foreground">
+          Customise adds colours, a logo, print PDFs, posters and more.
+        </p>
       </DialogContent>
     </Dialog>
   );
@@ -214,14 +218,14 @@ export function RowActions({ link }: { link: LinkItem }) {
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       </Button>
       <Button
-        variant="ghost"
-        size="icon"
-        className="hidden sm:inline-flex"
+        variant="outline"
+        className="mx-1 px-2.5"
         title="QR code"
         aria-label={`QR code for ${link.code}`}
         onClick={() => setOpen("qr")}
       >
         <QrCode aria-hidden="true" />
+        <span className="max-sm:hidden">QR</span>
       </Button>
       <Menu>
         <MenuTrigger
@@ -232,10 +236,6 @@ export function RowActions({ link }: { link: LinkItem }) {
           <MoreHorizontal aria-hidden="true" />
         </MenuTrigger>
         <MenuContent>
-          <MenuItem className="sm:hidden" onClick={() => setOpen("qr")}>
-            <QrCode aria-hidden="true" />
-            QR code
-          </MenuItem>
           <MenuItem onClick={() => setOpen("tagged")}>
             <Share2 aria-hidden="true" />
             Tagged copy

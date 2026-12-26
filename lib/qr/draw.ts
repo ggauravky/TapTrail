@@ -32,9 +32,9 @@ const p = (x: number, y: number) => `${n(x)} ${n(y)}`;
 /** Distance of the control points that make a curve look like a quarter circle. */
 const K = 0.5523;
 
-type Corners = [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number];
+export type Corners = [topLeft: number, topRight: number, bottomRight: number, bottomLeft: number];
 
-function box(x: number, y: number, w: number, h: number, radii: number | Corners): string {
+export function box(x: number, y: number, w: number, h: number, radii: number | Corners): string {
   const [a, b, c, d] = typeof radii === "number" ? [radii, radii, radii, radii] : radii;
   const [r, e] = [x + w, y + h];
   const k = 1 - K;

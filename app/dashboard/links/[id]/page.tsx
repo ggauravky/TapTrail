@@ -13,6 +13,7 @@ import { markActive } from "@/lib/activity";
 import { requireUserId } from "@/lib/auth";
 import { getOwnLink, toItem } from "@/lib/links/queries";
 import { appHost } from "@/lib/links/short-url";
+import { listPosters } from "@/lib/posters/queries";
 import { getStats } from "@/lib/stats/queries";
 import { parseRange } from "@/lib/stats/series";
 
@@ -46,10 +47,21 @@ async function LinkDetail({ params, searchParams }: Props) {
   const userId = await requireUserId();
   const [{ id }, { days }] = await Promise.all([params, searchParams]);
   const range = parseRange(days);
-  const [row, stats] = await Promise.all([getOwnLink(userId, id), getStats(userId, id, range)]);
+  const [row, stats, posters] = await Promise.all([
+    getOwnLink(userId, id),
+    getStats(userId, id, range),
+    listPosters(userId, range, id),
+  ]);
   if (!row || !stats) notFound();
   markActive(userId);
   const link = toItem(row, new Date());
+  const designs = posters
+    .flatMap(({ id: design, name, template, scans }) =>
+      scans === null
+        ? []
+        : [{ label: name, clicks: scans, href: `/dashboard/links/${row.id}/qr/designs/${template}?design=${design}` }],
+    )
+    .sort((a, b) => b.clicks - a.clicks);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -161,6 +173,15 @@ async function LinkDetail({ params, searchParams }: Props) {
           }
         />
         <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+          {designs.length > 0 ? (
+            <Breakdown
+              title="Scans per design"
+              unit="Scans"
+              shares={designs}
+              total={designs.reduce((sum, design) => sum + design.clicks, 0)}
+              note="These are scans, not people: one person can scan several times."
+            />
+          ) : null}
           <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
           <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
           <Breakdown title="Countries" shares={stats.countries} total={stats.clicks} />

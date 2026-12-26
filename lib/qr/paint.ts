@@ -1,16 +1,23 @@
 import { MARGIN, type Drawing } from "@/lib/qr/draw";
 
-type Canvas = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** Draws the code on a square canvas of `pixels` by `pixels`. */
-export function paintQr(context: Canvas, { size, background, shapes, logo: area }: Drawing, logo: CanvasImageSource | null, pixels: number) {
+export function fillWithQr(context: Context, drawing: Drawing, logo: CanvasImageSource | null, pixels: number) {
   context.clearRect(0, 0, pixels, pixels);
-  if (background) {
-    context.fillStyle = background;
+  if (drawing.background) {
+    context.fillStyle = drawing.background;
     context.fillRect(0, 0, pixels, pixels);
   }
   context.save();
-  context.scale(pixels / size, pixels / size);
+  context.scale(pixels / drawing.size, pixels / drawing.size);
+  paintQr(context, drawing, logo);
+  context.restore();
+}
+
+/** Draws the code without its background, one module as one unit. */
+export function paintQr(context: Context, { shapes, logo: area }: Drawing, logo: CanvasImageSource | null) {
+  context.save();
   context.translate(MARGIN, MARGIN);
   for (const { d, paint } of shapes) {
     if (typeof paint === "string") {

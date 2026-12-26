@@ -1,20 +1,20 @@
 import { MARGIN, type Drawing, type Paint } from "@/lib/qr/draw";
 
 /**
- * A one-page PDF of exactly the printed size, with the code as sharp outlines
- * instead of pixels. It is written here by hand (ISO 32000-1): a page, a few
- * paths, two kinds of gradient and one picture need no library, which would
+ * One-page PDFs of exactly the printed size, with codes as sharp outlines
+ * instead of pixels. They are written here by hand (ISO 32000-1): a page, a few
+ * paths, two kinds of gradient and some pictures need no library, which would
  * add several hundred kilobytes to the page.
  */
 
 export type Pixels = { width: number; height: number; data: Uint8Array | Uint8ClampedArray };
 
-const POINTS_PER_MM = 72 / 25.4;
-const n = (value: number) => String(Math.round(value * 10_000) / 10_000);
-const rgb = (hex: string) => [1, 3, 5].map((at) => n(parseInt(hex.slice(at, at + 2), 16) / 255)).join(" ");
+export const POINTS_PER_MM = 72 / 25.4;
+export const n = (value: number) => String(Math.round(value * 10_000) / 10_000);
+export const rgb = (hex: string) => [1, 3, 5].map((at) => n(parseInt(hex.slice(at, at + 2), 16) / 255)).join(" ");
 
 const operators: Record<string, string> = { M: "m", L: "l", C: "c", Z: "h" };
-const toPdfPath = (d: string) =>
+export const toPdfPath = (d: string) =>
   d.replace(/([MLCZ])([^MLCZ]*)/g, (_, command: string, numbers: string) => `${numbers} ${operators[command]}\n`);
 
 function shading(paint: Exclude<Paint, string>): string {
@@ -32,53 +32,100 @@ async function deflate(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<Array
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export async function toPdf(drawing: Drawing, logo: Pixels | null, millimetres: number): Promise<Uint8Array<ArrayBuffer>> {
-  const text = new TextEncoder();
-  const objects: { dictionary: string; stream?: Uint8Array<ArrayBuffer> }[] = [];
-  const add = (dictionary: string, stream?: Uint8Array<ArrayBuffer>) => objects.push({ dictionary, stream });
+/** The shapes of a code, one module as one unit. Its gradients are named /S0, /S1 and so on. */
+export const codeOperators = ({ shapes }: Drawing) =>
+  shapes
+    .map(({ d, paint }, index) =>
+      typeof paint === "string" ? `${rgb(paint)} rg\n${toPdfPath(d)}f*` : `q\n${toPdfPath(d)}W* n /S${index} sh Q`,
+    )
+    .join("\n");
 
+const shadings = ({ shapes }: Drawing) =>
+  shapes.flatMap(({ paint }, index) => (typeof paint === "string" ? [] : [`/S${index} ${shading(paint)}`]));
+
+/** Turns pixels into the colours and the see-through parts of a picture. */
+export function pictureOf(name: string, { width, height, data }: Pixels): Picture {
+  const count = width * height;
+  const colors = new Uint8Array(count * 3);
+  const alpha = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    colors.set(data.subarray(i * 4, i * 4 + 3), i * 3);
+    alpha[i] = data[i * 4 + 3];
+  }
+  return { name, colors: { width, height, bytes: colors }, alpha: { width, height, bytes: alpha } };
+}
+
+type Bytes = { width: number; height: number; bytes: Uint8Array<ArrayBuffer> };
+/** A picture fills the unit square, like every picture in a PDF. The two parts may differ in size. */
+export type Picture = { name: string; colors: Bytes; alpha: Bytes };
+
+export async function toPdf(drawing: Drawing, logo: Pixels | null, millimetres: number): Promise<Uint8Array<ArrayBuffer>> {
   const side = millimetres * POINTS_PER_MM;
   const unit = side / drawing.size;
-  const { background, shapes, logo: area } = drawing;
-  const shadings = shapes.flatMap(({ paint }, index) =>
-    typeof paint === "string" ? [] : [`/S${index} ${shading(paint)}`],
-  );
-
+  const { background, logo: area } = drawing;
   // PDF counts from the bottom, so the page is flipped once.
   const content = [
     background && `${rgb(background)} rg 0 0 ${n(side)} ${n(side)} re f`,
     `q ${n(unit)} 0 0 ${n(-unit)} ${n(MARGIN * unit)} ${n(side - MARGIN * unit)} cm`,
-    ...shapes.map(({ d, paint }, index) =>
-      typeof paint === "string" ? `${rgb(paint)} rg\n${toPdfPath(d)}f*` : `q\n${toPdfPath(d)}W* n /S${index} sh Q`,
-    ),
+    codeOperators(drawing),
     logo && area && `q ${n(area.width)} 0 0 ${n(-area.height)} ${n(area.x)} ${n(area.y + area.height)} cm /Logo Do Q`,
     "Q",
   ]
     .filter(Boolean)
     .join("\n");
+  return writePdf({
+    title: "QR code",
+    width: side,
+    height: side,
+    content,
+    drawing,
+    pictures: logo && area ? [pictureOf("Logo", logo)] : [],
+  });
+}
+
+/** Sizes are in points. `bleed` is extra colour around the page that a print shop cuts off. */
+export async function writePdf({
+  title,
+  width,
+  height,
+  bleed = 0,
+  content,
+  drawing,
+  pictures,
+}: {
+  title: string;
+  width: number;
+  height: number;
+  bleed?: number;
+  content: string;
+  /** The code on the page, for its gradients. */
+  drawing: Drawing;
+  pictures: Picture[];
+}): Promise<Uint8Array<ArrayBuffer>> {
+  const text = new TextEncoder();
+  const objects: { dictionary: string; stream?: Uint8Array<ArrayBuffer> }[] = [];
+  const add = (dictionary: string, stream?: Uint8Array<ArrayBuffer>) => objects.push({ dictionary, stream });
+  const fades = shadings(drawing);
+  const FIRST_PICTURE = 6;
 
   add("/Type /Catalog /Pages 2 0 R");
   add("/Type /Pages /Kids [3 0 R] /Count 1");
-  const page = `[0 0 ${n(side)} ${n(side)}]`;
+  const media = `[0 0 ${n(width + 2 * bleed)} ${n(height + 2 * bleed)}]`;
+  const trim = `[${n(bleed)} ${n(bleed)} ${n(bleed + width)} ${n(bleed + height)}]`;
+  const names = pictures.map(({ name }, index) => `/${name} ${FIRST_PICTURE + 2 * index} 0 R`);
   add(
-    `/Type /Page /Parent 2 0 R /MediaBox ${page} /TrimBox ${page} /Contents 4 0 R /Resources << ` +
-      (shadings.length ? `/Shading << ${shadings.join(" ")} >> ` : "") +
-      (logo && area ? "/XObject << /Logo 6 0 R >> " : "") +
+    `/Type /Page /Parent 2 0 R /MediaBox ${media} /BleedBox ${media} /TrimBox ${trim} /Contents 4 0 R /Resources << ` +
+      (fades.length ? `/Shading << ${fades.join(" ")} >> ` : "") +
+      (names.length ? `/XObject << ${names.join(" ")} >> ` : "") +
       ">>",
   );
   add("/Filter /FlateDecode", await deflate(text.encode(content)));
-  add("/Title (QR code) /Producer (TapTrail)");
-  if (logo && area) {
-    const count = logo.width * logo.height;
-    const colors = new Uint8Array(count * 3);
-    const alpha = new Uint8Array(count);
-    for (let i = 0; i < count; i++) {
-      colors.set(logo.data.subarray(i * 4, i * 4 + 3), i * 3);
-      alpha[i] = logo.data[i * 4 + 3];
-    }
-    const image = `/Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /BitsPerComponent 8 /Filter /FlateDecode`;
-    add(`${image} /ColorSpace /DeviceRGB /SMask 7 0 R`, await deflate(colors));
-    add(`${image} /ColorSpace /DeviceGray`, await deflate(alpha));
+  add(`/Title (${title}) /Producer (TapTrail)`);
+  const image = (part: Bytes) =>
+    `/Type /XObject /Subtype /Image /Width ${part.width} /Height ${part.height} /BitsPerComponent 8 /Filter /FlateDecode`;
+  for (const { colors, alpha } of pictures) {
+    add(`${image(colors)} /ColorSpace /DeviceRGB /SMask ${objects.length + 2} 0 R`, await deflate(colors.bytes));
+    add(`${image(alpha)} /ColorSpace /DeviceGray`, await deflate(alpha.bytes));
   }
 
   const parts: Uint8Array<ArrayBuffer>[] = [];

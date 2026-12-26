@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { EditorHeader } from "@/components/editor-header";
+import { DesignsSkeleton } from "@/components/links-states";
+import { PosterGallery } from "@/components/poster-gallery";
+import { requireUserId } from "@/lib/auth";
+import { getOwnLink } from "@/lib/links/queries";
+import { shortUrl } from "@/lib/links/short-url";
+import { listPosters } from "@/lib/posters/queries";
+
+type Props = PageProps<"/dashboard/links/[id]/qr/designs">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const link = await getOwnLink(await requireUserId(), (await params).id);
+  return { title: link ? `Templates for ${link.code}` : "Link not found" };
+}
+
+async function Designs({ params }: Pick<Props, "params">) {
+  const userId = await requireUserId();
+  const { id } = await params;
+  const link = await getOwnLink(userId, id);
+  if (!link) notFound();
+  const posters = await listPosters(userId, 90, link.id);
+  return (
+    <>
+      <EditorHeader id={link.id} code={link.code} title="Templates" open="designs" />
+      <PosterGallery linkId={link.id} url={shortUrl(link.code)} posters={posters} />
+    </>
+  );
+}
+
+export default function DesignsPage({ params }: Props) {
+  return (
+    <Suspense fallback={<DesignsSkeleton />}>
+      <Designs params={params} />
+    </Suspense>
+  );
+}

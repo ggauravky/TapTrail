@@ -10,6 +10,14 @@ export type LinkRules = {
   totalClicks: number;
 };
 
+/** Why a code of this link opens nothing right now. */
+export const codeNotes: Partial<Record<LinkState, string>> = {
+  off: "This link is off. The code works again once you turn the link on.",
+  blocked: "TapTrail disabled this link, so its code opens nothing.",
+  expired: "This link has expired, so its code opens nothing.",
+  full: "This link has reached its click limit, so its code opens nothing.",
+};
+
 /**
  * For links that are not deleted. The same rules as the SQL in lib/clicks/record.ts, which
  * has the last word.

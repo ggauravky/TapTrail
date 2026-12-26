@@ -3,7 +3,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeAll, expect, it, vi } from "vitest";
 import { colorProblem, CORNERS, designSchema, DOTS, GRADIENTS, LOGO_MAX, PLAIN, presets, type Design } from "@/lib/qr/design";
 import { drawQr, type Drawing } from "@/lib/qr/draw";
-import { paintQr } from "@/lib/qr/paint";
+import { fillWithQr } from "@/lib/qr/paint";
 import { toPdf } from "@/lib/qr/pdf";
 import { readQr } from "@/lib/qr/read";
 import { toSvg } from "@/lib/qr/svg";
@@ -42,7 +42,7 @@ function read(picture: Canvas | Awaited<ReturnType<typeof loadImage>>): (string 
 const formats = {
   async png(drawing: Drawing, withLogo: boolean) {
     const canvas = createCanvas(960, 960);
-    paintQr(canvas.getContext("2d") as never, drawing, withLogo ? (logo as never) : null, 960);
+    fillWithQr(canvas.getContext("2d") as never, drawing, withLogo ? (logo as never) : null, 960);
     return loadImage(canvas.toBuffer("image/png"));
   },
   svg: (drawing: Drawing, withLogo: boolean) =>

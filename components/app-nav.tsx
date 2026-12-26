@@ -11,7 +11,6 @@ import { cn } from "cn";
 const pages = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard/links", label: "Links" },
-  { href: "/dashboard/qr", label: "QR codes" },
   { href: "/dashboard/analytics", label: "Analytics" },
 ] as const;
 

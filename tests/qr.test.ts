@@ -3,7 +3,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { colorProblem, designSchema, kitOf, LOGO_MAX, LOGO_MIN, MIN_CONTRAST, PLAIN, presets, withKit, type Design } from "@/lib/qr/design";
 import { drawQr, MARGIN, minPrintMm } from "@/lib/qr/draw";
-import { paintQr } from "@/lib/qr/paint";
+import { fillWithQr } from "@/lib/qr/paint";
 import { toPdf } from "@/lib/qr/pdf";
 import { LONG, pixelsOf, URL } from "./qr-formats";
 
@@ -46,7 +46,7 @@ describe("safety rules", () => {
     for (const { design } of presets) {
       const drawing = drawQr(URL, design);
       const canvas = createCanvas(drawing.size * 10, drawing.size * 10);
-      paintQr(canvas.getContext("2d") as never, drawing, null, canvas.width);
+      fillWithQr(canvas.getContext("2d") as never, drawing, null, canvas.width);
       const pixels = pixelsOf(canvas);
       const paper = pixels.slice(0, 4).join();
       const at = (x: number, y: number) => pixels.slice((y * canvas.width + x) * 4, (y * canvas.width + x) * 4 + 4).join();

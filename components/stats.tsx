@@ -154,18 +154,22 @@ export function Breakdown({
   shares,
   total,
   none = "Nothing in this period.",
+  unit = "Clicks",
+  note,
 }: {
   title: string;
   shares: Share[];
   total: number;
   none?: string;
+  unit?: string;
+  note?: string;
 }) {
   const most = Math.max(1, ...shares.map((share) => share.clicks));
   return (
     <section className={cn(panel, "min-w-0 p-4 sm:p-5")}>
       <div className="flex items-baseline justify-between gap-4">
         <h3 className="text-lg font-bold">{title}</h3>
-        {shares.length > 0 ? <span className="text-sm text-muted-foreground">Clicks</span> : null}
+        {shares.length > 0 ? <span className="text-sm text-muted-foreground">{unit}</span> : null}
       </div>
       {shares.length === 0 ? <p className="mt-3 text-muted-foreground">{none}</p> : null}
       <ol className="mt-3 space-y-1">
@@ -193,6 +197,7 @@ export function Breakdown({
           </li>
         ))}
       </ol>
+      {note ? <p className="mt-3 text-sm text-pretty text-muted-foreground">{note}</p> : null}
     </section>
   );
 }

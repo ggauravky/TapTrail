@@ -1,6 +1,7 @@
 "use client";
 
-import { ListChecks, Lock, Power, Search, Trash2 } from "lucide-react";
+import { ListChecks, Lock, Power, QrCode, Search, Trash2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { DeleteDialog, RowActions, type LinkItem } from "@/components/link-actions";
@@ -38,7 +39,7 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
         <TrailMarker active={link.state === "on"} />
       )}
       <div className="min-w-0 flex-1 py-1">
-        <p className="flex items-center gap-2">
+        <p className="flex items-center gap-x-2 max-sm:flex-wrap">
           {/* The link covers the row; the buttons sit above it. */}
           {select ? (
             <label htmlFor={`choose-${link.id}`} className={`${name} cursor-pointer`}>
@@ -62,6 +63,10 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
           )}
         </p>
         <p className="truncate text-muted-foreground">{link.destination.replace(/^https?:\/\//, "")}</p>
+        {/* On a phone the number stands here, so the name keeps its room. */}
+        <p className="text-sm text-muted-foreground tabular-nums sm:hidden">
+          <strong className="text-foreground">{number.format(link.clicks)}</strong> {link.clicks === 1 ? "click" : "clicks"}
+        </p>
         {link.tags.length > 0 ? (
           <ul aria-label="Tags" className="mt-1 flex flex-wrap gap-1.5">
             {link.tags.map((tag) => (
@@ -75,7 +80,7 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
       <p className="hidden w-28 text-right text-sm text-muted-foreground lg:block">
         <LocalDate iso={link.created} />
       </p>
-      <p className="shrink-0 text-right leading-tight font-bold tabular-nums sm:w-20">
+      <p className="hidden w-20 shrink-0 text-right leading-tight font-bold tabular-nums sm:block">
         {number.format(link.clicks)}
         <span className="block text-sm font-normal text-muted-foreground">
           {link.clicks === 1 ? "click" : "clicks"}
@@ -90,9 +95,14 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
   );
 }
 
+/** Loaded when it is first opened, because it brings everything that draws codes. */
+const ZipDialog = dynamic(() => import("@/components/zip-dialog"), { ssr: false });
+
 /** Stays in view at the bottom while links are chosen. */
-function ChosenBar({ ids, all, onAll, onDone }: { ids: string[]; all: boolean; onAll: () => void; onDone: () => void }) {
+function ChosenBar({ links, all, onAll, onDone }: { links: LinkItem[]; all: boolean; onAll: () => void; onDone: () => void }) {
+  const ids = links.map((link) => link.id);
   const [asking, setAsking] = useState(false);
+  const [zipping, setZipping] = useState<"never" | "open" | "closed">("never");
   const [pending, start] = useTransition();
   const none = ids.length === 0;
   const turnOff = () =>
@@ -113,7 +123,13 @@ function ChosenBar({ ids, all, onAll, onDone }: { ids: string[]; all: boolean; o
       <Button variant="ghost" onClick={onAll}>
         {all ? "Choose none" : "Choose all"}
       </Button>
-      <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
+      <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2">
+        <Button variant="outline" disabled={none} onClick={() => setZipping("open")}>
+          <QrCode aria-hidden="true" />
+          <span>
+            <span className="max-sm:hidden">Download </span>QR<span className="max-sm:sr-only"> codes</span>
+          </span>
+        </Button>
         <Button variant="outline" disabled={none || pending} onClick={turnOff}>
           <Power aria-hidden="true" />
           {pending ? "Saving…" : "Turn off"}
@@ -123,6 +139,7 @@ function ChosenBar({ ids, all, onAll, onDone }: { ids: string[]; all: boolean; o
           Delete
         </Button>
       </div>
+      {zipping === "never" ? null : <ZipDialog links={links} open={zipping === "open"} onClose={() => setZipping("closed")} />}
       <DeleteDialog
         title={`Delete ${countOf(ids.length)}?`}
         many={ids.length > 1}
@@ -173,7 +190,7 @@ export function LinksBrowser({
   if (order === "clicks") found.sort((a, b) => b.clicks - a.clicks);
   const shown = limit && !wanted ? found.slice(0, limit) : found;
   // Only what is on the screen counts, so a filter never hides something that is about to be deleted.
-  const ids = marked ? shown.filter((link) => marked.has(link.id)).map((link) => link.id) : [];
+  const picked = marked ? shown.filter((link) => marked.has(link.id)) : [];
   const toggle = (id: string) =>
     setMarked((before) => {
       const next = new Set(before);
@@ -278,9 +295,9 @@ export function LinksBrowser({
       )}
       {marked && shown.length > 0 ? (
         <ChosenBar
-          ids={ids}
-          all={ids.length === shown.length}
-          onAll={() => setMarked(new Set(ids.length === shown.length ? [] : shown.map((link) => link.id)))}
+          links={picked}
+          all={picked.length === shown.length}
+          onAll={() => setMarked(new Set(picked.length === shown.length ? [] : shown.map((link) => link.id)))}
           onDone={() => setMarked(null)}
         />
       ) : null}
