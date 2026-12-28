@@ -1,6 +1,5 @@
-import * as Sentry from "@sentry/nextjs";
-import { sentryOptions } from "@/lib/sentry/options";
+import { routeStarted, watchErrors } from "@/lib/sentry/browser";
 
-Sentry.init(sentryOptions);
+watchErrors();
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+export const onRouterTransitionStart = routeStarted;

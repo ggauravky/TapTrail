@@ -28,7 +28,7 @@ Only write about a feature once it is live and works. No "coming soon" pages: th
    },
    ```
 
-   Guides live under `/docs/`. That name is reserved, so it can never be a short link, and guides skip the sign-in check to load faster.
+   Guides live under `/docs/`. That name is reserved, so it can never be a short link, and public pages skip the sign-in service to load faster.
 3. **Write the page** in `app/docs/words-people-search/page.tsx`:
 
    ```tsx

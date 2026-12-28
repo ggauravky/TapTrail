@@ -1,5 +1,5 @@
-import * as Sentry from "@sentry/nextjs";
 import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
+import { captureError } from "@/lib/sentry/browser";
 
 export type NoAnswer = { ok: false; message: string; at: number };
 
@@ -22,7 +22,7 @@ export async function answer<Reply>(action: Promise<Reply>): Promise<Reply | NoA
   } catch (error) {
     // Redirects and "not found" also arrive as errors, and Next.js handles them.
     unstable_rethrow(error);
-    Sentry.captureException(error, { level: "warning", tags: { where: "Server action" } });
+    captureError(error, { level: "warning", tags: { where: "Server action" } });
     return { ok: false, message: messageFor(error), at: Date.now() };
   }
 }

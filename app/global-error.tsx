@@ -1,13 +1,13 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
+import { captureError } from "@/lib/sentry/browser";
 import { useEffect } from "react";
 import "./globals.css";
 
 /** Replaces the whole page when even the layout fails, so it brings its own document. */
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    captureError(error);
   }, [error]);
 
   return (

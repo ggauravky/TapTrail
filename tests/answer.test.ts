@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { answer } from "@/lib/answer";
 
 const captured = vi.hoisted(() => vi.fn());
-vi.mock("@sentry/nextjs", () => ({ captureException: captured }));
+vi.mock("@/lib/sentry/browser", () => ({ captureError: captured }));
 
 describe("the answer of a server action", () => {
   beforeEach(() => captured.mockClear());

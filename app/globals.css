@@ -173,6 +173,11 @@
   animation-duration: 220ms;
 }
 
+/* The page stays still behind the phone menu. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

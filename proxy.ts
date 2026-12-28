@@ -3,6 +3,7 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 import { adminEmail } from "@/lib/admin/access";
 import { env } from "@/lib/env";
 import { movedPage } from "@/lib/links/own-hosts";
+import { pages } from "@/lib/pages";
 
 // Access is checked beside each resource with requireUserId() or requireAdmin().
 // Admin pages are also checked here, because a streamed page has already sent
@@ -27,12 +28,13 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
 }
 
 /**
- * The landing page and the guides are the same for everyone. Clerk would send a first-time
+ * Public pages are the same for everyone. Clerk would send a first-time
  * visitor to its own server and back before the page can start to load.
  * Addresses that Clerk itself sends people to still go through it.
  */
+const publicPaths = new Set<string>(Object.values(pages).map(({ path }) => path));
 const isPlain = ({ pathname, searchParams }: URL) =>
-  (pathname === "/" || pathname.startsWith("/docs/")) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
+  publicPaths.has(pathname) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily

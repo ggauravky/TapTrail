@@ -1,10 +1,9 @@
 "use client";
 
-import { Dialog } from "@base-ui/react/dialog";
 import { Menu as MenuIcon, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -46,7 +45,11 @@ export function AppNav({ admin = false }: { admin?: boolean }) {
 
 type Item = { href: string; label: string };
 
-/** Remembers the page it was opened on, so following a link closes it. */
+/**
+ * Uses the browser's own dialog, which keeps the focus inside and closes with
+ * Escape. It is always in the page, so opening it has nothing to build: a library
+ * took a third of a second for that on a slow phone.
+ */
 export function MobileMenu({
   items,
   hideFrom = "md",
@@ -57,45 +60,53 @@ export function MobileMenu({
   children?: React.ReactNode;
 }) {
   const path = usePathname();
-  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const hidden = hideFrom === "md" ? "md:hidden" : "lg:hidden";
   const current = (href: string) => /^\/(?:dashboard|admin)/.test(href) && isOpen(href, path);
+  const close = () => dialog.current?.close();
+  // Also closes it for links inside `children` and for the back button.
+  useEffect(() => dialog.current?.close(), [path]);
+
   return (
-    <Dialog.Root
-      open={openedOn === path}
-      onOpenChange={(open) => setOpenedOn(open ? path : null)}
-    >
-      <Dialog.Trigger
-        render={<Button variant="ghost" size="icon" className={hidden} />}
+    <>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={hidden}
         aria-label="Menu"
+        aria-haspopup="dialog"
+        onClick={() => dialog.current?.showModal()}
       >
         <MenuIcon aria-hidden="true" className="size-5" />
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop
-          className={cn(
-            "fixed inset-0 z-40 bg-black/45 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 dark:bg-black/65",
-            hidden,
-          )}
-        />
-        <Dialog.Popup
-          className={cn(
-            "fixed inset-x-0 top-0 z-50 rounded-b-2xl border-b bg-popover p-3 pb-4 shadow-float transition-[opacity,transform] duration-250 ease-out-soft outline-none data-ending-style:-translate-y-4 data-ending-style:opacity-0 data-starting-style:-translate-y-4 data-starting-style:opacity-0",
-            hidden,
-          )}
-        >
+      </Button>
+      <dialog
+        ref={dialog}
+        aria-label="Menu"
+        // Only a tap beside the panel reaches the dialog itself.
+        onClick={(event) => (event.target === event.currentTarget ? close() : undefined)}
+        className={cn(
+          "fixed inset-x-0 top-0 w-full max-w-none -translate-y-4 rounded-b-2xl border-b bg-popover text-popover-foreground opacity-0 shadow-float outline-none",
+          "transition-[opacity,translate,display,overlay] transition-discrete duration-250 ease-out-soft",
+          "open:translate-y-0 open:opacity-100 starting:open:-translate-y-4 starting:open:opacity-0",
+          "backdrop:bg-black/45 dark:backdrop:bg-black/65",
+          hidden,
+        )}
+      >
+        <div className="p-3 pb-4">
           <div className="flex items-center justify-between pl-3">
-            <Dialog.Title className="font-semibold text-muted-foreground">Menu</Dialog.Title>
-            <Dialog.Close render={<Button variant="ghost" size="icon" />} aria-label="Close menu">
+            <p aria-hidden="true" className="font-semibold text-muted-foreground">
+              Menu
+            </p>
+            <Button variant="ghost" size="icon" aria-label="Close menu" onClick={close}>
               <X aria-hidden="true" className="size-5" />
-            </Dialog.Close>
+            </Button>
           </div>
           <nav aria-label="Main">
             {items.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                onClick={() => setOpenedOn(null)}
+                onClick={close}
                 aria-current={current(href) ? "page" : undefined}
                 className={cn(
                   "flex min-h-13 items-center gap-3 rounded-lg px-3 text-xl font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60",
@@ -108,9 +119,9 @@ export function MobileMenu({
             ))}
           </nav>
           {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      </dialog>
+    </>
   );
 }
 

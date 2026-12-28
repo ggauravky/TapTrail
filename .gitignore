@@ -62,3 +62,6 @@ next-env.d.ts
 
 # prisma client
 /lib/generated/
+
+# posts that are not published yet
+/drafts/

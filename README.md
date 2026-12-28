@@ -2,9 +2,9 @@
 
 # TapTrail
 
-Short links with honest click counts. Shorten an address, share it or print its QR code, and see where the clicks come from.
+TapTrail is a free URL shortener with QR codes and click analytics. Shorten an address, share it or print its QR code, and see where the clicks come from. You can change where a link leads after it is printed, and bots are left out of the counts.
 
-**Live:** https://usetaptrail.vercel.app
+**Try it:** https://usetaptrail.vercel.app
 
 ![Landing page with a demo of a link being shortened](docs/screenshots/landing.jpg)
 
@@ -13,6 +13,7 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **Short links and aliases.** A random 7-character code, or a name you choose.
 - **Changeable after sharing.** Point a link somewhere new or turn it off. The short address stays the same.
 - **QR codes** for every link, with your own colours, shapes and logo, as PNG, SVG or a PDF in real print size. Every code is read back before you can download it. Styles and a brand kit can be saved. Scans are counted apart from other clicks.
+- **Image links.** Upload a picture and share it with a short link, with the same passwords, end dates and statistics. See [Image links](#image-links).
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
@@ -32,6 +33,14 @@ Short links with honest click counts. Shorten an address, share it or print its 
 
 All screenshots use sample data.
 
+## Guides
+
+- [How to track QR code scans on posters](https://usetaptrail.vercel.app/docs/track-qr-code-scans)
+- [How to change a QR code link after printing](https://usetaptrail.vercel.app/docs/change-qr-code-link)
+- [Password-protected and expiring links](https://usetaptrail.vercel.app/docs/password-and-expiring-links)
+- [Why click counts differ, and how ours work](https://usetaptrail.vercel.app/docs/how-clicks-are-counted)
+- [TapTrail as a free Bitly alternative](https://usetaptrail.vercel.app/docs/bitly-alternative)
+
 ## Stack
 
 | Part | Used for |
@@ -41,6 +50,7 @@ All screenshots use sample data.
 | Neon Postgres, Prisma 7 | Links and click counts |
 | Upstash Redis | Link cache and rate limits |
 | Clerk | Accounts |
+| Cloudinary | Pictures of image links |
 | Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
 | Sentry | Errors, traces and logs, without personal data |
 | Vercel | Hosting |
@@ -88,7 +98,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 | --- | --- |
 | `npm run typecheck` | Types |
 | `npm run lint` | Code style and React rules |
-| `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin. Every QR style is drawn as PNG, SVG and PDF and read back |
+| `npm test` | Link rules, unsafe and look-alike addresses, expiry across time zones, passwords, UTM and CSV output, bot detection, visitor hashing, chart math, who counts as an admin. Every QR style is drawn as PNG, SVG and PDF and read back. Private pages and short links stay out of search engines |
 | `npm run test:db` | Redirects with and without Redis, limits, expiry, double submits, deleted links and accounts, passwords, export, ownership, admin access and blocking, against the database in `.env.local`. Also lost connections while a click is saved, midnight and month ends, and equal totals everywhere |
 | `npm run test:load` | 500 visitors at once on one link, on 100 links, and on a link with a limit of 100. Needs `npm run build` and `npm start` first, and a test database in `.env.local`. It makes its own account and links and removes them |
 | `npm run build` | Production build |
@@ -217,5 +227,5 @@ WHERE l."totalClicks" <> coalesce(d."clicks", 0) OR l."totalClicks" <> coalesce(
 - `lib/clicks/record.ts` saves a click and its counters in one SQL statement. If that fails it tries again. Each visit has a random ID that can be saved only once, so a second try or a button pressed twice never counts double.
 - A browser that loads a link ahead of time gets a `503` instead of the address. It then asks again when the link is really opened, and that visit is counted.
 - `app/api/export/route.ts` streams CSV files. Cells that a spreadsheet would run as a formula are turned into plain text.
-- `lib/sentry/options.ts` sets up error reporting for server and browser. It turns off everything Sentry collects about people, and `lib/sentry/scrub.ts` takes email addresses, IP addresses and query strings out of the rest. In production, one request in ten is traced.
+- `lib/sentry/options.ts` sets up error reporting for server and browser. In the browser it loads a few seconds after the page, or at once when something fails, so it does not hold up the first taps. It turns off everything Sentry collects about people, and `lib/sentry/scrub.ts` takes email addresses, IP addresses and query strings out of the rest. In production, one request in ten is traced.
 - Unique visitors are counted with a keyed hash of link, day, IP address and browser. It changes every day, and the IP address itself is never stored.

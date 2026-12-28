@@ -1,13 +1,13 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
+import { captureError } from "@/lib/sentry/browser";
 import { useEffect } from "react";
 import { TrailMarker } from "@/components/trail-marker";
 import { Button } from "@/components/ui/button";
 
 export default function DashboardError({ error, retry }: { error: Error; retry: () => void }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    captureError(error);
   }, [error]);
 
   return (

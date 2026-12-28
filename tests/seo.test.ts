@@ -4,7 +4,9 @@ import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { absolute, pageMetadata, pages, pagesOf, readableDate, shareImage, type PublicPage } from "@/lib/pages";
+import { imageHtml } from "@/lib/images/page";
+import { visitorPage } from "@/lib/links/visitor-page";
+import { absolute, hiddenPage, pageMetadata, pages, pagesOf, readableDate, shareImage, type PublicPage } from "@/lib/pages";
 
 const all: PublicPage[] = Object.values(pages);
 const read = (file: string) => readFileSync(file, "utf8");
@@ -46,6 +48,46 @@ describe("which pages search engines may show", () => {
 
   it("lists only pages that exist", () => {
     for (const { path } of all) expect(routes.map(([route]) => route)).toContain(path);
+  });
+});
+
+describe("addresses that must never be found by searching", () => {
+  /** What may answer without "noindex", and why. */
+  const open: Record<string, string> = {
+    "/docs/share-image/[page]": "pictures of the public guides",
+    "/dashboard/start": "only ever leads to another page",
+  };
+  const answers = [...files("route.ts"), ...files("route.tsx")].map((file) => [pathOf(file), file]);
+
+  it.each(answers)("%s is closed in robots.txt or answers noindex", (path, file) => {
+    if (path.startsWith("/api/") || path in open) return;
+    // Each reply carries the header, or takes it from the one shared place.
+    const source = read(file).replace(/^const COMMON = .*"X-Robots-Tag": "noindex.*$/m, "");
+    const replies = source.match(/new Response\(/g)?.length ?? 0;
+    const closed = source.match(/"X-Robots-Tag": "noindex|\.\.\.COMMON\b/g)?.length ?? 0;
+    expect(replies).toBeGreaterThan(0);
+    expect(closed).toBeGreaterThanOrEqual(replies);
+  });
+
+  it("knows each exception", () => {
+    for (const path of Object.keys(open)) expect(answers.map(([route]) => route)).toContain(path);
+    expect(read("app/dashboard/start/route.ts")).not.toContain("new Response(");
+  });
+
+  it("says noindex in the pages for visitors too", () => {
+    const image = imageHtml("id", { title: "Poster", width: 10, height: 10, code: "poster" } as Parameters<typeof imageHtml>[1]);
+    for (const html of [visitorPage("Title", "Text"), image]) {
+      expect(html).toMatch(/<meta name="robots" content="noindex/);
+      expect(html).not.toMatch(/rel="canonical"/);
+    }
+  });
+
+  it("keeps the shared setting closed", () => expect(hiddenPage.robots).toEqual({ index: false, follow: false }));
+
+  it("leaves the dashboard, admin, sign-in and short links out of the sitemap", () => {
+    for (const { url } of sitemap()) {
+      expect(new URL(url).pathname).toMatch(/^\/(?:|report|privacy|terms|docs\/[a-z0-9-]+)$/);
+    }
   });
 });
 
@@ -124,6 +166,26 @@ describe("previews", () => {
     expect(await headerOnEveryPage()).toBeUndefined();
     vi.stubEnv("VERCEL_ENV", "preview");
     expect(await headerOnEveryPage()).toBe("noindex");
+  });
+});
+
+describe("the sign-in service", () => {
+  it("is skipped by public pages, so a first visit is not sent to it and back", async () => {
+    const clerk = vi.fn();
+    vi.doMock("@clerk/nextjs/server", () => ({ clerkMiddleware: () => clerk }));
+    vi.doMock("@/lib/admin/access", () => ({ adminEmail: () => null }));
+    vi.doMock("@/lib/env", () => ({ env: () => ({ NEXT_PUBLIC_APP_URL: "https://tap.example" }) }));
+    const { default: proxy } = await import("@/proxy");
+    const { NextRequest: Request } = await import("next/server");
+    const visit = (path: string) => {
+      clerk.mockClear();
+      const request: NextRequest = new Request(`https://tap.example${path}`, { headers: { host: "tap.example" } });
+      void proxy(request, {} as Parameters<typeof proxy>[1]);
+      return clerk.mock.calls.length > 0;
+    };
+    for (const { path } of Object.values(pages)) expect([path, visit(path)]).toEqual([path, false]);
+    for (const path of ["/dashboard", "/admin", "/sign-in", "/api/links", "/privacy?__clerk_db_jwt=x"])
+      expect([path, visit(path)]).toEqual([path, true]);
   });
 });
 
