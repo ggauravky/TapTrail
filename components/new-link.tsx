@@ -8,11 +8,15 @@ import { AliasField, LinkFields } from "@/components/link-fields";
 import { NewImageForm } from "@/components/new-image";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { answer } from "@/lib/answer";
 import { createLink, type FormState } from "@/lib/links/actions";
 import { cn } from "cn";
 
 function NewLinkForm({ host }: { host: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(createLink, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    (previous, data) => answer(createLink(previous, data)),
+    {},
+  );
   const check = useBrowserCheck(pending);
   const [alias, setAlias] = useState("");
   // The same for every try from this form, so a double submit cannot make two links.

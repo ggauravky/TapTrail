@@ -5,13 +5,14 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useState, use
 import { EditorShell } from "@/components/editor-shell";
 import { Field } from "@/components/field";
 import { makePoster, paintCode, posterCanvas, PosterPicture, usePoster, type Poster } from "@/components/poster-view";
-import { ColorField, logoInput, LogoField, NOT_LOADED, saveFile, Section, Status, Thumb, Toggle, useLogo } from "@/components/studio-parts";
+import { ColorField, logoInput, LogoField, saveFile, Section, Status, Thumb, Toggle, useLogo } from "@/components/studio-parts";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { picturesOf, useScanCheck, type PaintSquare } from "@/components/use-scan-check";
 import { designSource, QR_SOURCE, taggedUrl, toSource } from "@/lib/links/source";
 import { codeNotes, type LinkState } from "@/lib/links/state";
+import { answer } from "@/lib/answer";
 import { savePoster, type SavedPoster } from "@/lib/posters/actions";
 import { ACTION_MAX, codeDesign, HEADING_MAX, templates, TEXT_MAX, type Content, type Template } from "@/lib/posters/content";
 import type { Poster as StoredPoster } from "@/lib/posters/queries";
@@ -125,12 +126,12 @@ function Studio({ link, template, saved, styles, kit, onCreated }: Props & { onC
       return undefined;
     }
     setNameError(undefined);
-    const reply = await savePoster({
+    const reply: SavedPoster = await answer(savePoster({
       name,
       content,
       logo: logoInput(logo),
       target: stored ? { id: stored.id } : { linkId: link.id, template, separate },
-    }).catch((): SavedPoster => ({ ok: false, message: NOT_LOADED }));
+    }));
     toast(reply.message, reply.ok ? "done" : "error");
     if (!reply.ok || !reply.id) return undefined;
     const tag = reply.tag ?? null;

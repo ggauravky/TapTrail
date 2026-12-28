@@ -4,17 +4,16 @@ import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { PosterPicture, usePoster } from "@/components/poster-view";
-import { NOT_LOADED } from "@/components/studio-parts";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { designSource, QR_SOURCE, taggedUrl } from "@/lib/links/source";
+import { answer } from "@/lib/answer";
 import { deletePoster } from "@/lib/posters/actions";
 import { TEMPLATES, templates, type Content, type Template } from "@/lib/posters/content";
 import type { PosterScans } from "@/lib/posters/queries";
 import { pageOf } from "@/lib/posters/scene";
 import { fetchLogo, type Logo } from "@/lib/qr/logo";
-import type { Saved } from "@/lib/qr/store";
 
 const number = new Intl.NumberFormat("en");
 const card =
@@ -140,7 +139,7 @@ export function PosterGallery({ linkId, url, posters }: { linkId: string; url: s
               onClick={() =>
                 start(async () => {
                   if (!doomed) return;
-                  const reply = await deletePoster(doomed.id).catch((): Saved => ({ ok: false, message: NOT_LOADED }));
+                  const reply = await answer(deletePoster(doomed.id));
                   toast(reply.message, reply.ok ? "done" : "error");
                   if (reply.ok) setAsking(false);
                 })

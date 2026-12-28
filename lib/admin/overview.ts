@@ -143,4 +143,7 @@ export async function getOverview(range: Range): Promise<Overview> {
   return fresh;
 }
 
-export const countOpenReports = () => db().report.count({ where: { closedAt: null } });
+export async function countOpenReports() {
+  await io();
+  return db().report.count({ where: { closedAt: null } });
+}

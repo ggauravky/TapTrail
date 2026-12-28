@@ -16,14 +16,13 @@ import {
   undeleteLink,
   type Reply,
 } from "@/lib/admin/actions";
-
-const NO_ANSWER: Reply = { ok: false, message: "TapTrail did not answer. Try again." };
+import { answer } from "@/lib/answer";
 
 function useAction(run: () => Promise<Reply>) {
   const [pending, start] = useTransition();
   const go = (after?: () => void) =>
     start(async () => {
-      const reply = await run().catch(() => NO_ANSWER);
+      const reply = await answer(run());
       toast(reply.message, reply.ok ? "done" : "error");
       after?.();
     });
@@ -114,7 +113,7 @@ function ReasonButton({
   // The reason is kept, because React empties a form after its action.
   const [state, action, pending] = useActionState(async (_: { reason: string; error?: string }, data: FormData) => {
     const reason = String(data.get("reason") ?? "");
-    const reply = await run(reason).catch(() => NO_ANSWER);
+    const reply = await answer(run(reason));
     if (!reply.ok) return { reason, error: reply.message };
     toast(reply.message);
     setOpen(false);
@@ -197,7 +196,10 @@ export const UnblockDomain = ({ domain }: { domain: string }) => (
 );
 
 export function DomainForm() {
-  const [reply, action, pending] = useActionState(blockDomain, null);
+  const [reply, action, pending] = useActionState<Reply | null, FormData>(
+    (previous, data) => answer(blockDomain(previous, data)),
+    null,
+  );
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (reply && !reply.ok) form.current?.querySelector("input")?.focus();

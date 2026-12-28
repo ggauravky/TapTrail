@@ -1,5 +1,6 @@
 import "server-only";
 import { clerkClient } from "@clerk/nextjs/server";
+import { io } from "next/cache";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { recentErrors, type ErrorEntry } from "@/lib/errors";
@@ -71,6 +72,7 @@ const accounts = () =>
   });
 
 export async function getHealth() {
+  await io();
   const [postgres, redis, clerk, images, errors] = await Promise.all([
     database(),
     cacheServer(),

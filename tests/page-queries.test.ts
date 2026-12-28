@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Next.js also renders pages ahead of a visit, and io() never answers then. A
+ * query that reaches the database anyway makes the page fail (see lib/db.ts).
+ */
+const reached = vi.hoisted(() => ({ database: 0, waits: true }));
+
+vi.mock("next/cache", () => ({ io: () => (reached.waits ? new Promise(() => {}) : Promise.resolve()) }));
+vi.mock("@/lib/db", () => ({
+  db: () => {
+    reached.database++;
+    throw new Error("The database was reached");
+  },
+}));
+vi.mock("@/lib/redis", () => ({
+  redis: () => {
+    reached.database++;
+    throw new Error("Redis was reached");
+  },
+  redisKey: (name: string) => name,
+}));
+vi.mock("@/lib/env", () => ({ env: () => ({ NEXT_PUBLIC_APP_URL: "https://taptrail.test", ADMIN_EMAILS: "" }) }));
+vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn(), clerkClient: vi.fn() }));
+
+const ID = "01900000-0000-7000-8000-000000000000";
+const OWNER = "user_test";
+
+const links = await import("@/lib/links/queries");
+const posters = await import("@/lib/posters/queries");
+const qr = await import("@/lib/qr/queries");
+const stats = await import("@/lib/stats/queries");
+const admin = await import("@/lib/admin/queries");
+const overview = await import("@/lib/admin/overview");
+const health = await import("@/lib/admin/health");
+
+const queries: Record<string, () => Promise<unknown>> = {
+  linkItems: () => links.linkItems(OWNER),
+  getOwnLink: () => links.getOwnLink(OWNER, ID),
+  listPosters: () => posters.listPosters(OWNER, 30, ID),
+  getPoster: () => posters.getPoster(OWNER, ID),
+  listStyles: () => qr.listStyles(OWNER),
+  getKit: () => qr.getKit(OWNER),
+  getLogo: () => qr.getLogo(OWNER, ID),
+  getStats: () => stats.getStats(OWNER, ID, 30),
+  getAllStats: () => stats.getAllStats(OWNER, 30),
+  getTopLinks: () => stats.getTopLinks(OWNER, 30),
+  searchLinks: () => admin.searchLinks("", "all", "", ""),
+  searchUsers: () => admin.searchUsers("", "all", 1),
+  listBlockedDomains: () => admin.listBlockedDomains(),
+  openReports: () => admin.openReports(),
+  listActions: () => admin.listActions(""),
+  getOverview: () => overview.getOverview(30),
+  countOpenReports: () => overview.countOpenReports(),
+  getHealth: () => health.getHealth(),
+};
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+describe("queries of pages", () => {
+  beforeEach(() => {
+    reached.database = 0;
+    reached.waits = true;
+  });
+
+  it.each(Object.keys(queries))("%s waits for the visit before it opens a connection", async (name) => {
+    queries[name]().catch(() => undefined);
+    await settle();
+    expect(reached.database).toBe(0);
+  });
+
+  it("really notices a query that reaches the database", async () => {
+    reached.waits = false;
+    await queries.getOwnLink().catch(() => undefined);
+    expect(reached.database).toBe(1);
+  });
+
+  it("checks every query, so a new one has to be added here", () => {
+    // These work on data that is already loaded.
+    const plain = ["isLinkId", "toItem"];
+    const all = [links, posters, qr, stats, admin, overview, health].flatMap((module) =>
+      Object.entries(module).flatMap(([name, value]) => (typeof value === "function" ? [name] : [])),
+    );
+    expect(all.filter((name) => !plain.includes(name)).toSorted()).toEqual(Object.keys(queries).toSorted());
+  });
+});

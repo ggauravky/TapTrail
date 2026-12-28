@@ -7,6 +7,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { answer } from "@/lib/answer";
 import { sendReport, type ReportState } from "@/lib/reports/actions";
 import { DETAILS_MAX, reasonNames } from "@/lib/reports/reasons";
 
@@ -16,7 +17,10 @@ const control =
   "w-full rounded-lg border border-input bg-background px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/60 aria-invalid:border-destructive";
 
 export function ReportForm({ host, link }: { host: string; link: string }) {
-  const [state, action, pending] = useActionState<ReportState, FormData>(sendReport, {});
+  const [state, action, pending] = useActionState<ReportState, FormData>(
+    (previous, data) => answer(sendReport(previous, data)),
+    {},
+  );
   const [check, setCheck] = useState<"waiting" | "done" | "blocked">("waiting");
   // Controlled, because React empties a form after every reply.
   const [values, setValues] = useState({ link, reason: "", details: "" });

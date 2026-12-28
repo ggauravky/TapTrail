@@ -4,13 +4,14 @@ import { Download, Palette, Trash2 } from "lucide-react";
 import { useCallback, useDeferredValue, useId, useMemo, useState, useTransition } from "react";
 import { EditorShell } from "@/components/editor-shell";
 import { Field } from "@/components/field";
-import { ColorField, logoInput, LogoField, NOT_LOADED, saveFile, Section, Status, Thumb, Toggle, useLogo } from "@/components/studio-parts";
+import { ColorField, logoInput, LogoField, saveFile, Section, Status, Thumb, Toggle, useLogo } from "@/components/studio-parts";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { useScanCheck, type PaintSquare } from "@/components/use-scan-check";
 import { codeNotes, type LinkState } from "@/lib/links/state";
+import { answer } from "@/lib/answer";
 import { deleteStyle, saveKit, saveStyle } from "@/lib/qr/actions";
 import {
   colorProblem,
@@ -252,7 +253,7 @@ function DeleteStyle({ style, open, onClose }: { style: SavedStyle | null; open:
             onClick={() =>
               start(async () => {
                 if (!style) return;
-                const reply = await deleteStyle(style.id).catch((): Saved => ({ ok: false, message: NOT_LOADED }));
+                const reply = await answer(deleteStyle(style.id));
                 toast(reply.message, reply.ok ? "done" : "error");
                 if (reply.ok) onClose();
               })
@@ -309,7 +310,7 @@ export function QrStudio({ link, styles, kit }: { link: StudioLink; styles: Save
 
   const store = (run: () => Promise<Saved>) =>
     startSaving(async () => {
-      const reply = await run().catch((): Saved => ({ ok: false, message: NOT_LOADED }));
+      const reply: Saved = await answer(run());
       toast(reply.message, reply.ok ? "done" : "error");
       logoStored(logo, reply.logoId);
     });

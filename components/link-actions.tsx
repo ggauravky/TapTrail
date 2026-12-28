@@ -2,7 +2,6 @@
 
 import { Check, Copy, Download, MoreHorizontal, Palette, Pencil, Power, QrCode, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { LinkFields } from "@/components/link-fields";
 import { TaggedCopy } from "@/components/tagged-copy";
@@ -11,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useCopy } from "@/components/use-copy";
+import { answer } from "@/lib/answer";
 import { deleteAndLeave, deleteLinks, setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
 import { codeNotes, type LinkState } from "@/lib/links/state";
 import { cn } from "cn";
@@ -41,7 +41,7 @@ function useToggle({ id, state }: LinkItem) {
   const [pending, start] = useTransition();
   const toggle = () =>
     start(async () => {
-      const reply = await setLinkActive(id, state === "off");
+      const reply = await answer(setLinkActive(id, state === "off"));
       if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
     });
   return [pending, toggle] as const;
@@ -94,7 +94,7 @@ function QrDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpenCh
 
 function EditForm({ link, onDone }: { link: LinkItem; onDone: () => void }) {
   const [state, action, pending] = useActionState<FormState, FormData>(async (previous, data) => {
-    const reply = await updateLink(link.id, previous, data);
+    const reply: FormState = await answer(updateLink(link.id, previous, data));
     if (reply.ok) {
       toast(reply.message ?? "Changes saved.");
       onDone();
@@ -142,16 +142,11 @@ export function DeleteDialog({
     start(async () => {
       let reply: FormState;
       try {
-        reply = await run();
-      } catch (error) {
-        try {
-          unstable_rethrow(error);
-        } catch (redirect) {
-          // The link was deleted from its own page, and the list opens now.
-          toast("Link deleted.");
-          throw redirect;
-        }
-        reply = { message: "TapTrail did not answer. Try again." };
+        reply = await answer(run());
+      } catch (redirect) {
+        // The link was deleted from its own page, and the list opens now.
+        toast("Link deleted.");
+        throw redirect;
       }
       if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
       if (reply.ok) onOpenChange(false);

@@ -154,8 +154,10 @@ export async function searchUsers(query: string, only: "all" | "blocked", page: 
   };
 }
 
-export const listBlockedDomains = () =>
-  db().blockedDomain.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+export async function listBlockedDomains() {
+  await io();
+  return db().blockedDomain.findMany({ orderBy: { createdAt: "desc" }, take: 500 });
+}
 
 /** Waiting reports, one entry per link, the longest waiting first. */
 export async function openReports() {
@@ -185,6 +187,7 @@ export async function openReports() {
 }
 
 export async function listActions(before: string) {
+  await io();
   const rows = await db().adminAction.findMany({
     where: isLinkId(before) ? { id: { lt: before } } : undefined,
     orderBy: { id: "desc" },

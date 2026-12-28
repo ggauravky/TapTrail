@@ -11,6 +11,7 @@ import { TrailMarker } from "@/components/trail-marker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { answer } from "@/lib/answer";
 import { deleteLinks, turnOffLinks } from "@/lib/links/actions";
 
 const number = new Intl.NumberFormat("en");
@@ -107,7 +108,7 @@ function ChosenBar({ links, all, onAll, onDone }: { links: LinkItem[]; all: bool
   const none = ids.length === 0;
   const turnOff = () =>
     start(async () => {
-      const reply = await turnOffLinks(ids).catch(() => ({ ok: false, message: "TapTrail did not answer. Try again." }));
+      const reply = await answer(turnOffLinks(ids));
       if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
       if (reply.ok) onDone();
     });

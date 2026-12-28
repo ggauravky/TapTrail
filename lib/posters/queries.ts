@@ -67,6 +67,7 @@ export async function listPosters(ownerId: string, range: Range, linkId?: string
 
 export async function getPoster(ownerId: string, id: string): Promise<Poster | null> {
   if (!isUuid(id)) return null;
+  await io();
   const row = await db().qrPoster.findFirst({ where: { ...visible(ownerId), id }, select: fields });
   return row ? (toPoster(row)[0] ?? null) : null;
 }

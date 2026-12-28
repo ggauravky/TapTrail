@@ -34,17 +34,17 @@ const listLinks = cache((ownerId: string) =>
 );
 
 /** The owner is part of the query, so another user's link, or a deleted one, simply is not found. */
-export const getOwnLink = cache(async (ownerId: string, id: string) =>
-  isLinkId(id)
-    ? db().link.findFirst({
-        where: { id, ownerId, deletedAt: null },
-        include: {
-          owner: { select: { blockedAt: true, deletedAt: true } },
-          image: { select: { id: true, title: true } },
-        },
-      })
-    : null,
-);
+export const getOwnLink = cache(async (ownerId: string, id: string) => {
+  if (!isLinkId(id)) return null;
+  await io(); // See lib/db.ts.
+  return db().link.findFirst({
+    where: { id, ownerId, deletedAt: null },
+    include: {
+      owner: { select: { blockedAt: true, deletedAt: true } },
+      image: { select: { id: true, title: true } },
+    },
+  });
+});
 
 type Row = Awaited<ReturnType<typeof listLinks>>[number];
 
