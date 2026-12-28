@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ApiKeys } from "@/components/api-keys";
+import { Skeleton } from "@/components/ui/skeleton";
+import { siteUrl } from "@/lib/app-url";
+import { requireUserId } from "@/lib/auth";
+import { listKeys } from "@/lib/keys/queries";
+
+export const metadata: Metadata = { title: "Assistants" };
+
+async function Keys() {
+  const keys = await listKeys(await requireUserId());
+  return <ApiKeys keys={keys} endpoint={new URL("/api/mcp", siteUrl()).href} />;
+}
+
+export default function AssistantsPage() {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="text-3xl font-bold tracking-tight">Assistants</h1>
+      <p className="mt-2 mb-6 max-w-[62ch] text-pretty text-muted-foreground">
+        Let an AI assistant such as Claude work with your links. It needs an API key from here, and it can only reach
+        your own account.
+      </p>
+      <Suspense
+        fallback={
+          <div role="status">
+            <span className="sr-only">Loading</span>
+            <Skeleton className="h-64 w-full rounded-xl" />
+          </div>
+        }
+      >
+        <Keys />
+      </Suspense>
+    </div>
+  );
+}

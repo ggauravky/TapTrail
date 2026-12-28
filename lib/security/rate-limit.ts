@@ -23,6 +23,15 @@ const rules = {
   image: [600, "10 m"],
   /** CSV downloads per user. */
   export: [10, "1 m"],
+  /** Requests of an AI assistant, per API key. */
+  mcp: [60, "1 m"],
+  /** New links per user through assistants, which cannot pass the browser check. */
+  mcpDay: [100, "1 d"],
+  /** Requests with a wrong key, per network. Good keys from the same network still work. */
+  wrongKey: [20, "1 m"],
+  /** New API keys per user, and those made without the browser check. */
+  keyDay: [20, "1 d"],
+  uncheckedKeyDay: [2, "1 d"],
   /** Changes per admin. */
   admin: [30, "1 m"],
   /** Reports per visitor. */

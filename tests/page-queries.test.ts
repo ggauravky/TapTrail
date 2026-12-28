@@ -26,6 +26,7 @@ vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn(), clerkClient: vi.fn() }))
 const ID = "01900000-0000-7000-8000-000000000000";
 const OWNER = "user_test";
 
+const keys = await import("@/lib/keys/queries");
 const links = await import("@/lib/links/queries");
 const posters = await import("@/lib/posters/queries");
 const qr = await import("@/lib/qr/queries");
@@ -35,6 +36,7 @@ const overview = await import("@/lib/admin/overview");
 const health = await import("@/lib/admin/health");
 
 const queries: Record<string, () => Promise<unknown>> = {
+  listKeys: () => keys.listKeys(OWNER),
   linkItems: () => links.linkItems(OWNER),
   getOwnLink: () => links.getOwnLink(OWNER, ID),
   listPosters: () => posters.listPosters(OWNER, 30, ID),
@@ -44,6 +46,7 @@ const queries: Record<string, () => Promise<unknown>> = {
   getLogo: () => qr.getLogo(OWNER, ID),
   getStats: () => stats.getStats(OWNER, ID, 30),
   getAllStats: () => stats.getAllStats(OWNER, 30),
+  readDays: () => stats.readDays({ linkId: ID }, 30),
   getTopLinks: () => stats.getTopLinks(OWNER, 30),
   searchLinks: () => admin.searchLinks("", "all", "", ""),
   searchUsers: () => admin.searchUsers("", "all", 1),
@@ -78,7 +81,7 @@ describe("queries of pages", () => {
   it("checks every query, so a new one has to be added here", () => {
     // These work on data that is already loaded.
     const plain = ["isLinkId", "toItem"];
-    const all = [links, posters, qr, stats, admin, overview, health].flatMap((module) =>
+    const all = [keys, links, posters, qr, stats, admin, overview, health].flatMap((module) =>
       Object.entries(module).flatMap(([name, value]) => (typeof value === "function" ? [name] : [])),
     );
     expect(all.filter((name) => !plain.includes(name)).toSorted()).toEqual(Object.keys(queries).toSorted());

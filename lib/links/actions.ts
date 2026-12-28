@@ -4,18 +4,17 @@ import { revalidatePath } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
-import type { Prisma } from "@/lib/generated/prisma/client";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
 import { clearCache, updateCache } from "@/lib/links/cache";
+import { changeLink, SLOW_CACHE, type Change, type OwnLink } from "@/lib/links/change";
+import { BLOCKED_PLACE, checkLookalike, checkPlace, checkThreat, readDestination } from "@/lib/links/checks";
 import { checkAlias } from "@/lib/links/code";
 import {
   BLOCKED_USER,
   checkAccount,
   checkBrowser,
   checkSpeed,
-  DELETED_USER,
   findSubmitted,
   insertLink,
   OFFLINE,
@@ -25,16 +24,12 @@ import {
   touchUser,
 } from "@/lib/links/create";
 import { BULK_LIMIT, markDeleted } from "@/lib/links/delete";
-import { checkDestination } from "@/lib/links/destination";
 import { hostOf } from "@/lib/links/host";
-import { findLookalike } from "@/lib/links/lookalike";
 import { hasErrors, readOptions, type OptionErrors } from "@/lib/links/options";
-import { ownHosts } from "@/lib/links/own-hosts";
 import { getOwnLink, isLinkId } from "@/lib/links/queries";
 import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
-import { findThreat } from "@/lib/security/safe-browsing";
-import { threats, type Threat } from "@/lib/security/threats";
+import type { Threat } from "@/lib/security/threats";
 
 export type FormState = {
   ok?: boolean;
@@ -48,40 +43,11 @@ export type FormState = {
   at?: number;
 };
 
-const BLOCKED_LINK = "TapTrail disabled this link, so it cannot be changed.";
-const BLOCKED_PLACE = "TapTrail does not allow links to this site.";
-const SLOW_CACHE = "Saved. Visitors may still get the old result for up to ten minutes.";
-
-/** The form's answer when Google lists the address, or null. */
-async function checkThreat(url: string): Promise<Pick<FormState, "errors" | "threat"> | null> {
-  const threat = await findThreat(url);
-  return threat && { errors: { destination: `${threats[threat].warning} TapTrail does not allow it.` }, threat };
-}
-
-type Doubt = Pick<FormState, "errors" | "confirmHost"> | { report: string } | null;
-
-/**
- * Stops addresses that imitate a well-known site. In doubtful cases the owner may
- * confirm the address, and the link then goes to the admins' report queue.
- */
-function checkLookalike(host: string, data: FormData): Doubt {
-  const found = findLookalike(host);
-  if (!found) return null;
-  if (found.certain) {
-    return { errors: { destination: `This address imitates ${found.name}, so TapTrail does not allow it.` } };
-  }
-  if (text(data, "confirmHost") === host) return { report: `Automatic check: ${host} looks like ${found.name}.` };
-  return {
-    errors: { destination: `This is not the usual address of ${found.name}. Check it for typos, then confirm it below.` },
-    confirmHost: host,
-  };
-}
-
 export async function createLink(_: FormState, data: FormData): Promise<FormState> {
   const userId = await requireUserId();
   const fail = (state: FormState): FormState => ({ ...state, at: Date.now() });
 
-  const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
+  const destination = readDestination(text(data, "destination"));
   const alias = text(data, "alias").trim() ? checkAlias(text(data, "alias")) : null;
   const { options, errors } = readOptions(data, new Date());
   let requestKey = isLinkId(text(data, "requestKey")) ? text(data, "requestKey") : null;
@@ -106,16 +72,12 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
     const tooFast = await checkSpeed(userId);
     if (tooFast) return fail(tooFast);
 
-    const [refused, blockedPlace] = await Promise.all([
+    const [refused, doubt] = await Promise.all([
       checkAccount(userId),
-      isBlockedDestination(destination.value),
+      checkPlace(destination.value, text(data, "confirmHost")),
     ]);
     if (refused) return fail(refused);
-    if (blockedPlace) return fail({ errors: { destination: BLOCKED_PLACE } });
-    const doubt = checkLookalike(host, data);
     if (doubt && !("report" in doubt)) return fail(doubt);
-    const listed = await checkThreat(destination.value);
-    if (listed) return fail(listed);
 
     const unchecked = await checkBrowser(userId, data);
     if (unchecked) return fail(unchecked);
@@ -149,41 +111,15 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   redirect(`/dashboard/links/${link.id}`);
 }
 
-type OwnLink = NonNullable<Awaited<ReturnType<typeof getOwnLink>>>;
-type Change =
-  | { data: Prisma.LinkUpdateManyMutationInput; report?: Prisma.ReportUncheckedCreateInput }
-  | Pick<FormState, "errors" | "confirmHost" | "threat">;
-
 async function change(
   id: string,
   prepare: (link: OwnLink) => Change | Promise<Change>,
   done: string,
 ): Promise<FormState> {
   const userId = await requireUserId();
-  try {
-    if (!(await allowed("change", userId))) return { message: TOO_FAST, at: Date.now() };
-    const link = await getOwnLink(userId, id);
-    if (!link) return { message: "This link no longer exists.", at: Date.now() };
-    if (link.owner.blockedAt) return { message: BLOCKED_USER, at: Date.now() };
-    if (link.owner.deletedAt) return { message: DELETED_USER, at: Date.now() };
-    if (link.blockedAt) return { message: BLOCKED_LINK, at: Date.now() };
-
-    const next = await prepare(link);
-    if (!("data" in next)) return { ...next, at: Date.now() };
-    await db().$transaction(async (tx) => {
-      const { count } = await tx.link.updateMany({
-        where: { id: link.id, ownerId: userId, blockedAt: null, deletedAt: null },
-        data: next.data,
-      });
-      if (next.report && count > 0) await tx.report.create({ data: next.report });
-    });
-    const cleared = await clearCache(link.code);
-    revalidatePath("/dashboard", "layout");
-    return { ok: true, message: cleared ? done : SLOW_CACHE, at: Date.now() };
-  } catch (error) {
-    await reportError("Change link", error);
-    return { message: OFFLINE, at: Date.now() };
-  }
+  const reply = await changeLink(userId, () => getOwnLink(userId, id), prepare, done);
+  if (reply.ok) revalidatePath("/dashboard", "layout");
+  return reply;
 }
 
 export async function updateLink(id: string, _: FormState, data: FormData): Promise<FormState> {
@@ -197,7 +133,7 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
         const { password, ...rest } = options;
         return { data: { ...rest, passwordHash: password ? await hashPassword(password) : password } };
       }
-      const destination = checkDestination(text(data, "destination"), ownHosts(env().NEXT_PUBLIC_APP_URL));
+      const destination = readDestination(text(data, "destination"));
       if (!destination.ok || hasErrors(errors)) {
         return {
           errors: { ...errors, destination: destination.ok ? undefined : destination.error },
@@ -208,7 +144,7 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
       }
       const host = hostOf(destination.value);
       // Confirmed before, or older than this check: other settings can still be saved.
-      const doubt = host === hostOf(link.destination) ? null : checkLookalike(host, data);
+      const doubt = host === hostOf(link.destination) ? null : checkLookalike(host, text(data, "confirmHost"));
       if (doubt && !("report" in doubt)) return doubt;
       // Only a new address, so other settings can be saved whatever Google says today.
       const listed = destination.value === link.destination ? null : await checkThreat(destination.value);

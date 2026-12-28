@@ -8,6 +8,7 @@ export function scrubText(text: string): string {
     .replace(/[^\s@"'<>()=:,/]+(?:@|%40)[^\s@"'<>(),/&?]+\.[a-z]{2,}/gi, "[email]")
     .replace(/((?:https?:\/\/|\/)[^\s?#"'<>]*)[?#][^\s"'<>]*/gi, "$1")
     .replace(/\b(sess|user|client)_[A-Za-z0-9]{20,}/g, "$1_[id]")
+    .replace(/\btt_[A-Za-z0-9]{8,}/g, "tt_[key]")
     .replace(/(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])/g, "[ip]")
     .replace(/(?<![\w:])(?:[\da-f]{1,4}:){3,7}(?::?[\da-f]{1,4})?(?![\w:])/gi, "[ip]");
 }

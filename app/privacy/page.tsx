@@ -52,6 +52,19 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="When you connect an AI assistant">
+        <p>
+          You can make an API key so that an assistant such as Claude can work with your links. TapTrail shows the key
+          once and stores only a one-way hash of it, its last 4 characters, the name you gave it, and when it was made,
+          last used and revoked. A revoked key stops working at once, and this record of it is kept.
+        </p>
+        <p>
+          The assistant can read and change what is in your account, such as your links and their click counts. What it
+          reads goes to the company that runs it, and that company’s own privacy policy applies. TapTrail does not
+          receive your conversation, only the requests the assistant sends.
+        </p>
+      </Section>
+
       <Section title="What admins can see">
         <p>A few people run TapTrail. To keep it working and to stop harmful links, they can see:</p>
         <ul>

@@ -1,8 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
-import QRCode from "qrcode";
 import { getOwnLink } from "@/lib/links/queries";
-import { shortUrl } from "@/lib/links/short-url";
-import { QR_SOURCE, taggedUrl } from "@/lib/links/source";
+import { qrPng, qrSvg } from "@/lib/qr/plain";
 
 export async function GET(request: Request, { params }: RouteContext<"/api/links/[id]/qr">) {
   const { userId } = await auth();
@@ -13,12 +11,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/links
 
   const query = new URL(request.url).searchParams;
   const png = query.get("format") === "png";
-  // The tag counts scans apart from clicks. Codes printed before it existed still work.
-  const url = taggedUrl(shortUrl(link.code), QR_SOURCE);
-  const options = { errorCorrectionLevel: "M", margin: 4 } as const;
-  const body = png
-    ? new Uint8Array(await QRCode.toBuffer(url, { ...options, type: "png", width: 1024 }))
-    : await QRCode.toString(url, { ...options, type: "svg" });
+  const body = png ? new Uint8Array(await qrPng(link.code)) : await qrSvg(link.code);
 
   return new Response(body, {
     headers: {

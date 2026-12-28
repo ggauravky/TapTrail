@@ -11,6 +11,7 @@ const pages = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard/links", label: "Links" },
   { href: "/dashboard/analytics", label: "Analytics" },
+  { href: "/dashboard/assistants", label: "Assistants" },
 ] as const;
 
 const adminPages = [

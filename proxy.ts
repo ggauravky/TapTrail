@@ -38,7 +38,8 @@ const isPlain = ({ pathname, searchParams }: URL) =>
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily
-// job has a secret of its own.
+// job has a secret of its own, and AI assistants bring an API key, which Clerk
+// would take for one of its own tokens.
 export const config = {
   matcher: [
     "/",
@@ -50,7 +51,7 @@ export const config = {
     "/sign-in/:path*",
     "/sign-up/:path*",
     "/terms",
-    "/api/((?!cron/).*)",
+    "/api/((?!cron/|mcp$).*)",
     "/__clerk/:path*",
   ],
 };

@@ -5,11 +5,11 @@ const CODE_LENGTH = 7;
 
 /** Names the app uses now, may use later, or that would mislead visitors. */
 const RESERVED = new Set(
-  `about abuse account accounts admin administrator analytics api app apps assets
+  `about abuse account accounts admin administrator analytics api app apps assets assistants
   auth billing blog cdn clerk contact dashboard demo dev docs domain domains
   download edit embed error export faq favicon feedback files help home host
   image images import index info invite legal link links login logout mail
-  manifest me new news not-found null oauth pricing privacy profile public qr
+  manifest mcp me new news not-found null oauth pricing privacy profile public qr
   redirect register report robots root search secure security settings
   share sign-in sign-out sign-up signin signout signup sitemap sso staging
   static stats status support system taptrail team teams terms test trpc

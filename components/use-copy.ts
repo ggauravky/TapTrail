@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "@/components/toaster";
 
-export function useCopy(url: string) {
+export function useCopy(text: string, what = "Link") {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -11,12 +11,12 @@ export function useCopy(url: string) {
     return () => clearTimeout(timer);
   }, [copied]);
   const copy = () =>
-    navigator.clipboard.writeText(url).then(
+    navigator.clipboard.writeText(text).then(
       () => {
         setCopied(true);
-        toast("Link copied");
+        toast(`${what} copied`);
       },
-      () => toast("Copying was blocked. Select the link instead.", "error"),
+      () => toast("Copying was blocked. Select the text instead.", "error"),
     );
   return [copied, copy] as const;
 }

@@ -23,6 +23,7 @@ model User {
   brandKit     BrandKit?
   posters      QrPoster[]
   images       LinkImage[]
+  apiKeys      ApiKey[]
 
   @@index([lastActiveAt])
 }
@@ -280,6 +281,26 @@ model LinkImage {
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   link  Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}
+
+/// Lets an AI assistant use one account through /api/mcp. A revoked key stays
+/// stored, like everything a user deletes.
+model ApiKey {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  ownerId    String
+  name       String    @db.VarChar(40)
+  /// SHA-256 of the key. The key itself is shown once and stored nowhere.
+  hash       String    @unique @db.Char(64)
+  /// The last 4 characters, so people can tell their keys apart.
+  ending     String    @db.Char(4)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  /// Written at most once every five minutes.
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId])
 }

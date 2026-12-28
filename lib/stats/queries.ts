@@ -18,31 +18,17 @@ const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTH
 /** Whose clicks to read: one link, or every link of one owner. */
 type Scope = { linkId: string } | { link: { ownerId: string; deletedAt: null } };
 
-async function readStats(scope: Scope, range: Range) {
+/** The totals of each day, in one small query. */
+export async function readDays(scope: Scope, range: Range) {
   await io(); // The clock is read per request, never while prerendering.
   const today = new Date();
   const start = rangeStart(today, range);
-  const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };
-  const top = { _count: { _all: true as const }, orderBy: { _count: { id: "desc" as const } } };
-
-  const [days, countries, regions, devices, browsers, systems, referrers, sources, automated, perLink] = await Promise.all([
+  const days = await db().dailyStat.groupBy({
+    by: ["day"],
     // Twice the range, so the period before can be compared.
-    db().dailyStat.groupBy({
-      by: ["day"],
-      where: { ...scope, day: { gte: rangeStart(today, range * 2) } },
-      _sum: { clicks: true, visitors: true, bots: true, skipped: true },
-    }),
-    db().click.groupBy({ by: ["country"], where: clicked, ...top, take: TOP }),
-    db().click.groupBy({ by: ["country", "region"], where: clicked, ...top, take: TOP }),
-    db().click.groupBy({ by: ["device"], where: clicked, ...top }),
-    db().click.groupBy({ by: ["browser"], where: clicked, ...top, take: TOP }),
-    db().click.groupBy({ by: ["os"], where: clicked, ...top, take: TOP }),
-    db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
-    db().click.groupBy({ by: ["source"], where: clicked, ...top, take: TOP }),
-    db().click.count({ where: { ...clicked, automated: true } }),
-    db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start }, clicks: { gt: 0 } } }),
-  ]);
-
+    where: { ...scope, day: { gte: rangeStart(today, range * 2) } },
+    _sum: { clicks: true, visitors: true, bots: true, skipped: true },
+  });
   const rows = days.map((row) => ({
     day: row.day.toISOString().slice(0, 10),
     clicks: row._sum.clicks ?? 0,
@@ -66,12 +52,36 @@ async function readStats(scope: Scope, range: Range) {
      */
     visitorsPerDay: busyDays === 0 ? 0 : total(inRange, "visitors") / busyDays,
     bots: total(inRange, "bots"),
-    /** Part of clicks, marked by the daily job. */
-    automated,
     /** Left out by the limit per network, see recordClick(). */
     skipped: total(inRange, "skipped"),
-    linksClicked: perLink.length,
     clicksBefore: total(rows, "clicks") - total(inRange, "clicks"),
+  };
+}
+
+async function readStats(scope: Scope, range: Range) {
+  await io();
+  const start = rangeStart(new Date(), range);
+  const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };
+  const top = { _count: { _all: true as const }, orderBy: { _count: { id: "desc" as const } } };
+
+  const [days, countries, regions, devices, browsers, systems, referrers, sources, automated, perLink] = await Promise.all([
+    readDays(scope, range),
+    db().click.groupBy({ by: ["country"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["country", "region"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["device"], where: clicked, ...top }),
+    db().click.groupBy({ by: ["browser"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["os"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["referrerHost"], where: clicked, ...top, take: TOP }),
+    db().click.groupBy({ by: ["source"], where: clicked, ...top, take: TOP }),
+    db().click.count({ where: { ...clicked, automated: true } }),
+    db().dailyStat.groupBy({ by: ["linkId"], where: { ...scope, day: { gte: start }, clicks: { gt: 0 } } }),
+  ]);
+
+  return {
+    ...days,
+    /** Part of clicks, marked by the daily job. */
+    automated,
+    linksClicked: perLink.length,
     countries: countries.map((row): Share => ({
       label: countryName(row.country),
       clicks: row._count._all,
