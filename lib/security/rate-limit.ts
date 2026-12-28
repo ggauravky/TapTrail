@@ -79,6 +79,12 @@ export async function usedUp(rule: Rule, key: string): Promise<boolean> {
   return (await limiter(rule).getRemaining(key)).remaining <= 0;
 }
 
+/** What is left right now. Asking uses up nothing. */
+export async function leftOf(rule: Rule, key: string): Promise<{ left: number; limit: number }> {
+  const { remaining, limit } = await limiter(rule).getRemaining(key);
+  return { left: Math.max(0, remaining), limit };
+}
+
 /** Throws when Redis is unreachable; each caller decides what that means. */
 export async function allowed(rule: Rule, key: string): Promise<boolean> {
   return (await limiter(rule).limit(key)).success;

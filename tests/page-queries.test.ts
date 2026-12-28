@@ -33,6 +33,7 @@ const qr = await import("@/lib/qr/queries");
 const stats = await import("@/lib/stats/queries");
 const admin = await import("@/lib/admin/queries");
 const overview = await import("@/lib/admin/overview");
+const assistants = await import("@/lib/admin/assistants");
 const health = await import("@/lib/admin/health");
 
 const queries: Record<string, () => Promise<unknown>> = {
@@ -56,6 +57,9 @@ const queries: Record<string, () => Promise<unknown>> = {
   getOverview: () => overview.getOverview(30),
   countOpenReports: () => overview.countOpenReports(),
   getHealth: () => health.getHealth(),
+  getAssistantOverview: () => assistants.getAssistantOverview(30),
+  listAssistantUsers: () => assistants.listAssistantUsers(30, "", 1),
+  getAssistantUser: () => assistants.getAssistantUser(OWNER, 30),
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -81,7 +85,7 @@ describe("queries of pages", () => {
   it("checks every query, so a new one has to be added here", () => {
     // These work on data that is already loaded.
     const plain = ["isLinkId", "toItem"];
-    const all = [keys, links, posters, qr, stats, admin, overview, health].flatMap((module) =>
+    const all = [keys, links, posters, qr, stats, admin, overview, health, assistants].flatMap((module) =>
       Object.entries(module).flatMap(([name, value]) => (typeof value === "function" ? [name] : [])),
     );
     expect(all.filter((name) => !plain.includes(name)).toSorted()).toEqual(Object.keys(queries).toSorted());

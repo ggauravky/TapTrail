@@ -24,6 +24,7 @@ model User {
   posters      QrPoster[]
   images       LinkImage[]
   apiKeys      ApiKey[]
+  assistantUse AssistantUse[]
 
   @@index([lastActiveAt])
 }
@@ -300,7 +301,38 @@ model ApiKey {
   lastUsedAt DateTime? @db.Timestamptz(3)
   revokedAt  DateTime? @db.Timestamptz(3)
 
-  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  use   AssistantUse[]
 
   @@index([ownerId])
+}
+
+/// What assistants did with a key: totals per day and tool, for the admin panel.
+/// Never holds an address, a name or any text of a request.
+model AssistantUse {
+  keyId    String   @db.Uuid
+  day      DateTime @db.Date
+  /// A tool of lib/mcp/tools.ts, or "connect" for reading the list of tools.
+  tool     String   @db.VarChar(24)
+  ownerId  String
+  /// The app that called last, from a fixed list in lib/mcp/usage.ts.
+  app      String   @db.VarChar(24)
+  calls    Int      @default(0)
+  /// Calls that ended with a problem, such as a taken name.
+  failed   Int      @default(0)
+  /// New links made.
+  links    Int      @default(0)
+  /// Characters the assistant wrote and read. Admins see them as estimated tokens.
+  sent     BigInt   @default(0)
+  received BigInt   @default(0)
+  /// Milliseconds of all calls together, and of the slowest one.
+  ms       BigInt   @default(0)
+  slowest  Int      @default(0)
+
+  key   ApiKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([keyId, day, tool])
+  @@index([ownerId, day])
+  @@index([day])
 }

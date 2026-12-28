@@ -56,7 +56,9 @@ export default function PrivacyPage() {
         <p>
           You can make an API key so that an assistant such as Claude can work with your links. TapTrail shows the key
           once and stores only a one-way hash of it, its last 4 characters, the name you gave it, and when it was made,
-          last used and revoked. A revoked key stops working at once, and this record of it is kept.
+          last used and revoked. A revoked key stops working at once, and this record of it is kept. For each key and day,
+          TapTrail also counts which tools the assistant used, how often and how long they took, how much text was
+          exchanged, how many links were made and which app asked. It does not keep the text itself.
         </p>
         <p>
           The assistant can read and change what is in your account, such as your links and their click counts. What it
@@ -71,6 +73,10 @@ export default function PrivacyPage() {
           <li>your email address, when you joined and when you were last active</li>
           <li>all short links, where they lead, who made them and how many clicks they have. This includes links with a password</li>
           <li>totals for the whole site, such as clicks per day and the most common destinations</li>
+          <li>
+            the name, last 4 characters and dates of your API keys, and the daily counts of what assistants did with them,
+            but never the keys
+          </li>
           <li>reports about links</li>
         </ul>
         <p>

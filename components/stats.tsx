@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DayStart } from "@/components/local-time";
-import { TrailChart } from "@/components/trail-chart";
+import { TrailChart, type ChartKind } from "@/components/trail-chart";
 import { CLICK_BURST } from "@/lib/security/rate-limit";
 import type { Share, Stats } from "@/lib/stats/queries";
 import { change, RANGES, type Range } from "@/lib/stats/series";
@@ -16,7 +16,13 @@ export type Stat = { label: string; value: string; note?: React.ReactNode; href?
 /** One strip of figures, split by hairlines. */
 export function StatStrip({ stats }: { stats: Stat[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+    <dl
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border",
+        // Full rows only, because an empty place would show as a grey box.
+        stats.length === 6 ? "lg:grid-cols-3" : "lg:grid-cols-4",
+      )}
+    >
       {stats.map(({ label, value, note, href }) => (
         <div key={label} className="flex min-w-0 flex-col bg-card p-4 sm:p-5">
           <dt className="font-semibold text-muted-foreground">{label}</dt>
@@ -86,15 +92,17 @@ export function ChartPanel({
   stats,
   empty,
   className,
+  kind = "clicks",
 }: {
   stats: Pick<Stats, "series" | "clicks" | "skipped"> & Partial<Pick<Stats, "automated">>;
   empty: { title: string; text: string };
   className?: string;
+  kind?: ChartKind;
 }) {
   return (
     <div className={cn(panel, "p-4 pb-2 sm:px-6 sm:pt-6 sm:pb-3")}>
       <div className="relative">
-        <TrailChart series={stats.series} className={className} />
+        <TrailChart series={stats.series} className={className} kind={kind} />
         {stats.clicks === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center pl-9">
             <div className="max-w-sm rounded-xl border bg-popover p-5 text-center shadow-float">
@@ -121,12 +129,12 @@ export function ChartPanel({
           </summary>
           <div className="mt-2 max-h-80 overflow-auto rounded-lg border">
             <table className="w-full text-left tabular-nums">
-              <caption className="sr-only">Clicks and daily unique visitors</caption>
+              <caption className="sr-only">{kind === "calls" ? "Calls" : "Clicks and daily unique visitors"}</caption>
               <thead className="sticky top-0 bg-muted text-sm">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-semibold">Day</th>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">Clicks</th>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">Daily unique visitors</th>
+                  <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Calls" : "Clicks"}</th>
+                  <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Worked" : "Daily unique visitors"}</th>
                 </tr>
               </thead>
               <tbody>

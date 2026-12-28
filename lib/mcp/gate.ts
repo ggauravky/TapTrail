@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { findCaller, type Caller } from "@/lib/keys/caller";
 import { readKey } from "@/lib/keys/key";
+import { countUse } from "@/lib/mcp/usage";
 import { allowed } from "@/lib/security/rate-limit";
 import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 
@@ -61,6 +62,7 @@ type Handle = (request: Request, caller: Caller) => Promise<Response>;
 
 /** Lets a request through to the MCP server only with a good key. */
 export async function withKey(request: Request, handle: Handle): Promise<Response> {
+  const started = performance.now();
   try {
     if (fromElsewhere(request)) return refuse(403, "Requests from other websites are not allowed.");
 
@@ -87,6 +89,7 @@ export async function withKey(request: Request, handle: Handle): Promise<Respons
     headers.delete("cookie");
     const answer = await handle(new Request(request.url, { method: "POST", headers, body, signal: request.signal }), caller);
     answer.headers.set("Cache-Control", HEADERS["Cache-Control"]);
+    countUse(caller, request.headers.get("user-agent"), body, answer, started);
     return answer;
   } catch (error) {
     await reportError("MCP", error);

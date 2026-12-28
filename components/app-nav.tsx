@@ -18,6 +18,7 @@ const adminPages = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/users", label: "Users" },
   { href: "/admin/links", label: "Links" },
+  { href: "/admin/assistants", label: "Assistants" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/domains", label: "Domains" },
   { href: "/admin/log", label: "Log" },

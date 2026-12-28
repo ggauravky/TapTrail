@@ -21,7 +21,10 @@ const swatch = "-mt-[0.2em] h-3 w-1.5 rounded-[2px]";
  * Each bar is a day (or week): visitors in the strong colour, their repeat
  * clicks above it. Quiet days leave a dot, so one click still reads as a trail.
  */
-export function TrailChart({ series, className }: { series: Day[]; className?: string }) {
+/** What the two parts of a bar stand for: visitors and repeat clicks, or calls of assistants that worked or did not. */
+export type ChartKind = "clicks" | "calls";
+
+export function TrailChart({ series, className, kind = "clicks" }: { series: Day[]; className?: string; kind?: ChartKind }) {
   const [active, setActive] = useState<number | null>(null);
   const bars = toBars(series);
   const weekly = bars[bars.length - 1].from !== bars[bars.length - 1].to;
@@ -38,11 +41,11 @@ export function TrailChart({ series, className }: { series: Day[]; className?: s
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className={cn(swatch, "bg-trail")} />
-          {weekly ? "Daily unique visitors, added up" : "Unique visitors"}
+          {kind === "calls" ? "Worked" : weekly ? "Daily unique visitors, added up" : "Unique visitors"}
         </span>
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className={cn(swatch, "bg-trail-soft")} />
-          Repeat clicks
+          {kind === "calls" ? "Not done" : "Repeat clicks"}
         </span>
         {peak >= 0 ? (
           <span className="flex items-center gap-2">
@@ -124,6 +127,12 @@ export function TrailChart({ series, className }: { series: Day[]; className?: s
                 style={{ left: `${centre(active)}%`, transform: `translate(-${centre(active)}%, -50%)` }}
               >
                 <p className="font-semibold">{dayName(shown)}</p>
+                {kind === "calls" ? (
+                  <p className="text-muted-foreground">
+                    {number.format(shown.clicks)} {shown.clicks === 1 ? "call" : "calls"},{" "}
+                    {number.format(shown.clicks - shown.visitors)} not done
+                  </p>
+                ) : (
                 <p className="text-muted-foreground">
                   {number.format(shown.clicks)} {shown.clicks === 1 ? "click" : "clicks"} from{" "}
                   {number.format(shown.visitors)}{" "}
@@ -131,6 +140,7 @@ export function TrailChart({ series, className }: { series: Day[]; className?: s
                     ? shown.visitors === 1 ? "visitor" : "visitors"
                     : "daily visitors, added up"}
                 </p>
+                )}
               </div>
             ) : null}
           </div>
