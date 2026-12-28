@@ -7,6 +7,7 @@ import { claimClick, countedVisit, recordClick, type ClickInput } from "@/lib/cl
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
+import { imageIdOf, passCookie } from "@/lib/images/pass";
 import { isCodeShape, isReserved } from "@/lib/links/code";
 import { findLink } from "@/lib/links/find-link";
 import { SOURCE_PARAM, toSource } from "@/lib/links/source";
@@ -52,6 +53,19 @@ const noPreload = () => page(503, "Open the link again", "Your browser asked for
 /** 303 after a form, so the browser follows with a GET and leaves the password behind. */
 const leadTo = (url: string, status: 302 | 303) =>
   new Response(null, { status, headers: { Location: url, ...COMMON } });
+
+/**
+ * For links with a password or click limit, once the visitor has passed. A picture
+ * also needs a pass, and its page must be on this same address to get the cookie.
+ */
+function letThrough(url: string, status: 302 | 303, passwordHash: string | null, at: Date): Response {
+  const { NEXT_PUBLIC_APP_URL, VISITOR_HASH_SECRET } = env();
+  const imageId = imageIdOf(url, NEXT_PUBLIC_APP_URL);
+  if (!imageId) return leadTo(url, status);
+  const reply = leadTo(`/i/${imageId}`, status);
+  reply.headers.append("Set-Cookie", passCookie(VISITOR_HASH_SECRET, { imageId, passwordHash }, at));
+  return reply;
+}
 
 function askPassword({ referrerHost: from, visitId }: ClickInput, error?: string, status = error ? 403 : 200) {
   return page(status, "This link is locked", "Enter the password you were given for it.", {
@@ -121,9 +135,9 @@ async function readRules(id: string, at: Date, { evenFull = false } = {}) {
   return row;
 }
 
-async function claim(click: ClickInput, status: 302 | 303): Promise<Response> {
+async function claim(click: ClickInput, status: 302 | 303, passwordHash: string | null): Promise<Response> {
   const url = await claimClick(click);
-  if (url) return leadTo(url, status);
+  if (url) return letThrough(url, status, passwordHash, click.at);
   // Someone else took the last click a moment ago, or the owner just changed the link.
   const rules = await readRules(click.linkId, click.at);
   return rules instanceof Response ? rules : full();
@@ -148,7 +162,7 @@ async function follow(request: Request, { params }: RouteContext<"/[code]">) {
   // The form has a visit of its own: this one may just have been saved as a bot.
   const visitId = randomUUID();
   if (rules.passwordHash !== null) return askPassword({ ...click, visitId });
-  if (click.traffic === "HUMAN") return claim(click, 302);
+  if (click.traffic === "HUMAN") return claim(click, 302, null);
 
   // Bots and previews use up no clicks, so they are not told the destination:
   // anyone can claim to be a bot. A person mistaken for one can press the button.
@@ -202,9 +216,11 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
   }
 
   const before = await countedVisit(click);
-  if (!before) return claim(click, 303);
-  if (at.getTime() - before.at.getTime() < SAME_VISIT_MS) return leadTo(before.destination, 303);
-  return claim({ ...click, visitId: randomUUID() }, 303);
+  if (!before) return claim(click, 303, rules.passwordHash);
+  if (at.getTime() - before.at.getTime() < SAME_VISIT_MS) {
+    return letThrough(before.destination, 303, rules.passwordHash, at);
+  }
+  return claim({ ...click, visitId: randomUUID() }, 303, rules.passwordHash);
 }
 
 /** A failed database shows a page that says what to do, not the browser's own error. */

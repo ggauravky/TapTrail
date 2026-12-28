@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMetadata(pages.terms);
 //   4. How people are told about changes to these terms.
 export default function TermsPage() {
   return (
-    <TextPage page={pages.terms} changed="December 26, 2026">
+    <TextPage page={pages.terms}>
       <p className="mt-6">
         These terms apply when you make short links with TapTrail. TapTrail is free. What it stores is explained
         under <Link href="/privacy" className={inlineLink}>Privacy</Link>.

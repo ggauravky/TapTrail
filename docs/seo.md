@@ -1,0 +1,98 @@
+# Search engines: pages, setup and monthly check
+
+Every public page is one entry in [`lib/pages.ts`](../lib/pages.ts). From that list come:
+
+- its title, description, canonical address and share texts
+- its line in `/sitemap.xml`, with the date
+- the "Last updated on" date on the page
+- its link in the footer, and under "Other guides" below every guide
+- for guides, the share image
+
+A test fails if a page is neither in the list nor closed to search engines, so a private page cannot slip in.
+
+## Add a page for a feature
+
+Only write about a feature once it is live and works. No "coming soon" pages: they help nobody, and search engines remember them.
+
+1. **Is a page needed?** One page answers one question that people really search for. If a guide already answers it, add a section there instead.
+2. **Add the entry** to `pages` in `lib/pages.ts`:
+
+   ```ts
+   short: {
+     path: "/docs/words-people-search",
+     kind: "guide",
+     title: "The heading of the page",
+     label: "Short name for links",
+     description: "What the reader learns, in 50 to 160 characters.",
+     changed: "2026-12-28",
+   },
+   ```
+
+   Guides live under `/docs/`. That name is reserved, so it can never be a short link, and guides skip the sign-in check to load faster.
+3. **Write the page** in `app/docs/words-people-search/page.tsx`:
+
+   ```tsx
+   import type { Metadata } from "next";
+   import { Section, TextPage } from "@/components/text-page";
+   import { pageMetadata, pages } from "@/lib/pages";
+
+   export const metadata: Metadata = pageMetadata(pages.short);
+
+   export default function ShortPage() {
+     return (
+       <TextPage page={pages.short}>
+         <p className="mt-6">The answer, in the first two sentences.</p>
+         <Section title="One step or question">
+           <p>…</p>
+         </Section>
+       </TextPage>
+     );
+   }
+   ```
+
+   `Table` and `Shot` in the same file draw tables and screenshots. Pictures go to `public/docs/` as WebP, with a text that says what they show.
+4. **Check every claim** against the code. Take limits from the code where you can, such as `PASSWORD_MIN`. Say what the feature does not do.
+5. **Link to it** from the guide or home page section where a reader would want it.
+6. **Run the checks:**
+
+   ```
+   npm run lint
+   npm test
+   npm run build
+   ```
+
+7. After it is live, open the address in Search Console under **URL inspection** and press **Request indexing**.
+
+## Update a page
+
+1. Change the text.
+2. Set `changed` in `lib/pages.ts` to that day. The page and the sitemap both follow. Do this only when a reader would notice the difference, not for a typo or a new colour. Google stops trusting dates that move without a reason.
+3. Never change the `path` of a page that is live. If it must change, add a permanent redirect from the old path in `next.config.ts`.
+
+When a **feature** changes, look for it in `app/docs/`, `app/page.tsx`, `components/landing-*.tsx`, `README.md` and the privacy page. When a feature is removed, remove its text on the same day.
+
+### The comparison with Bitly
+
+Open every source in `app/docs/bitly-alternative/page.tsx`, compare each row, then set `CHECKED` there and `changed` in the list. Do this every three months. Change `CHECKED` only after really looking.
+
+## Set up once
+
+1. **Google.** In [Search Console](https://search.google.com/search-console), add `https://usetaptrail.vercel.app/` as a **URL prefix** property. Choose **HTML tag** and copy the code inside `content="…"` to `GOOGLE_SITE_VERIFICATION` in Vercel (Production).
+2. **Bing.** In [Bing Webmaster Tools](https://www.bing.com/webmasters), import the site from Search Console, or add it with a meta tag and copy that code to `BING_SITE_VERIFICATION`.
+3. Deploy again, because both codes are read during the build. Then press **Verify**.
+4. Submit `https://usetaptrail.vercel.app/sitemap.xml` in both.
+
+Moving to a domain of your own: [custom-domain.md](custom-domain.md), step 8.
+
+## Every month
+
+| Look at | Where | Do something when |
+| --- | --- | --- |
+| Pages in search | Search Console, **Pages** | A page from the sitemap is missing, or a short link or dashboard page appears |
+| Searches and clicks | Search Console, **Performance** | A guide is shown often but rarely opened: improve its title and description |
+| Average place | The same report, by page | A guide sits at place 8 to 20: make its answer clearer and more complete |
+| Real speed | Search Console, **Core Web Vitals** | A page is not "Good". The report stays empty until enough people visit |
+| Sitemap | Search Console, **Sitemaps** | It says anything but "Success" |
+| Bing | Bing Webmaster Tools, **Search Performance** | The same as for Google |
+
+Compare 28 days with the 28 days before. New pages often need weeks before the numbers mean anything.

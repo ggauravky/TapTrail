@@ -54,8 +54,7 @@ describe("image page", () => {
     publicId: "taptrail/secret-place",
     width: 64,
     height: 48,
-    erasedAt: null,
-    link: { code: "open-day" },
+    code: "open-day",
   } as Parameters<typeof imageHtml>[1];
 
   it("shows a title as text, and never where the file is", () => {

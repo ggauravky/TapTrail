@@ -7,9 +7,14 @@ export const metadata: Metadata = pageMetadata(pages.privacy);
 
 export default function PrivacyPage() {
   return (
-    <TextPage page={pages.privacy} changed="December 26, 2026">
+    <TextPage page={pages.privacy}>
       <Section title="When you open a short link">
-        <p>TapTrail sets no cookies on short links. For each visit it stores:</p>
+        <p>
+          TapTrail sets no cookies on short links, with one exception. If a link opens a picture and has a password or a
+          click limit, a cookie lets you see that picture for 5 minutes after you pass the check. It holds only the time
+          it ends and a signature, nothing about you.
+        </p>
+        <p>For each visit TapTrail stores:</p>
         <ul>
           <li>the time, and whether it was a person, a bot or a link preview</li>
           <li>the country and an approximate state or region, the kind of device, the names of the browser and operating system, and the site you came from</li>

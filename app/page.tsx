@@ -163,7 +163,10 @@ const questions: [string, React.ReactNode][] = [
   ],
   [
     "Can I change a link after I shared it?",
-    "Yes. You can change where it leads, turn it off and on, and add a password. Only the short name stays as it is, so printed codes keep working.",
+    <>
+      Yes. You can change where it leads, turn it off and on, and add a password. Only the short name stays as it is, so
+      printed codes keep working. Read <Link href={pages.printed.path} prefetch={false} className={link}>how to change a printed QR code</Link>.
+    </>,
   ],
   [
     "What happens when I delete a link?",
@@ -172,8 +175,8 @@ const questions: [string, React.ReactNode][] = [
   [
     "What do you save about people who click?",
     <>
-      The time, country, region, kind of device, browser, system, and the site or copy they came from. No IP address, no
-      name, and no cookies on short links. The <Link href="/privacy" prefetch={false} className={link}>privacy page</Link> has every detail.
+      The time, country, region, kind of device, browser, system, and the site or copy they came from. No IP address and no
+      name. The only cookie is a 5-minute pass for pictures behind a password or click limit. The <Link href="/privacy" prefetch={false} className={link}>privacy page</Link> has every detail.
     </>,
   ],
   [
@@ -211,7 +214,7 @@ export default function Home() {
               <div>
                 <h1 className="max-w-[12ch] text-display font-extrabold">Short links that show where clicks come from</h1>
                 <p className="mt-6 max-w-[40ch] text-lg leading-relaxed text-pretty text-white/90 sm:text-xl sm:leading-relaxed">
-                  Make a short link or a QR code, share it, and see the place, device and app your clicks come from. It’s free.
+                  TapTrail is a free URL shortener with QR codes and click analytics. Share a link and see the place, device and app your clicks come from.
                 </p>
                 <div className="mt-8">
                   <Start />

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { absolute, pageMetadata, pages, type PublicPage } from "@/lib/pages";
+import { absolute, pageMetadata, pages, pagesOf, readableDate, shareImage, type PublicPage } from "@/lib/pages";
 
 const all: PublicPage[] = Object.values(pages);
 const read = (file: string) => readFileSync(file, "utf8");
@@ -59,9 +59,9 @@ describe("sitemap and robots", () => {
     }
   });
 
-  it.each(["privacy", "terms"] as const)("gives %s the date that the page shows", (name) => {
-    const shown = read(`app/${name}/page.tsx`).match(/changed="([^"]+)"/)?.[1];
-    expect(new Date(`${shown} UTC`).toISOString().slice(0, 10)).toBe(pages[name].changed);
+  it("writes dates the same in every time zone", () => {
+    expect(readableDate("2026-12-28")).toBe("December 28, 2026");
+    expect(readableDate("2027-01-01")).toBe("January 1, 2027");
   });
 
   it("closes only addresses for programs, so that noindex can be read everywhere else", () => {
@@ -87,9 +87,28 @@ describe("page descriptions", () => {
       const metadata = pageMetadata(page);
       expect(metadata.alternates?.canonical).toBe(page.path);
       expect(metadata.openGraph).toMatchObject({ url: page.path, title: page.title, description: page.description });
-      expect(files("opengraph-image.png").map(pathOf)).toContain(page.path);
-      expect(files("opengraph-image.alt.txt").map(pathOf)).toContain(page.path);
+      if (page.kind === "guide") {
+        expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: shareImage(page), width: 1200, height: 630 })]);
+      } else {
+        expect(files("opengraph-image.png").map(pathOf)).toContain(page.path);
+        expect(files("opengraph-image.alt.txt").map(pathOf)).toContain(page.path);
+      }
     }
+  });
+
+  it("keeps guides together, each with a page and an image of its own", () => {
+    const guides = pagesOf("guide");
+    expect(guides.length).toBeGreaterThan(0);
+    expect(new Set(guides.map(shareImage)).size).toBe(guides.length);
+    for (const guide of guides) {
+      expect(guide.path).toMatch(/^\/docs\/[a-z0-9-]+$/);
+      expect(guide.title.length).toBeLessThanOrEqual(60);
+      expect(read(`app${guide.path}/page.tsx`)).toMatch(/<TextPage page=\{pages\.\w+\}>/);
+    }
+  });
+
+  it("promises nothing that is not there yet", () => {
+    for (const { path } of pagesOf("guide")) expect(read(`app${path}/page.tsx`)).not.toMatch(/coming soon|open[- ]source/i);
   });
 });
 

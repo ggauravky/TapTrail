@@ -77,6 +77,7 @@ vi.mock("@clerk/nextjs/server", () => {
 import { GET as openCode } from "@/app/[code]/route";
 import { GET as preview } from "@/app/api/images/[id]/route";
 import { POST } from "@/app/api/images/route";
+import { GET as open, POST as submit } from "@/app/[code]/route";
 import { GET as page } from "@/app/i/[id]/route";
 import { GET as picture } from "@/app/i/[id]/image/route";
 import { deleteLink, eraseImage, setLinkBlocked, setUserBlocked, undeleteLink } from "@/lib/admin/actions";
@@ -91,6 +92,8 @@ import { jpg, png } from "./image-kit";
 const ADMIN = `test_img_admin_${tag}`;
 const OWNER = `test_img_owner_${tag}`;
 const OTHER = `test_img_other_${tag}`;
+/** Has room of its own, because an account may only hold a few pictures here. */
+const GUARD = `test_img_guard_${tag}`;
 const as = (id: string | null) => void (who.id = id);
 const context = (id: string) => ({ params: Promise.resolve({ id }) });
 const at = (path: string, headers: Record<string, string> = {}) =>
@@ -119,14 +122,23 @@ async function make(values: Record<string, string> = {}) {
   return { id: link.id, code: link.code, destination: link.destination, image: link.image! };
 }
 /** What a visitor gets: status of the page, and of the picture itself. */
-const seen = async (id: string) => [
-  (await page(at(`/i/${id}`), context(id))).status,
-  (await picture(at(`/i/${id}/image`), context(id))).status,
+const seen = async (id: string, cookie = "") => [
+  (await page(at(`/i/${id}`, { cookie }), context(id))).status,
+  (await picture(at(`/i/${id}/image`, { cookie }), context(id))).status,
 ];
+const byCode = (code: string) => ({ params: Promise.resolve({ code }) });
+const visit = (code: string) => open(at(`/${code}`) as never, byCode(code));
+const enter = (code: string, password: string, visitId: string = crypto.randomUUID()) =>
+  submit(
+    new Request(at(`/${code}`), { method: "POST", body: new URLSearchParams({ password, visit: visitId }) }) as never,
+    byCode(code),
+  );
+/** What the browser would send back after this reply. */
+const kept = (reply: Response) => reply.headers.get("set-cookie")?.split(";")[0] ?? "";
 
 beforeAll(async () => {
   env().ADMIN_EMAILS = `${ADMIN}@site.example`;
-  await db().user.createMany({ data: [OWNER, OTHER].map((id) => ({ id })) });
+  await db().user.createMany({ data: [OWNER, OTHER, GUARD].map((id) => ({ id })) });
 });
 beforeEach(() => {
   as(OWNER);
@@ -135,7 +147,7 @@ beforeEach(() => {
 });
 afterAll(async () => {
   await db().adminAction.deleteMany({ where: { adminId: ADMIN } });
-  await db().user.deleteMany({ where: { id: { in: [OWNER, OTHER, ADMIN] } } });
+  await db().user.deleteMany({ where: { id: { in: [OWNER, OTHER, GUARD, ADMIN] } } });
 });
 
 describe("making an image link", () => {
@@ -236,6 +248,111 @@ describe("a closed link", () => {
     as(ADMIN);
     expect((await undeleteLink(link.id)).ok).toBe(true);
     expect(await seen(link.image.id)).toEqual([200, 200]);
+  });
+});
+
+describe("a picture behind a password or click limit", () => {
+  beforeEach(() => as(GUARD));
+
+  it("stays shut at both addresses until the password is right", async () => {
+    const { code, image } = await make({ password: "open sesame" });
+    expect(await seen(image.id)).toEqual([403, 403]);
+
+    const asked = await visit(code);
+    expect([asked.status, kept(asked)]).toEqual([200, ""]);
+    const wrong = await enter(code, "not this one");
+    expect([wrong.status, kept(wrong)]).toEqual([403, ""]);
+
+    const right = await enter(code, "open sesame");
+    expect([right.status, right.headers.get("location")]).toEqual([303, `/i/${image.id}`]);
+    expect(right.headers.get("set-cookie")).toMatch(
+      new RegExp(`^image-pass=\\d+\\.[\\w-]{43}; Path=/i/${image.id}; Max-Age=300; HttpOnly; Secure; SameSite=Lax$`),
+    );
+    expect(await seen(image.id, kept(right))).toEqual([200, 200]);
+  });
+
+  it("shows the way back instead of the picture, and never the title", async () => {
+    const { code, image } = await make({ password: "open sesame", title: "Surprise party" });
+    const reply = await page(at(`/i/${image.id}`), context(image.id));
+    const html = await reply.text();
+    expect(html).toContain(`href="/${code}"`);
+    expect(html).not.toContain("Surprise party");
+    expect([reply.headers.get("location"), reply.headers.get("cache-control")]).toEqual([null, "private, no-store"]);
+  });
+
+  it("lets in exactly as many visitors as the limit allows", async () => {
+    const { id, code, image } = await make({ clickLimit: "1" });
+    expect(await seen(image.id)).toEqual([403, 403]);
+    const first = await visit(code);
+    expect([first.status, first.headers.get("location")]).toEqual([302, `/i/${image.id}`]);
+    expect(await seen(image.id, kept(first))).toEqual([200, 200]);
+    const second = await visit(code);
+    expect([second.status, kept(second)]).toEqual([410, ""]);
+    expect(await seen(image.id)).toEqual([403, 403]);
+    // Looking at the page and the picture is not another click.
+    expect((await db().link.findUniqueOrThrow({ where: { id } })).totalClicks).toBe(1);
+  });
+
+  it("gives bots no pass", async () => {
+    const { code, image } = await make({ clickLimit: "5" });
+    const reply = await open(at(`/${code}`, { "user-agent": "WhatsApp/2.23" }) as never, byCode(code));
+    expect([reply.status, kept(reply)]).toEqual([200, ""]);
+    expect(await reply.text()).not.toContain(image.id);
+  });
+
+  it("does not open another picture with the pass", async () => {
+    const [one, other] = [await make({ clickLimit: "5" }), await make({ clickLimit: "5" })];
+    const cookie = kept(await visit(one.code));
+    expect(await seen(one.image.id, cookie)).toEqual([200, 200]);
+    expect(await seen(other.image.id, cookie)).toEqual([403, 403]);
+  });
+
+  it("ends the pass when the password changes, the time is up or the link closes", async () => {
+    const { id, code, image } = await make({ password: "open sesame" });
+    const cookie = kept(await enter(code, "open sesame"));
+    expect(await seen(image.id, cookie)).toEqual([200, 200]);
+
+    vi.useFakeTimers({ now: Date.now() + 5 * 60_000 + 1000, toFake: ["Date"] });
+    expect(await seen(image.id, cookie)).toEqual([403, 403]);
+    vi.useRealTimers();
+
+    const { passwordHash } = await db().link.findUniqueOrThrow({ where: { id } });
+    await db().link.update({ where: { id }, data: { passwordHash: `${passwordHash}x` } });
+    expect(await seen(image.id, cookie)).toEqual([403, 403]);
+    await db().link.update({ where: { id }, data: { passwordHash } });
+    expect(await seen(image.id, cookie)).toEqual([200, 200]);
+    await setLinkActive(id, false);
+    expect(await seen(image.id, cookie)).toEqual([404, 404]);
+  });
+
+  it("closes an open picture as soon as it gets a password", async () => {
+    const { id, image } = await make();
+    expect(await seen(image.id)).toEqual([200, 200]);
+    const data = new FormData();
+    data.set("password", "open sesame");
+    expect((await updateLink(id, {}, data)).ok).toBe(true);
+    expect(await seen(image.id)).toEqual([403, 403]);
+  });
+
+  it("gives a second press within a minute a pass too, as one click", async () => {
+    const { id, code, image } = await make({ password: "open sesame", clickLimit: "1" });
+    const visitId = crypto.randomUUID();
+    await enter(code, "open sesame", visitId);
+    const again = await enter(code, "open sesame", visitId);
+    expect(again.status).toBe(303);
+    expect(await seen(image.id, kept(again))).toEqual([200, 200]);
+    expect((await db().link.findUniqueOrThrow({ where: { id } })).totalClicks).toBe(1);
+  });
+
+  it("changes nothing for open pictures and for protected web links", async () => {
+    const free = await make();
+    const reply = await visit(free.code);
+    expect([reply.status, reply.headers.get("location"), reply.headers.get("set-cookie")]).toEqual([302, free.destination, null]);
+    const web = await db().link.create({
+      data: { ownerId: GUARD, code: `imgweb${tag}`.slice(0, 20), destination: "https://example.com/a", clickLimit: 5 },
+    });
+    const away = await visit(web.code);
+    expect([away.status, away.headers.get("location"), away.headers.get("set-cookie")]).toEqual([302, "https://example.com/a", null]);
   });
 });
 

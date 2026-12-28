@@ -9,6 +9,9 @@ export type VisitorForm = {
   visitId: string;
 };
 
+/** A way on that the visitor chooses. */
+export type VisitorLink = { href: string; label: string };
+
 export const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
@@ -26,7 +29,9 @@ ${error ? `<p id="error" role="alert">${escapeHtml(error)}</p>` : ""}
 </form>`;
 
 /** Plain HTML because route handlers cannot render a React page with a status. */
-export function visitorPage(title: string, text: string, form?: VisitorForm): string {
+export function visitorPage(title: string, text: string, next?: VisitorForm | VisitorLink): string {
+  const form = next && "visitId" in next ? next : null;
+  const way = next && "href" in next ? `<a class="way" href="${escapeHtml(next.href)}">${escapeHtml(next.label)}</a>` : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -53,12 +58,14 @@ label{font-weight:600}
 input,button{width:100%;min-height:3rem;border-radius:.625rem;font:inherit}
 input{border:2px solid #fff;padding:.25rem .875rem;background:#fff;color:#15201a}
 button{margin-top:.5rem;padding:.35rem 1rem .15rem;border:0;background:#f2b705;color:#15201a;font-weight:700;cursor:pointer}
-button:hover{background:#ffc61a}
+button:hover,.way:hover{background:#ffc61a}
+.way{display:inline-flex;align-items:center;min-height:3rem;margin-top:1.5rem;padding:.35rem 1.25rem .15rem;border-radius:.625rem;background:#f2b705;color:#15201a;font-weight:700;text-decoration:none}
+.way:focus-visible{outline-color:#fff}
 #error{margin:0;font-weight:600}
 input:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 a:focus-visible{outline:3px solid var(--ring);outline-offset:3px;border-radius:4px}
 </style>
 </head>
-<body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main><div><h1>${title}</h1><p>${text}</p>${form ? formHtml(form) : ""}</div></main>${form ? '<a class="report" href="/report">Report this link</a>' : ""}</body>
+<body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main><div><h1>${title}</h1><p>${text}</p>${form ? formHtml(form) : way}</div></main>${form ? '<a class="report" href="/report">Report this link</a>' : ""}</body>
 </html>`;
 }

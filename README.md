@@ -20,7 +20,7 @@ Short links with honest click counts. Shorten an address, share it or print its 
 - **CSV export** of one link or all of them, for any period: every click, or totals per day. Without IP addresses or visitor hashes.
 - **Click stats.** Clicks and unique visitors by day, with country, region, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
-- **Private by design.** IP addresses are never stored, and opening a short link sets no cookies.
+- **Private by design.** IP addresses are never stored, and opening a short link sets no cookies. The one exception is a picture behind a password or click limit: a signed cookie opens it for 5 minutes.
 - **Safe destinations.** Links cannot lead to TapTrail itself, private networks or fake copies of well-known sites. Doubtful ones need a confirmation and go to the report queue.
 - **Link reports.** Anyone can report a harmful link at `/report`, without an account.
 - **Admin panel.** Totals, health, a report queue, and tools to disable, delete and restore links, block users and block domains. See [Admin panel](#admin-panel).
@@ -98,6 +98,8 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
 
 To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md). It also explains why many users need it.
+
+To add or update a public page, or to set up Google and Bing, follow [docs/seo.md](docs/seo.md).
 
 ## QR codes
 

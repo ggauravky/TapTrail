@@ -52,7 +52,7 @@ True once this version is live and the Cloudinary keys are set. What has to be a
 
 - When you make an image link, TapTrail stores the picture, its title, size and date. The file sits at Cloudinary, a company in the USA, which handles it for TapTrail.
 - Place, camera and owner details inside the file are removed on your device before the upload. Cloudinary then keeps only a new copy without them.
-- Anyone with the link can see the picture. Search engines are told not to list it.
+- Anyone with the link can see the picture, unless the link has a password or a click limit. Search engines are told not to list it.
 - A picture is shown by TapTrail itself, so Cloudinary does not learn who looks at it.
 - When you turn off or delete the link, the picture is no longer shown, but the file is kept, with no end date.
 - One exception: an admin can erase an illegal or harmful picture for good. The log keeps who did it, when and why.

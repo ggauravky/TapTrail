@@ -2,7 +2,7 @@ import { escapeHtml } from "@/lib/links/visitor-page";
 import type { OpenImage } from "@/lib/images/view";
 
 /** One small HTML answer without scripts to load, so the picture can start at once. */
-export function imageHtml(id: string, { title, width, height, link }: OpenImage): string {
+export function imageHtml(id: string, { title, width, height, code }: OpenImage): string {
   const name = title ? escapeHtml(title) : "Shared image";
   return `<!doctype html>
 <html lang="en">
@@ -28,6 +28,6 @@ a:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
 .report{display:inline-flex;align-items:center;min-height:2.75rem;color:var(--soft);font-size:1rem}
 </style>
 </head>
-<body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main>${title ? `<h1>${name}</h1>` : ""}<img src="/i/${id}/image" alt="${name}" width="${width}" height="${height}" fetchpriority="high" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><p role="alert" hidden>This picture could not be loaded. Try again in a few minutes.</p></main><a class="report" href="/report?link=${encodeURIComponent(link.code)}">Report this image</a></body>
+<body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main>${title ? `<h1>${name}</h1>` : ""}<img src="/i/${id}/image" alt="${name}" width="${width}" height="${height}" fetchpriority="high" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><p role="alert" hidden>This picture could not be loaded. Try again in a few minutes.</p></main><a class="report" href="/report?link=${encodeURIComponent(code)}">Report this image</a></body>
 </html>`;
 }

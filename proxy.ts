@@ -23,16 +23,16 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   // Lasting, so search engines carry the old pages over to the new domain. Browsers
   // forget it after an hour, in case the domain has to change back.
   if (moved) return NextResponse.redirect(moved, { status: 308, headers: { "Cache-Control": "private, max-age=3600" } });
-  return isPlainHome(request.nextUrl) ? NextResponse.next() : clerk(request, event);
+  return isPlain(request.nextUrl) ? NextResponse.next() : clerk(request, event);
 }
 
 /**
- * The landing page is the same for everyone. Clerk would send a first-time
+ * The landing page and the guides are the same for everyone. Clerk would send a first-time
  * visitor to its own server and back before the page can start to load.
  * Addresses that Clerk itself sends people to still go through it.
  */
-const isPlainHome = ({ pathname, searchParams }: URL) =>
-  pathname === "/" && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
+const isPlain = ({ pathname, searchParams }: URL) =>
+  (pathname === "/" || pathname.startsWith("/docs/")) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily
@@ -42,6 +42,7 @@ export const config = {
     "/",
     "/admin/:path*",
     "/dashboard/:path*",
+    "/docs/:path*",
     "/privacy",
     "/report",
     "/sign-in/:path*",
