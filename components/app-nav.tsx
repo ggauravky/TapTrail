@@ -3,7 +3,7 @@
 import { Menu as MenuIcon, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
@@ -48,9 +48,9 @@ export function AppNav({ admin = false }: { admin?: boolean }) {
 type Item = { href: string; label: string };
 
 /**
- * Uses the browser's own dialog, which keeps the focus inside and closes with
- * Escape. It is always in the page, so opening it has nothing to build: a library
- * took a third of a second for that on a slow phone.
+ * Uses the browser's own popover, which closes with Escape or a tap beside it and
+ * opens before any script has loaded. A modal dialog makes the browser go through
+ * the whole page first: that took up to 0.4 seconds on a slow phone.
  */
 export function MobileMenu({
   items,
@@ -62,12 +62,13 @@ export function MobileMenu({
   children?: React.ReactNode;
 }) {
   const path = usePathname();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
   const hidden = hideFrom === "md" ? "md:hidden" : "lg:hidden";
   const current = (href: string) => /^\/(?:dashboard|admin)/.test(href) && isOpen(href, path);
-  const close = () => dialog.current?.close();
+  const close = () => menu.current?.hidePopover();
   // Also closes it for links inside `children` and for the back button.
-  useEffect(() => dialog.current?.close(), [path]);
+  useEffect(() => menu.current?.hidePopover(), [path]);
 
   return (
     <>
@@ -76,18 +77,16 @@ export function MobileMenu({
         size="icon"
         className={hidden}
         aria-label="Menu"
-        aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
+        popoverTarget={id}
       >
         <MenuIcon aria-hidden="true" className="size-5" />
       </Button>
-      <dialog
-        ref={dialog}
-        aria-label="Menu"
-        // Only a tap beside the panel reaches the dialog itself.
-        onClick={(event) => (event.target === event.currentTarget ? close() : undefined)}
+      <div
+        ref={menu}
+        id={id}
+        popover="auto"
         className={cn(
-          "fixed inset-x-0 top-0 w-full max-w-none -translate-y-4 rounded-b-2xl border-b bg-popover text-popover-foreground opacity-0 shadow-float outline-none",
+          "fixed inset-x-0 top-0 bottom-auto m-0 max-h-dvh w-full max-w-none -translate-y-4 overflow-y-auto overscroll-contain rounded-b-2xl border-b bg-popover text-popover-foreground opacity-0 shadow-float outline-none",
           "transition-[opacity,translate,display,overlay] transition-discrete duration-250 ease-out-soft",
           "open:translate-y-0 open:opacity-100 starting:open:-translate-y-4 starting:open:opacity-0",
           "backdrop:bg-black/45 dark:backdrop:bg-black/65",
@@ -99,7 +98,7 @@ export function MobileMenu({
             <p aria-hidden="true" className="font-semibold text-muted-foreground">
               Menu
             </p>
-            <Button variant="ghost" size="icon" aria-label="Close menu" onClick={close}>
+            <Button variant="ghost" size="icon" aria-label="Close menu" popoverTarget={id} popoverTargetAction="hide">
               <X aria-hidden="true" className="size-5" />
             </Button>
           </div>
@@ -122,7 +121,7 @@ export function MobileMenu({
           </nav>
           {children}
         </div>
-      </dialog>
+      </div>
     </>
   );
 }

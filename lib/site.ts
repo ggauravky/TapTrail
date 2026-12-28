@@ -3,6 +3,6 @@ export const site = {
   name: "TapTrail",
   title: "TapTrail: free URL shortener with QR codes and click analytics",
   description:
-    "TapTrail is a free URL shortener. Make a short link or a QR code to print, and see the place, device and app your clicks come from.",
+    "TapTrail is a free URL shortener with QR codes and click analytics. Make, find and check short links on the website, or just ask Claude.",
   repo: "https://github.com/ggauravky/TapTrail",
 } as const;

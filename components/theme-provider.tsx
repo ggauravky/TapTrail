@@ -17,10 +17,14 @@ function BarColor() {
   return null;
 }
 
-/** Follows the system until a theme is chosen; the choice is kept in the browser. */
+/**
+ * Follows the system until a theme is chosen; the choice is kept in the browser.
+ * Without disableTransitionOnChange: it also restyles the whole page twice on every
+ * load, which held up early taps on slow phones. ThemeSwitch does it on a real change.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
-    <NextThemes attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <NextThemes attribute="class" defaultTheme="system" enableSystem>
       <BarColor />
       {children}
     </NextThemes>

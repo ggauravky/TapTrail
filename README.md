@@ -35,6 +35,7 @@ All screenshots use sample data.
 
 ## Guides
 
+- [Make short links by asking Claude: MCP setup](https://usetaptrail.vercel.app/docs/mcp)
 - [How to track QR code scans on posters](https://usetaptrail.vercel.app/docs/track-qr-code-scans)
 - [How to change a QR code link after printing](https://usetaptrail.vercel.app/docs/change-qr-code-link)
 - [Password-protected and expiring links](https://usetaptrail.vercel.app/docs/password-and-expiring-links)

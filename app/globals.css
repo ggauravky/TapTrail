@@ -173,9 +173,10 @@
   animation-duration: 220ms;
 }
 
-/* The page stays still behind the phone menu. */
-html:has(dialog:modal) {
-  overflow: hidden;
+.theme-change *,
+.theme-change ::before,
+.theme-change ::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

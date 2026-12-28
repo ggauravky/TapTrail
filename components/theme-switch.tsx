@@ -20,8 +20,20 @@ export function ThemeSwitch() {
 
   function choose(next: string) {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still || !document.startViewTransition) return setTheme(next);
-    document.startViewTransition(() => flushSync(() => setTheme(next)));
+    if (still) return setTheme(next);
+    // The page fades as one picture, so no element may fade alone as well.
+    const root = document.documentElement;
+    const change = () => {
+      root.classList.add("theme-change");
+      flushSync(() => setTheme(next));
+    };
+    const done = () => root.classList.remove("theme-change");
+    if (document.startViewTransition) {
+      void document.startViewTransition(change).finished.finally(done);
+    } else {
+      change();
+      setTimeout(done, 50);
+    }
   }
 
   // The browser's own popover: it closes with Escape or a tap beside it.

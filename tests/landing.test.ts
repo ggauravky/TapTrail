@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { CLAUDE_APP_TESTED, commandFor, PLACEHOLDER } from "@/lib/keys/connect";
+import { isTool } from "@/lib/mcp/tool-names";
+
+const read = (file: string) => readFileSync(file, "utf8");
+const pages = { landing: read("app/page.tsx") + read("components/landing-ask.tsx") + read("components/ask-demo.tsx"), guide: read("app/docs/mcp/page.tsx") };
+const server = read("lib/mcp/tools.ts");
+
+describe("what public pages say about assistants", () => {
+  it("shows a placeholder and never something that looks like a key", () => {
+    expect(commandFor("https://taptrail.test/api/mcp")).toContain(`Bearer ${PLACEHOLDER}`);
+    for (const text of Object.values(pages)) expect(text).not.toMatch(/tt_[0-9A-Za-z]{8}/);
+  });
+
+  it("names only apps that were tested", () => {
+    for (const text of Object.values(pages)) expect(text).not.toMatch(/ChatGPT|OpenAI|\bCursor\b|Gemini|Copilot/);
+    // The Claude app may be named only behind the switch.
+    if (!CLAUDE_APP_TESTED) expect(pages.guide).toContain("{CLAUDE_APP_TESTED ? (");
+  });
+
+  it("lists every tool in the guide, and no other", () => {
+    const registered = [...server.matchAll(/registerTool\(\s*"(\w+)"/g)].map(([, name]) => name);
+    const listed = [...pages.guide.matchAll(/<Tool key="t" name="(\w+)"/g)].map(([, name]) => name);
+    expect(registered.every(isTool)).toBe(true);
+    expect(listed.toSorted()).toEqual(registered.toSorted());
+  });
+
+  it("states the limits of the code", () => {
+    const limits = read("lib/security/rate-limit.ts");
+    expect(limits).toContain('mcp: [60, "1 m"]');
+    expect(limits).toContain('mcpDay: [100, "1 d"]');
+    expect(limits).toMatch(/createDay: \[200, "1 d"\]/);
+    expect(server).toContain("z.array(wish).min(1).max(10)");
+    expect(server).toContain("z.int().min(1).max(25).default(10)");
+  });
+
+  it("shows clicks in the example that add up", () => {
+    const week = /const WEEK = \[([\d, ]+)\]/.exec(pages.landing)?.[1].split(",").map(Number) ?? [];
+    expect(week).toHaveLength(7);
+    expect(week.reduce((sum, clicks) => sum + clicks, 0)).toBe(42);
+  });
+});

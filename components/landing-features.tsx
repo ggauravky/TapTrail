@@ -1,12 +1,9 @@
-import { CalendarClock, ImageIcon, Pencil, Power } from "lucide-react";
-import { LazyArt } from "@/components/lazy-art";
+import { CalendarClock, ImageIcon, KeyRound, MousePointerClick, Pencil, Power } from "lucide-react";
+import Link from "next/link";
 import { TrailChart } from "@/components/trail-chart";
 import { TrailMarker } from "@/components/trail-marker";
-import { templates, type Template } from "@/lib/posters/content";
+import type { Template } from "@/lib/posters/content";
 import { pageOf } from "@/lib/posters/scene";
-import { presets } from "@/lib/qr/design";
-import { drawQr } from "@/lib/qr/draw";
-import { toSvg } from "@/lib/qr/svg";
 import { cn } from "cn";
 
 const sample = [6, 9, 7, 12, 10, 4, 5, 11, 14, 13, 18, 9, 7, 15, 17, 21, 16, 12, 19, 24, 20].map((clicks, index) => ({
@@ -32,17 +29,14 @@ const Text = ({ title, children }: { title: string; children: React.ReactNode })
 export const posterRatio = (template: Template) =>
   pageOf(template).width / (pageOf(template).height / (template === "table" ? 2 : 1));
 
-/** A design as it comes out of the studio, with the texts of its template. */
-const Sheet = ({ template, target, className }: { template: Template; target: string; className?: string }) => (
-  <LazyArt
-    className={className}
-    target={target}
-    ratio={posterRatio(template)}
-    art={{ kind: "poster", template, content: templates[template].sample, label: `Sample: ${templates[template].name}` }}
-  />
-);
+const controls = [
+  { Icon: KeyRound, title: "Password", text: "Visitors enter it before the link opens." },
+  { Icon: CalendarClock, title: "End date", text: "The link stops by itself at the time you set." },
+  { Icon: MousePointerClick, title: "Click limit", text: "It stops after as many clicks as you allow." },
+];
 
-export function LandingFeatures({ target, images }: { target: string; images: boolean }) {
+/** `guide` is the page about passwords and end dates. */
+export function LandingFeatures({ images, guide }: { images: boolean; guide: string }) {
   return (
     <ul className="mt-10 grid gap-4 sm:mt-14 sm:gap-5 lg:grid-cols-12">
       <li className="contours flex min-w-0 flex-col justify-between gap-8 rounded-2xl bg-sign p-5 text-white sm:p-8 lg:col-span-5">
@@ -71,10 +65,6 @@ export function LandingFeatures({ target, images }: { target: string; images: bo
               <Power />
               Turn off
             </span>
-            <span>
-              <CalendarClock />
-              Set an end date
-            </span>
           </p>
         </div>
         {images ? (
@@ -93,8 +83,8 @@ export function LandingFeatures({ target, images }: { target: string; images: bo
           <TrailChart series={sample} className="h-40 sm:h-48" />
         </div>
         <div className="mt-7 grid gap-6 border-t pt-6 sm:grid-cols-2 sm:gap-8">
-          {parts.map(({ title, rows }) => (
-            <div key={title}>
+          {parts.map(({ title, rows }, index) => (
+            <div key={title} className={index > 0 ? "max-sm:hidden" : undefined}>
               <h4 className="font-semibold">{title}</h4>
               <ul className="mt-2 space-y-1">
                 {rows.map(([name, count]) => (
@@ -111,27 +101,28 @@ export function LandingFeatures({ target, images }: { target: string; images: bo
         <p className="mt-4 text-sm text-muted-foreground">Sample data</p>
       </li>
 
-      <li className="grid min-w-0 items-center gap-8 rounded-2xl border bg-card p-5 shadow-card sm:grid-cols-[1fr_auto] sm:p-8 lg:col-span-6">
-        <Text title="QR codes in your style">
-          Pick shapes and colours and add your logo. TapTrail reads every code back before you download it as PNG, SVG or
-          PDF.
-        </Text>
-        <div
-          role="img"
-          aria-label="QR code that opens TapTrail"
-          className="size-52 justify-self-center overflow-hidden rounded-xl border bg-white p-1.5 [&>svg]:size-full"
-          dangerouslySetInnerHTML={{ __html: toSvg(drawQr(target, presets[1].design), null) }}
-        />
-      </li>
-
-      <li className="grid min-w-0 items-center gap-8 overflow-hidden rounded-2xl bg-trail-tint p-5 sm:grid-cols-[1fr_auto] sm:p-8 lg:col-span-6">
-        <Text title="Posters ready to print">
-          Seven templates, from an A3 poster to stickers. Change the words, and download a PDF in real size.
-        </Text>
-        <div className="relative h-52 w-60 justify-self-center">
-          <Sheet template="flyer" target={target} className="absolute top-1 left-1 w-32 -rotate-6" />
-          <Sheet template="post" target={target} className="absolute top-4 right-0 w-36 rotate-3" />
+      <li className="grid min-w-0 gap-x-10 gap-y-6 rounded-2xl border bg-card p-5 shadow-card sm:p-8 lg:col-span-12 lg:grid-cols-[1.1fr_2fr]">
+        <div>
+          <h3 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Decide who gets in, and for how long</h3>
+          <Link
+            href={guide}
+            prefetch={false}
+            className="mt-2 inline-flex min-h-11 items-center rounded-sm text-lg font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+          >
+            What visitors see
+          </Link>
         </div>
+        <dl className="grid gap-6 sm:grid-cols-3">
+          {controls.map(({ Icon, title, text }) => (
+            <div key={title}>
+              <dt className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+                <Icon aria-hidden="true" className="size-6 shrink-0 text-trail" strokeWidth={2} />
+                {title}
+              </dt>
+              <dd className="mt-1.5 text-lg text-pretty text-muted-foreground">{text}</dd>
+            </div>
+          ))}
+        </dl>
       </li>
     </ul>
   );

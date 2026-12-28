@@ -1,1 +1,1 @@
-TapTrail: short links that show where clicks come from. A signpost counts clicks from Instagram, WhatsApp and a QR code.
+TapTrail: short links, just by asking your AI. A URL shortener with QR codes. The request “Shorten this” is answered by a signpost with a QR code.

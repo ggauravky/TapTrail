@@ -10,9 +10,9 @@ import { Wordmark } from "@/components/wordmark";
 import { site } from "@/lib/site";
 
 const sections = [
+  { href: "/#connect", label: "Ask your AI" },
   { href: "/#features", label: "Features" },
   { href: "/#qr", label: "QR codes" },
-  { href: "/#how", label: "How it works" },
   { href: "/#questions", label: "Questions" },
 ];
 

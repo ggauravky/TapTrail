@@ -11,13 +11,11 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
 import { createKey, revokeKey, type KeyState } from "@/lib/keys/actions";
+import { commandFor } from "@/lib/keys/connect";
 import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import type { KeyItem } from "@/lib/keys/queries";
 
 const card = "rounded-xl border bg-card p-5 shadow-card sm:p-6";
-
-const commandFor = (endpoint: string, key: string) =>
-  `claude mcp add --transport http --scope user taptrail ${endpoint} --header "Authorization: Bearer ${key}"`;
 
 function KeyMark() {
   return (
@@ -250,7 +248,7 @@ function ConnectApp({ endpoint }: { endpoint: string }) {
         </ol>
         <div className="mt-6 border-t pt-5">
           {app === "code" ? (
-            <CopyRow key="command" label="Command" text={commandFor(endpoint, "YOUR_KEY")} what="Command" />
+            <CopyRow key="command" label="Command" text={commandFor(endpoint)} what="Command" />
           ) : (
             <CopyRow key="address" label="Server address" text={endpoint} what="Address" />
           )}

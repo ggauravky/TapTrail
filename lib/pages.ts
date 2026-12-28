@@ -22,7 +22,15 @@ export type PublicPage = {
  * docs/seo.md says how to add one.
  */
 export const pages = {
-  home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2026-12-28" },
+  home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2026-12-29" },
+  mcp: {
+    path: "/docs/mcp",
+    kind: "guide",
+    title: "Make short links by asking Claude: MCP setup",
+    label: "Connect an AI assistant",
+    description: "Connect Claude Code to TapTrail with one command, then ask it to shorten links, make QR codes and count clicks. Setup, all tools, limits and fixes.",
+    changed: "2026-12-29",
+  },
   scans: {
     path: "/docs/track-qr-code-scans",
     kind: "guide",
@@ -77,7 +85,7 @@ export const pages = {
     label: "Privacy",
     title: "Privacy",
     description: "What TapTrail stores when someone opens a short link, who can see it, and what it never keeps.",
-    changed: "2026-12-28",
+    changed: "2026-12-29",
   },
   terms: {
     path: "/terms",
