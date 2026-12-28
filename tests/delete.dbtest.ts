@@ -26,6 +26,7 @@ vi.mock("@/lib/security/rate-limit", async (load) => ({
   ...(await load<typeof import("@/lib/security/rate-limit")>()),
   allowed: async (rule: string) => rule !== limit.blocked,
   usedUp: async () => false,
+  takeAll: async (rules: string[]) => rules.find((rule) => rule === limit.blocked) ?? null,
   forget: async () => {},
 }));
 vi.mock("@/lib/links/cache", async (load) => {

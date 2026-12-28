@@ -11,19 +11,23 @@ import { codeFrom } from "@/lib/reports/reasons";
 
 /** Reading links for AI assistants. Every query names the owner, which comes from the API key. */
 
-const select = {
+const plain = {
   id: true,
   code: true,
   destination: true,
   disabledAt: true,
   blockedAt: true,
-  owner: { select: { blockedAt: true, deletedAt: true } },
   expiresAt: true,
   clickLimit: true,
   passwordHash: true,
   tags: true,
   totalClicks: true,
   createdAt: true,
+} satisfies Prisma.LinkSelect;
+
+const select = {
+  ...plain,
+  owner: { select: { blockedAt: true, deletedAt: true } },
   image: { select: { title: true } },
 } satisfies Prisma.LinkSelect;
 
@@ -54,14 +58,20 @@ export function toView(row: Row, now = new Date()) {
   };
 }
 
-/** Links of this owner to the same address, newest first. */
-export const linksTo = (ownerId: string, destination: string): Promise<Row[]> =>
-  db().link.findMany({
-    where: { ownerId, destination, deletedAt: null },
+/**
+ * Links of this owner to the same address, newest first and with deleted ones.
+ * One query: the gate has just checked the account, and an image link leads to
+ * TapTrail itself, which nobody can shorten.
+ */
+export async function linksTo(ownerId: string, destination: string) {
+  const rows = await db().link.findMany({
+    where: { ownerId, destination },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 20,
-    select,
+    select: { ...plain, deletedAt: true, requestKey: true },
   });
+  return rows.map((row) => ({ ...row, owner: { blockedAt: null, deletedAt: null }, image: null }));
+}
 
 /** The code in "portfolio" or in "https://…/portfolio". */
 export const codeOf = (input: string) => codeFrom(input, env().NEXT_PUBLIC_APP_URL);

@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { Check, Copy, KeyRound } from "lucide-react";
+import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useBrowserCheck } from "@/components/browser-check";
 import { Field } from "@/components/field";
 import { LocalDate, LocalTime } from "@/components/local-time";
@@ -15,6 +15,17 @@ import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import type { KeyItem } from "@/lib/keys/queries";
 
 const card = "rounded-xl border bg-card p-5 shadow-card sm:p-6";
+
+const commandFor = (endpoint: string, key: string) =>
+  `claude mcp add --transport http --scope user taptrail ${endpoint} --header "Authorization: Bearer ${key}"`;
+
+function KeyMark() {
+  return (
+    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-primary">
+      <KeyRound aria-hidden="true" className="size-5" />
+    </span>
+  );
+}
 
 function CopyRow({ label, text, what }: { label: string; text: string; what: string }) {
   const [copied, copy] = useCopy(text, what);
@@ -37,19 +48,22 @@ function NewKey({ name, value, endpoint, done }: { name: string; value: string; 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
-    <section className={`${card} space-y-5`}>
-      <div>
-        <h2 ref={title} tabIndex={-1} className="text-xl font-bold outline-none">
-          Copy your key for “{name}” now
-        </h2>
-        <p className="mt-1 text-pretty text-muted-foreground">
-          TapTrail shows it only this once. Anyone who has it can use your links, so treat it like a password.
-        </p>
+    <section className={`${card} space-y-5 border-primary`}>
+      <div className="flex gap-4">
+        <KeyMark />
+        <div className="min-w-0">
+          <h2 ref={title} tabIndex={-1} className="text-xl font-bold outline-none">
+            Copy your key for “{name}” now
+          </h2>
+          <p className="mt-1 text-pretty text-muted-foreground">
+            TapTrail shows it only this once. Anyone who has it can use your links, so treat it like a password.
+          </p>
+        </div>
       </div>
       <CopyRow label="API key" text={value} what="Key" />
       <CopyRow
         label="Command for Claude Code"
-        text={`claude mcp add --transport http --scope user taptrail ${endpoint} --header "Authorization: Bearer ${value}"`}
+        text={commandFor(endpoint, value)}
         what="Command"
       />
       <Button size="lg" onClick={done} className="w-full sm:w-auto">
@@ -135,23 +149,35 @@ function KeyList({ keys }: { keys: KeyItem[] }) {
   const [revoking, setRevoking] = useState<KeyItem | null>(null);
   return (
     <section>
-      <h2 className="text-xl font-bold">
-        Your keys <span className="font-normal text-muted-foreground">{keys.length} of {KEYS_MAX}</span>
-      </h2>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-bold">Your keys</h2>
+        <p className="text-muted-foreground tabular-nums">
+          {keys.length} of {KEYS_MAX}
+        </p>
+      </div>
       <ul className="mt-3 divide-y rounded-xl border bg-card shadow-card">
         {keys.map((item) => (
-          <li key={item.id} className="flex items-center gap-4 px-5 py-4">
+          <li key={item.id} className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5">
+            <KeyMark />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{item.name}</p>
               <p className="text-sm text-muted-foreground">
-                Ends in <code>{item.ending}</code>. Made <LocalDate iso={item.createdAt} />.{" "}
-                {item.lastUsedAt ? (
-                  <>
-                    Last used <LocalTime iso={item.lastUsedAt} />.
-                  </>
-                ) : (
-                  "Not used yet."
-                )}
+                <span className="sr-only">Ends in </span>
+                <code>
+                  <span aria-hidden="true">tt_…</span>
+                  {item.ending}
+                </code>
+                <span className="block sm:ml-3 sm:inline">
+                  {item.lastUsedAt ? (
+                    <>
+                      Last used <LocalTime iso={item.lastUsedAt} />
+                    </>
+                  ) : (
+                    <>
+                      Made <LocalDate iso={item.createdAt} />, not used yet
+                    </>
+                  )}
+                </span>
               </p>
             </div>
             <Button variant="outline" onClick={() => setRevoking(item)} aria-label={`Revoke ${item.name}`}>
@@ -161,6 +187,100 @@ function KeyList({ keys }: { keys: KeyItem[] }) {
         ))}
       </ul>
       <RevokeDialog item={revoking} close={() => setRevoking(null)} />
+    </section>
+  );
+}
+
+const apps = [
+  { id: "code", label: "Claude Code" },
+  { id: "app", label: "Claude app" },
+  { id: "other", label: "Other apps" },
+] as const;
+
+const steps: Record<(typeof apps)[number]["id"], ReactNode[]> = {
+  code: [
+    "Make a key above. The command that comes with it already holds the key.",
+    "Run that command in your terminal. If you saved only the key, put it into the command below.",
+    <>
+      Start Claude Code and type <code>/mcp</code> to see that TapTrail is connected.
+    </>,
+  ],
+  app: [
+    "Make a key above and copy it.",
+    "Open Connectors, select Add, then “Add custom connector”, and enter the address below.",
+    "For the sign-in choose “API key”, enter your key and send it as “Authorization: Bearer”.",
+  ],
+  other: [
+    "Make a key above and copy it.",
+    "Add a remote MCP server with the address below. The app must be able to send an Authorization header.",
+    "Set that header to “Bearer”, a space and your key.",
+  ],
+};
+
+function ConnectApp({ endpoint }: { endpoint: string }) {
+  const [app, setApp] = useState<(typeof apps)[number]["id"]>("code");
+  return (
+    <section>
+      <h2 className="text-xl font-bold">Connect an app</h2>
+      <div className={`${card} mt-3`}>
+        <fieldset className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+          <legend className="sr-only">Your app</legend>
+          {apps.map(({ id, label }) => (
+            <label
+              key={id}
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-1 pt-[0.15em] text-center text-sm font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:text-base"
+            >
+              <input type="radio" name="app" checked={app === id} onChange={() => setApp(id)} className="sr-only" />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        <ol className="mt-6 space-y-4">
+          {steps[app].map((step, index) => (
+            <li key={index} className="flex gap-3">
+              <span
+                aria-hidden="true"
+                className="grid size-7 shrink-0 place-items-center rounded-full bg-trail-tint pt-[0.1em] text-sm font-bold text-primary"
+              >
+                {index + 1}
+              </span>
+              <span className="max-w-[62ch] min-w-0 pt-0.5 text-pretty">{step}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6 border-t pt-5">
+          {app === "code" ? (
+            <CopyRow key="command" label="Command" text={commandFor(endpoint, "YOUR_KEY")} what="Command" />
+          ) : (
+            <CopyRow key="address" label="Server address" text={endpoint} what="Address" />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const examples = [
+  "Shorten this link, it’s my portfolio",
+  "How many clicks did my portfolio link get this week?",
+  "Make a QR code for my menu link",
+  "Turn off my old event link",
+];
+
+function Examples() {
+  return (
+    <section>
+      <h2 className="text-xl font-bold">What you can ask</h2>
+      <p className="mt-1 text-pretty text-muted-foreground">
+        Write as you normally would. An assistant can make links and turn them on or off, but it cannot delete them.
+      </p>
+      <ul className="mt-3 grid gap-x-8 sm:grid-cols-2">
+        {examples.map((text) => (
+          <li key={text} className="border-t py-3 text-pretty">
+            “{text}”
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -175,7 +295,7 @@ export function ApiKeys({ keys, endpoint }: { keys: KeyItem[]; endpoint: string 
   const fresh = state.key && state.at !== saved ? state.key : null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {fresh ? (
         <NewKey name={state.name ?? ""} value={fresh} endpoint={endpoint} done={() => setSaved(state.at)} />
       ) : keys.length < KEYS_MAX ? (
@@ -184,22 +304,8 @@ export function ApiKeys({ keys, endpoint }: { keys: KeyItem[]; endpoint: string 
         <p className={card}>You have {KEYS_MAX} keys, which is the limit. Revoke one to make another.</p>
       )}
       {keys.length > 0 ? <KeyList keys={keys} /> : null}
-      <section className="max-w-[68ch]">
-        <h2 className="text-xl font-bold">Connect an app</h2>
-        <div className="mt-3 space-y-4 text-pretty">
-          <p>
-            <strong>Claude Code:</strong> make a key, then run the command that comes with it.
-          </p>
-          <p>
-            <strong>Claude app:</strong> open Connectors, select Add, then “Add custom connector”, and enter the address
-            below. For the sign-in choose “API key”, enter your key and send it as “Authorization: Bearer”.
-          </p>
-          <p>
-            <strong>Other apps:</strong> any app that can use a remote MCP server with an Authorization header works.
-          </p>
-          <CopyRow label="Server address" text={endpoint} what="Address" />
-        </div>
-      </section>
+      <ConnectApp endpoint={endpoint} />
+      <Examples />
     </div>
   );
 }

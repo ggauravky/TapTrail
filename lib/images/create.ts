@@ -7,7 +7,7 @@ import { destroyImage, ImageError, IMAGES_DOWN, publicIdFor, uploadImage } from 
 import { inspectImage } from "@/lib/images/inspect";
 import { IMAGE_BYTES, IMAGES_PER_USER, TITLE_MAX } from "@/lib/images/limits";
 import type { FormState } from "@/lib/links/actions";
-import { clearCache } from "@/lib/links/cache";
+import { updateCache } from "@/lib/links/cache";
 import { checkAlias } from "@/lib/links/code";
 import {
   checkAccount,
@@ -110,7 +110,7 @@ export async function createImageLink(userId: string, data: FormData): Promise<I
     if (!link) return { errors: { alias: TAKEN } };
     // Another request with the same key was faster, and its link has its own file.
     if ((await db().linkImage.count({ where: { id, linkId: link.id } })) > 0) loose = null;
-    await clearCache(link.code);
+    await updateCache([link.code], false);
     return { ok: true, id: link.id };
   } catch (error) {
     await reportError("Create image link", error);

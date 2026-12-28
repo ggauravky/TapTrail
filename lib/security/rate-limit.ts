@@ -1,5 +1,6 @@
 import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
+import { reportError } from "@/lib/errors";
 import { redis, redisKey } from "@/lib/redis";
 
 const rules = {
@@ -52,7 +53,10 @@ const clicks = () => Ratelimit.tokenBucket(1, "1 s", CLICK_BURST);
 
 const limiters = new Map<string, Ratelimit>();
 
-type Rule = keyof typeof rules | "click";
+export type Rule = keyof typeof rules | "click";
+
+/** Uses of these may be given back, so the library must not remember a "no" until the window ends. */
+const returnable = new Set<Rule>(["createMinute", "createDay", "mcpDay"]);
 
 function limiter(rule: Rule): Ratelimit {
   let found = limiters.get(rule);
@@ -63,6 +67,7 @@ function limiter(rule: Rule): Ratelimit {
       // The old "click" keys hold another shape, so this limit has its own name.
       prefix: redisKey(`limit:${rule === "click" ? "burst" : rule}`),
       analytics: false,
+      ...(returnable.has(rule) && { ephemeralCache: false as const }),
     });
     limiters.set(rule, found);
   }
@@ -77,6 +82,32 @@ export async function usedUp(rule: Rule, key: string): Promise<boolean> {
 /** Throws when Redis is unreachable; each caller decides what that means. */
 export async function allowed(rule: Rule, key: string): Promise<boolean> {
   return (await limiter(rule).limit(key)).success;
+}
+
+/**
+ * Takes one use of every rule, or of none: a "no" from one of them must not use
+ * up the others. Returns the rule that said no, or null.
+ */
+export async function takeAll<R extends Rule>(wanted: readonly R[], key: string): Promise<R | null> {
+  const answers = await Promise.allSettled(wanted.map((rule) => allowed(rule, key)));
+  const taken = wanted.filter((_, index) => {
+    const answer = answers[index];
+    return answer.status === "fulfilled" && answer.value;
+  });
+  if (taken.length === wanted.length) return null;
+  await giveBack(taken, key);
+  const failed = answers.find((answer) => answer.status === "rejected");
+  if (failed) throw failed.reason;
+  return wanted.find((rule) => !taken.includes(rule)) ?? null;
+}
+
+/** For uses that led to nothing. */
+export async function giveBack(taken: readonly Rule[], key: string): Promise<void> {
+  try {
+    await Promise.all(taken.map((rule) => limiter(rule).limit(key, { rate: -1 })));
+  } catch (error) {
+    await reportError("Give back limit", error);
+  }
 }
 
 export async function forget(rule: Rule, key: string): Promise<void> {

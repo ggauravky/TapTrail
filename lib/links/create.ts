@@ -3,7 +3,7 @@ import type { FormState } from "@/lib/links/actions";
 import { db } from "@/lib/db";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { isReserved, randomCode } from "@/lib/links/code";
-import { allowed } from "@/lib/security/rate-limit";
+import { allowed, takeAll } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 
 /** What the two ways to make a link share: an address, and an image. */
@@ -46,30 +46,36 @@ export async function findSubmitted(ownerId: string, requestKey?: string | null)
   });
 }
 
-/** Returns null when the name is taken. */
+/** Returns null when the name is taken. "earlier" marks a link that the same request had already made. */
 export async function insertLink(link: NewLink, alias: string | null) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = alias ?? randomCode();
     if (!alias && isReserved(code)) continue;
     try {
-      return await db().link.create({
+      const made = await db().link.create({
         data: { ...link, code, isCustom: alias !== null },
         select: { id: true, code: true },
       });
+      return { ...made, earlier: false };
     } catch (error) {
       if (!isDuplicate(error)) throw error;
       // Either the same form arrived twice at once, or the name is taken.
       const submitted = await findSubmitted(link.ownerId, link.requestKey);
-      if (submitted || alias) return submitted;
+      if (submitted) return { id: submitted.id, code: submitted.code, earlier: true };
+      if (alias) return null;
     }
   }
   throw new Error("No free random code after five tries");
 }
 
+export const speedMessages = {
+  createMinute: TOO_FAST,
+  createDay: "You reached today’s limit of 200 new links.",
+};
+
 export async function checkSpeed(userId: string): Promise<FormState | null> {
-  const [minute, day] = await Promise.all([allowed("createMinute", userId), allowed("createDay", userId)]);
-  if (!minute) return { message: TOO_FAST };
-  return day ? null : { message: "You reached today’s limit of 200 new links." };
+  const refused = await takeAll(["createMinute", "createDay"], userId);
+  return refused && { message: speedMessages[refused] };
 }
 
 export async function checkAccount(userId: string): Promise<FormState | null> {

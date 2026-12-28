@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { FormState } from "@/lib/links/actions";
-import { clearCache } from "@/lib/links/cache";
+import { updateCache } from "@/lib/links/cache";
 import { BLOCKED_USER, DELETED_USER, OFFLINE, TOO_FAST } from "@/lib/links/create";
 import type { getOwnLink } from "@/lib/links/queries";
 import { allowed } from "@/lib/security/rate-limit";
@@ -43,7 +43,7 @@ export async function changeLink(
       });
       if (next.report && count > 0) await tx.report.create({ data: next.report });
     });
-    const cleared = await clearCache(link.code);
+    const cleared = await updateCache([link.code], false);
     return { ok: true, message: cleared ? done : SLOW_CACHE, at: Date.now() };
   } catch (error) {
     await reportError("Change link", error);

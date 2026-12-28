@@ -6,7 +6,7 @@ import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
-import { clearCache, updateCache } from "@/lib/links/cache";
+import { updateCache } from "@/lib/links/cache";
 import { changeLink, SLOW_CACHE, type Change, type OwnLink } from "@/lib/links/change";
 import { BLOCKED_PLACE, checkLookalike, checkPlace, checkThreat, readDestination } from "@/lib/links/checks";
 import { checkAlias } from "@/lib/links/code";
@@ -106,7 +106,7 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   if (!link) return fail({ errors: { alias: TAKEN } });
 
   // An earlier visit to this code may have cached "no such link".
-  await clearCache(link.code);
+  await updateCache([link.code], false);
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/links/${link.id}`);
 }

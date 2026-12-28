@@ -14,8 +14,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id }));
 vi.mock("@/lib/security/turnstile", () => ({ verifyTurnstile: async () => true }));
-vi.mock("@/lib/security/rate-limit", () => ({ allowed: async () => true, usedUp: async () => false, forget: async () => {} }));
-vi.mock("@/lib/links/cache", () => ({ clearCache: async () => true }));
+vi.mock("@/lib/security/rate-limit", () => ({ allowed: async () => true, usedUp: async () => false, takeAll: async () => null, forget: async () => {} }));
+vi.mock("@/lib/links/cache", () => ({ updateCache: async () => true }));
 vi.mock("@/lib/security/safe-browsing", () => ({
   findThreat: async (address: string) => {
     google.asked.push(address);

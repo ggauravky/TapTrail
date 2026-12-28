@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const limits = vi.hoisted(() => ({ blocked: new Set<string>(), down: false }));
-const google = vi.hoisted(() => ({ threat: null as string | null }));
+const limits = vi.hoisted(() => ({ blocked: new Set<string>(), late: false, down: false, used: 0, cacheDown: false }));
+const google = vi.hoisted(() => ({ threat: null as string | null, slow: 0, asked: 0 }));
 const background = vi.hoisted((): Promise<unknown>[] => []);
 const cleared = vi.hoisted((): string[] => []);
 const reported = vi.hoisted((): unknown[] => []);
@@ -11,13 +11,30 @@ vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void ba
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUserId: async () => "nobody" }));
 vi.mock("@/lib/errors", () => ({ reportError: async (...args: unknown[]) => void reported.push(args) }));
-vi.mock("@/lib/links/cache", () => ({ clearCache: async (code: string) => (cleared.push(code), true) }));
-vi.mock("@/lib/security/safe-browsing", () => ({ findThreat: async () => google.threat }));
+vi.mock("@/lib/links/cache", () => ({
+  updateCache: async (codes: string[]) => (cleared.push(...codes), !limits.cacheDown),
+  clearCacheLater: (code: string) => void cleared.push(code),
+}));
+vi.mock("@/lib/security/safe-browsing", () => ({
+  findThreat: async () => {
+    google.asked++;
+    await new Promise((resolve) => setTimeout(resolve, google.slow));
+    return google.threat;
+  },
+}));
 vi.mock("@/lib/security/rate-limit", () => ({
   allowed: async (rule: string) => {
     if (limits.down) throw new Error("Redis is down at 10.0.0.1");
     return !limits.blocked.has(rule);
   },
+  // "late" is a limit that runs out between the first look and the taking.
+  usedUp: async (rule: string) => limits.blocked.has(rule) && !limits.late,
+  takeAll: async (rules: string[]) => {
+    const refused = rules.find((rule) => limits.blocked.has(rule)) ?? null;
+    if (!refused) limits.used++;
+    return refused;
+  },
+  giveBack: async () => void limits.used--,
 }));
 
 import { db } from "@/lib/db";
@@ -75,8 +92,8 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   limits.blocked.clear();
-  limits.down = false;
-  google.threat = null;
+  Object.assign(limits, { down: false, late: false, used: 0, cacheDown: false });
+  Object.assign(google, { threat: null, slow: 0, asked: 0 });
   reported.length = 0;
 });
 afterAll(async () => {
@@ -240,6 +257,91 @@ describe("shorten_link", () => {
       expect((await shorten([{ url: site("limit") }]))[0]).toMatchObject({ result: "already existed", name: made.name });
     }
     expect(await countTo(site("limit-new"))).toBe(0);
+    // Whoever is over a limit cannot use up our share of Google's checks.
+    expect(google.asked).toBe(1);
+  });
+
+  it("saves nothing until every check has said yes, however slow", async () => {
+    google.slow = 300;
+    limits.late = true;
+    limits.blocked = new Set(["createMinute"]);
+    expect((await shorten([{ url: site("order") }]))[0].result).toBe("failed");
+    limits.blocked.clear();
+    google.threat = "MALWARE";
+    expect((await shorten([{ url: site("order") }]))[0].result).toBe("failed");
+    expect(await countTo(site("order"))).toBe(0);
+  });
+
+  it("makes one link when the same request arrives several times at once", async () => {
+    google.slow = 200;
+    const wish = { url: site("race"), suggested_name: `${run}-race` };
+    const answers = (await Promise.all(Array.from({ length: 6 }, () => shorten([wish])))).flat();
+    expect(await countTo(site("race"))).toBe(1);
+    expect(answers.filter(({ result }) => result === "created")).toHaveLength(1);
+    expect(answers.filter(({ result }) => result === "already existed")).toHaveLength(5);
+    expect(new Set(answers.map(({ name }) => name)).size).toBe(1);
+    expect(limits.used).toBe(1);
+  });
+
+  it("makes one link when two different names are suggested at once", async () => {
+    google.slow = 200;
+    await Promise.all([shorten([{ url: site("race-2") }]), shorten([{ url: site("race-2"), suggested_name: `${run}-r2` }])]);
+    expect(await countTo(site("race-2"))).toBe(1);
+  });
+
+  it("gives a chosen name to one of two requests at once, and counts one", async () => {
+    google.slow = 200;
+    const name = `${run}-chosen`;
+    const both = (await Promise.all([1, 2].map((n) => shorten([{ url: site(`chosen-${n}`), exact_name: name }])))).flat();
+    expect(both.map(({ result }) => result).sort()).toEqual(["created", "failed"]);
+    expect(limits.used).toBe(1);
+  });
+
+  it("takes a request for one more link that is sent again as a retry", async () => {
+    await shorten([{ url: site("again") }]);
+    const wish = { url: site("again"), new_link: true };
+    const [second] = await shorten([wish]);
+    const [retry] = await shorten([wish]);
+    expect(retry).toMatchObject({ result: "already existed", name: second.name });
+    expect(retry.note).toContain("another name");
+    expect((await shorten([{ ...wish, suggested_name: `${run}-more` }]))[0].result).toBe("created");
+    // Two in one message are wanted, and a retry of that message finds both.
+    const twice = [{ ...wish, suggested_name: `${run}-pair` }, { ...wish, suggested_name: `${run}-pair` }];
+    const pair = await shorten(twice);
+    expect(pair.map(({ result }) => result)).toEqual(["created", "created"]);
+    expect((await shorten(twice)).map(({ name }) => name)).toEqual(pair.map(({ name }) => name));
+    // Later, the same words mean one more link again.
+    await db().link.updateMany({ where: { ownerId: OWNER, destination: site("again") }, data: { createdAt: new Date(Date.now() - 5 * 60_000) } });
+    expect((await shorten([wish]))[0].result).toBe("created");
+  });
+
+  it("makes a new link after the old one was deleted or now leads elsewhere", async () => {
+    const [first] = await shorten([{ url: site("moved") }]);
+    await db().link.updateMany({ where: { code: first.name }, data: { deletedAt: new Date() } });
+    const [second] = await shorten([{ url: site("moved") }]);
+    expect(second.result).toBe("created");
+    const [third] = await shorten([{ url: site("moved-2") }]);
+    await db().link.updateMany({ where: { code: third.name }, data: { destination: site("elsewhere") } });
+    expect((await shorten([{ url: site("moved-2") }]))[0]).toMatchObject({ result: "created", destination: site("moved-2") });
+  });
+
+  it("uses up no limit when it makes nothing, except for an address Google lists", async () => {
+    await shorten([{ url: site("free"), exact_name: `${run}-free` }]);
+    limits.used = 0;
+    await shorten([{ url: site("free") }]);
+    await shorten([{ url: site("free-2"), exact_name: `${run}-free` }]);
+    await shorten([{ url: "https://paypa1.com/login" }]);
+    expect(limits.used).toBe(0);
+    google.threat = "MALWARE";
+    await shorten([{ url: site("free-3") }]);
+    expect(limits.used).toBe(1);
+  });
+
+  it("says so when the cache could not be cleared", async () => {
+    limits.cacheDown = true;
+    const [made] = await shorten([{ url: site("cache"), suggested_name: `${run}-cache` }]);
+    expect(made.result).toBe("created");
+    expect(made.note).toContain("up to a minute");
   });
 });
 

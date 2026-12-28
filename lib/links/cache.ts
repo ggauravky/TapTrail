@@ -49,6 +49,14 @@ export async function clearCache(...codes: string[]): Promise<boolean> {
   }
 }
 
+/**
+ * For a new random code, which nobody could know or visit before. The answer
+ * does not wait for it; the clearing still runs, in case someone guessed the code.
+ */
+export function clearCacheLater(code: string): void {
+  after(() => updateCache([code], false));
+}
+
 const BATCH = 500;
 
 async function removeKeys(codes: string[]): Promise<void> {

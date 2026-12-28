@@ -20,6 +20,7 @@ vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id }));
 vi.mock("@/lib/security/turnstile", () => ({ verifyTurnstile: async () => true }));
 vi.mock("@/lib/security/rate-limit", () => ({
   allowed: async (rule: string) => rule !== limit.blocked,
+  takeAll: async (rules: string[]) => rules.find((rule) => rule === limit.blocked) ?? null,
   forget: async () => {},
 }));
 vi.mock("@clerk/nextjs/server", () => {
