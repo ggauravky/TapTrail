@@ -12,6 +12,7 @@ Nothing here is done yet. Until you finish step 6, TapTrail keeps running on `us
 | Printed QR codes | Keep working, for the same reason |
 | New short links and QR codes | Use the new domain. The dashboard shows old links with the new domain too. Both addresses open the same link |
 | Clicks and totals | Stay as they are, and both addresses count together |
+| Search results | Old pages pass on to the new domain with a lasting redirect. Expect ups and downs for some weeks |
 | Other pages at the old address | Lead to the same page on the new domain, because sign-in only works there |
 | Everyone who is signed in | Is signed out once |
 | **Accounts** | **Do not move by themselves.** A Clerk production instance starts empty, and gives every imported person a new ID. Without step 5, people sign in to an empty dashboard |
@@ -22,10 +23,11 @@ Never remove `usetaptrail.vercel.app` from the Vercel project or rename the proj
 
 | Place | What it is for |
 | --- | --- |
-| `NEXT_PUBLIC_APP_URL` in Vercel | Short links, QR codes, share cards, the browser check of forms, and spotting links to TapTrail itself |
+| `NEXT_PUBLIC_APP_URL` in Vercel | Canonical addresses, the sitemap, robots.txt, short links, QR codes, share cards, the browser check of forms, and spotting links to TapTrail itself |
 | `lib/links/own-hosts.ts` | The list of former addresses. `usetaptrail.vercel.app` is in it already |
 | Clerk | Domain, keys, Google sign-in and webhook |
 | Cloudflare Turnstile | The hostnames the widget may run on |
+| Google Search Console, Bing Webmaster Tools | One property for each address |
 | Google Cloud | The redirect address for Google sign-in |
 | `README.md`, the About box on GitHub | Links to the live site |
 
@@ -95,6 +97,26 @@ Development uses Google keys shared by Clerk. Production needs your own. Follow 
 - Sentry shows no new errors.
 
 Then change the live address in `README.md` and in the About box on GitHub.
+
+### 8. Tell the search engines
+
+Do this on the day of the switch, once step 7 is fine.
+
+**Before step 6**, prove to Google that the old address is yours in a way that survives the move. The code in the page does not: the old home page now leads away. In Search Console, open the property `https://usetaptrail.vercel.app/`, then **Settings > Ownership verification > HTML file**, put the file in `public/` and deploy. Leave it there for good. Such files are still answered at the old address.
+
+1. In [Search Console](https://search.google.com/search-console), add `example.com` as a **Domain** property. It is proved with a DNS record, so it needs no new build.
+2. Submit `https://example.com/sitemap.xml` there.
+3. Check that an old page answers with `308` and leads to the same page on the new domain:
+
+   ```
+   curl -I https://usetaptrail.vercel.app/privacy
+   ```
+
+4. In the **old** property, open **Settings > Change of address** and choose the new one. Google asks you to keep the redirects [for at least 1 year](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes). Here they stay forever, because the old address is never removed.
+5. In [Bing Webmaster Tools](https://www.bing.com/webmasters), add the new address and import it from Search Console, then submit the same sitemap.
+6. Look at **Pages** in both Search Console properties once a week. The old one should go down while the new one goes up.
+
+Short links do not move and are not in search results at either address. Browsers forget the lasting redirect after an hour, so going back stays possible. Search engines need longer: do not switch back and forth.
 
 ### Go back
 

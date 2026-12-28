@@ -69,6 +69,7 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
    | `SAFE_BROWSING_API_KEY` | Optional. Google Cloud: a key for the Safe Browsing API, see [Unsafe addresses](#unsafe-addresses) |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
+   | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. The codes from Google Search Console and Bing Webmaster Tools that prove the site is yours. Set them in Vercel, then deploy again |
    | `CRON_SECRET` | Only in Vercel. Any random text of 32 characters or more, see [Daily check](#daily-check) |
    | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent |
    | `SENTRY_AUTH_TOKEN` | Optional, only in Vercel. Uploads source maps, so errors point to the real code |

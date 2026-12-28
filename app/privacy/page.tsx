@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { inlineLink, Section, TextPage } from "@/components/text-page";
+import { pageMetadata, pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-  description: "What TapTrail stores, who can see it, and what it never keeps.",
-};
+export const metadata: Metadata = pageMetadata(pages.privacy);
 
 export default function PrivacyPage() {
   return (
-    <TextPage title="Privacy" changed="December 26, 2026">
+    <TextPage page={pages.privacy} changed="December 26, 2026">
       <Section title="When you open a short link">
         <p>TapTrail sets no cookies on short links. For each visit it stores:</p>
         <ul>

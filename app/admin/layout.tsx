@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/components/auth-provider";
 import { AdminHeader } from "@/components/site-header";
 import { Toaster } from "@/components/toaster";
+import { hiddenPage } from "@/lib/pages";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s | TapTrail admin" },
-  robots: { index: false, follow: false },
+  ...hiddenPage,
 };
 
 /** Holds no data. proxy.ts and every page check for an admin themselves. */

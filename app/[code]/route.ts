@@ -16,7 +16,11 @@ import { passwordMatches } from "@/lib/security/password";
 import { allowed, forget } from "@/lib/security/rate-limit";
 import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 
-const NO_STORE = "private, no-store";
+/**
+ * On every reply. Search engines may show the address of a temporary redirect
+ * itself, and a short link belongs to its owner, not in search results.
+ */
+const COMMON = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 /** Pressing a button twice within this time is one visit. */
 const SAME_VISIT_MS = 60_000;
 
@@ -25,7 +29,7 @@ function page(status: number, title: string, text: string, form?: VisitorForm): 
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": NO_STORE,
+      ...COMMON,
       ...(status === 429 && { "Retry-After": form ? "600" : "60" }),
     },
   });
@@ -47,7 +51,7 @@ const noPreload = () => page(503, "Open the link again", "Your browser asked for
 
 /** 303 after a form, so the browser follows with a GET and leaves the password behind. */
 const leadTo = (url: string, status: 302 | 303) =>
-  new Response(null, { status, headers: { Location: url, "Cache-Control": NO_STORE } });
+  new Response(null, { status, headers: { Location: url, ...COMMON } });
 
 function askPassword({ referrerHost: from, visitId }: ClickInput, error?: string, status = error ? 403 : 200) {
   return page(status, "This link is locked", "Enter the password you were given for it.", {

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { appUrl } from "@/lib/app-url";
 
 const schema = z.object({
   NEXT_PUBLIC_APP_URL: z.url({ protocol: /^https?$/ }),
@@ -17,14 +18,6 @@ const schema = z.object({
 });
 
 let cached: z.infer<typeof schema> | undefined;
-
-/** A preview answers on its own address, so its short links must use it too. */
-function appUrl(): string | undefined {
-  const host = process.env.VERCEL_BRANCH_URL ?? process.env.VERCEL_URL;
-  return process.env.VERCEL_ENV === "preview" && host
-    ? `https://${host}`
-    : process.env.NEXT_PUBLIC_APP_URL;
-}
 
 /** Server settings, checked on first use so a build needs no secrets. */
 export function env() {

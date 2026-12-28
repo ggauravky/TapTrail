@@ -3,26 +3,36 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { preload } from "react-dom";
+import { JsonLd } from "@/components/json-ld";
 import { LandingFeatures, posterRatio } from "@/components/landing-features";
 import { LandingHeader } from "@/components/landing-header";
 import { LandingTrust } from "@/components/landing-trust";
 import { LiveDemo } from "@/components/live-demo";
 import { QrShowcase } from "@/components/qr-showcase";
+import { SiteFooter } from "@/components/site-footer";
 import { TrailMarker } from "@/components/trail-marker";
 import { buttonVariants } from "@/components/ui/button";
 import { UseCases } from "@/components/use-cases";
 import { Visitor } from "@/components/visitor";
-import { Wordmark } from "@/components/wordmark";
+import { siteUrl } from "@/lib/app-url";
 import { IMAGES_PER_USER, imagesOn } from "@/lib/images/limits";
+import { absolute, pageMetadata, pages } from "@/lib/pages";
 import { templates, TEMPLATES, type Template } from "@/lib/posters/content";
 import { presets } from "@/lib/qr/design";
 import { cornerSample, dotSample } from "@/lib/qr/draw";
 import { site } from "@/lib/site";
 import { cn } from "cn";
 
-export const metadata: Metadata = { alternates: { canonical: "/" } };
+export const metadata: Metadata = {
+  ...pageMetadata(pages.home),
+  // Read when the site is built. Search engines only look at the home page for them.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+  },
+};
 
-const address = new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000");
+const address = siteUrl();
 // Shown only when they work. Both keys are read when the site is built.
 const images = imagesOn();
 const checked = Boolean(process.env.SAFE_BROWSING_API_KEY);
@@ -174,20 +184,25 @@ const questions: [string, React.ReactNode][] = [
   ],
 ];
 
-const footer = [
-  ["/privacy", "Privacy"],
-  ["/terms", "Terms of use"],
-  ["/report", "Report a link"],
-  [`${site.repo}/issues`, "Report a problem"],
-  [site.repo, "GitHub"],
-];
-
 export default function Home() {
   // The pattern on the first sign. Without this the browser finds it only after the styles.
   preload("/contours.svg", { as: "image", fetchPriority: "high" });
   // Each section starts on its own, so a slow phone can answer a tap in between.
   return (
     <>
+      <JsonLd
+        data={[
+          { "@type": "WebSite", "@id": absolute("/#website"), name: site.name, url: absolute("/"), publisher: { "@id": absolute("/#organization") } },
+          {
+            "@type": "Organization",
+            "@id": absolute("/#organization"),
+            name: site.name,
+            url: absolute("/"),
+            logo: absolute("/icon-512.png"),
+            sameAs: [site.repo],
+          },
+        ]}
+      />
       <LandingHeader />
       <main id="main" className="flex-1">
         <Suspense>
@@ -314,28 +329,7 @@ export default function Home() {
         </Suspense>
       </main>
 
-      <footer className="border-t bg-card">
-        <div className={cn(wrap, "flex flex-col gap-x-10 gap-y-4 py-8 lg:flex-row lg:items-center lg:justify-between")}>
-          <div className="flex flex-wrap items-center gap-x-4">
-            <Wordmark />
-            <p className="pt-[0.2em] text-muted-foreground">Short links with honest click counts</p>
-          </div>
-          <nav aria-label="Footer">
-            <ul className="flex flex-wrap gap-x-6">
-              {footer.map(([href, label]) => (
-                <li key={href}>
-                  <a
-                    href={href}
-                    className="inline-flex min-h-11 items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/60"
-                  >
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

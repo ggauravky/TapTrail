@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { inlineLink } from "@/components/text-page";
+import { hiddenPage } from "@/lib/pages";
 
-export const metadata: Metadata = { title: "Sign up" };
+export const metadata: Metadata = { title: "Sign up", ...hiddenPage };
 
 export default function SignUpPage() {
   return (

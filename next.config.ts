@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
           key: "Content-Security-Policy",
           value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
         },
+        // Vercel says this on its own preview addresses, but not on a custom domain for one.
+        ...(process.env.VERCEL_ENV === "preview" ? [{ key: "X-Robots-Tag", value: "noindex" }] : []),
       ],
     },
   ],

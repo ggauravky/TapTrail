@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Overpass } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { siteUrl } from "@/lib/app-url";
 import { site } from "@/lib/site";
 import "./globals.css";
 
 const overpass = Overpass({ subsets: ["latin"], variable: "--font-overpass" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  metadataBase: siteUrl(),
   applicationName: site.name,
   title: { default: site.title, template: "%s | TapTrail" },
   description: site.description,

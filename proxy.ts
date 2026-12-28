@@ -20,8 +20,9 @@ const clerk = clerkMiddleware(
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const moved = movedPage(request.headers.get("host") ?? "", request.nextUrl, env().NEXT_PUBLIC_APP_URL);
-  // Temporary, so browsers do not remember it if the domain has to change back.
-  if (moved) return NextResponse.redirect(moved, 307);
+  // Lasting, so search engines carry the old pages over to the new domain. Browsers
+  // forget it after an hour, in case the domain has to change back.
+  if (moved) return NextResponse.redirect(moved, { status: 308, headers: { "Cache-Control": "private, max-age=3600" } });
   return isPlainHome(request.nextUrl) ? NextResponse.next() : clerk(request, event);
 }
 

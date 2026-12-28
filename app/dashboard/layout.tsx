@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import { AuthProvider } from "@/components/auth-provider";
 import { AppHeader } from "@/components/site-header";
 import { Toaster } from "@/components/toaster";
+import { hiddenPage } from "@/lib/pages";
+
+export const metadata: Metadata = hiddenPage;
 
 export default function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
   return (

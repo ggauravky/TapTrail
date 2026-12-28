@@ -37,7 +37,7 @@ async function make(data: object = {}): Promise<Link> {
   });
 }
 
-function call(link: Link, { via = "", agent = PERSON, method = "GET", body, headers = {} }: {
+async function call(link: Link, { via = "", agent = PERSON, method = "GET", body, headers = {} }: {
   via?: string;
   agent?: string;
   method?: "GET" | "HEAD" | "POST";
@@ -50,7 +50,10 @@ function call(link: Link, { via = "", agent = PERSON, method = "GET", body, head
     ...(body && { body: new URLSearchParams(body) }),
   });
   const handler = { GET, HEAD, POST }[method];
-  return handler(request as never, { params: Promise.resolve({ code: link.code }) });
+  const reply = await handler(request as never, { params: Promise.resolve({ code: link.code }) });
+  // Whatever the reply is, a short link never belongs in search results.
+  expect(reply.headers.get("x-robots-tag")).toBe("noindex");
+  return reply;
 }
 
 const settle = () => Promise.all(background.splice(0));

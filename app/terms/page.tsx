@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { inlineLink, Section, TextPage } from "@/components/text-page";
+import { pageMetadata, pages } from "@/lib/pages";
 import { ADVISORY } from "@/lib/security/threats";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Terms of use",
-  description: "What TapTrail links may be used for, what happens to harmful links, and how to report one.",
-};
+export const metadata: Metadata = pageMetadata(pages.terms);
 
 // OWNER DECISIONS. This text only says what the app does. Not covered, because
 // only the owner can decide it, if needed with legal advice:
@@ -17,7 +15,7 @@ export const metadata: Metadata = {
 //   4. How people are told about changes to these terms.
 export default function TermsPage() {
   return (
-    <TextPage title="Terms of use" changed="December 26, 2026">
+    <TextPage page={pages.terms} changed="December 26, 2026">
       <p className="mt-6">
         These terms apply when you make short links with TapTrail. TapTrail is free. What it stores is explained
         under <Link href="/privacy" className={inlineLink}>Privacy</Link>.
