@@ -30,7 +30,7 @@ async function Use({ params, searchParams }: PageProps<"/admin/assistants/[user]
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl font-bold tracking-tight">
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl font-semibold tracking-tight">
             <span className="min-w-0 break-all">{person?.email ?? id}</span>
             {blocked ? <Badge alert>Blocked</Badge> : null}
             {deleted ? <Badge>Deleted</Badge> : null}
@@ -62,13 +62,13 @@ async function Use({ params, searchParams }: PageProps<"/admin/assistants/[user]
       />
 
       <section aria-labelledby="keys" className="space-y-3">
-        <h2 id="keys" className="text-2xl font-bold tracking-tight">Keys</h2>
+        <h2 id="keys" className="text-2xl font-semibold tracking-tight">Keys</h2>
         <ul className={rowList}>
           {keys.map((key) => (
             <li key={key.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 font-bold break-words">{key.name}</span>
+                  <span className="min-w-0 font-semibold break-words">{key.name}</span>
                   {key.revoked ? <Badge>{key.signedIn ? "Disconnected" : "Revoked"}</Badge> : null}
                 </p>
                 <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm text-muted-foreground tabular-nums">
@@ -84,7 +84,7 @@ async function Use({ params, searchParams }: PageProps<"/admin/assistants/[user]
                 </p>
               </div>
               <p className="shrink-0 text-right tabular-nums">
-                <span className="block font-bold">{key.tokens > 0 ? tokens(key.tokens) : "0"}</span>
+                <span className="block font-semibold">{key.tokens > 0 ? tokens(key.tokens) : "0"}</span>
                 <span className="block text-sm text-muted-foreground">tokens</span>
               </p>
             </li>

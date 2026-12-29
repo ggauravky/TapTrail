@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
 import { LinkToolbar } from "@/components/link-actions";
-import { StatsSkeleton } from "@/components/links-states";
+import { LinkSkeleton } from "@/components/links-states";
 import { LocalDate, LocalTime } from "@/components/local-time";
 import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
@@ -77,7 +77,7 @@ async function LinkDetail({ params, searchParams }: Props) {
             <ChevronRight aria-hidden="true" className="size-4" />
             <span className="truncate">{link.code}</span>
           </nav>
-          <h1 className="mt-1 flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-4xl">
             <TrailMarker active={link.state === "on"} className="h-7 w-3.5 sm:h-8 sm:w-4" />
             <span className="min-w-0 break-words">
               <span className="font-normal text-muted-foreground">{appHost()}/</span>
@@ -152,7 +152,7 @@ async function LinkDetail({ params, searchParams }: Props) {
           {link.tags.length > 0 ? (
             <ul aria-label="Tags" className="mt-3 flex flex-wrap gap-1.5">
               {link.tags.map((tag) => (
-                <li key={tag} className="max-w-full truncate rounded-md bg-trail-tint px-1.5 pt-px">
+                <li key={tag} className="max-w-full truncate rounded-md bg-trail-tint px-1.5">
                   {tag}
                 </li>
               ))}
@@ -170,7 +170,7 @@ async function LinkDetail({ params, searchParams }: Props) {
 
       <section aria-labelledby="trail" className="space-y-4 sm:space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <h2 id="trail" className="text-2xl font-bold tracking-tight">
+          <h2 id="trail" className="text-2xl font-semibold tracking-tight">
             The trail
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -224,7 +224,7 @@ async function LinkDetail({ params, searchParams }: Props) {
 
 export default function LinkPage(props: Props) {
   return (
-    <Suspense fallback={<StatsSkeleton />}>
+    <Suspense fallback={<LinkSkeleton />}>
       <LinkDetail {...props} />
     </Suspense>
   );

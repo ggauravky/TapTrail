@@ -20,7 +20,7 @@ const parts = [
 
 const Text = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div>
-    <h3 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h3>
+    <h3 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">{title}</h3>
     <p className="mt-2 max-w-[52ch] text-lg text-pretty text-current/80">{children}</p>
   </div>
 );
@@ -48,12 +48,12 @@ export function LandingFeatures({ images, guide }: { images: boolean; guide: str
             <p
               key={name}
               className={cn(
-                "flex h-14 items-center gap-3 rounded-lg bg-white px-4 text-xl font-bold text-[#15201a] dark:bg-[#e8eeea]",
+                "flex h-14 items-center gap-3 rounded-lg bg-white px-4 text-xl font-semibold text-[#15201a] dark:bg-[#e8eeea]",
                 ["mr-[24%]", "mr-[12%]", ""][index],
               )}
             >
               <TrailMarker className="h-6 w-3" />
-              <span className="pt-[0.2em]">{name}</span>
+              <span>{name}</span>
             </p>
           ))}
           <p className="flex flex-wrap gap-x-6 gap-y-2 pt-3 font-semibold [&_svg]:size-4.5 [&>span]:flex [&>span]:items-center [&>span]:gap-2">
@@ -88,7 +88,7 @@ export function LandingFeatures({ images, guide }: { images: boolean; guide: str
               <h4 className="font-semibold">{title}</h4>
               <ul className="mt-2 space-y-1">
                 {rows.map(([name, count]) => (
-                  <li key={name} className="relative flex h-9 items-center justify-between overflow-hidden rounded-md px-3 pt-[0.15em]">
+                  <li key={name} className="relative flex h-9 items-center justify-between overflow-hidden rounded-md px-3">
                     <span className="absolute inset-y-0 left-0 rounded-md bg-trail-tint" style={{ width: `${(count / rows[0][1]) * 100}%` }} />
                     <span className="relative">{name}</span>
                     <span className="relative font-semibold tabular-nums">{count}</span>
@@ -103,7 +103,7 @@ export function LandingFeatures({ images, guide }: { images: boolean; guide: str
 
       <li className="grid min-w-0 gap-x-10 gap-y-6 rounded-2xl border bg-card p-5 shadow-card sm:p-8 lg:col-span-12 lg:grid-cols-[1.1fr_2fr]">
         <div>
-          <h3 className="text-2xl font-bold tracking-tight sm:text-[1.75rem]">Decide who gets in, and for how long</h3>
+          <h3 className="text-2xl font-semibold tracking-tight sm:text-[1.75rem]">Decide who gets in, and for how long</h3>
           <Link
             href={guide}
             prefetch={false}
@@ -115,7 +115,7 @@ export function LandingFeatures({ images, guide }: { images: boolean; guide: str
         <dl className="grid gap-6 sm:grid-cols-3">
           {controls.map(({ Icon, title, text }) => (
             <div key={title}>
-              <dt className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+              <dt className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
                 <Icon aria-hidden="true" className="size-6 shrink-0 text-trail" strokeWidth={2} />
                 {title}
               </dt>

@@ -37,7 +37,7 @@ async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
       ) : null}
 
       <section aria-labelledby="users" className="space-y-3">
-        <h2 id="users" className="text-2xl font-bold tracking-tight">Users</h2>
+        <h2 id="users" className="text-2xl font-semibold tracking-tight">Users</h2>
         <StatStrip
           stats={[
             { label: "Accounts", value: people ? number.format(people.total) : UNKNOWN, note: people ? undefined : "Clerk did not answer" },
@@ -50,7 +50,7 @@ async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
       </section>
 
       <section aria-labelledby="links" className="space-y-3">
-        <h2 id="links" className="text-2xl font-bold tracking-tight">Links</h2>
+        <h2 id="links" className="text-2xl font-semibold tracking-tight">Links</h2>
         <StatStrip
           stats={[
             { label: "Links made", value: number.format(links.total), note: `New: ${fresh(links.new7, links.new30)}` },
@@ -63,7 +63,7 @@ async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
 
       <section aria-labelledby="clicks" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="clicks" className="text-2xl font-bold tracking-tight">Clicks</h2>
+          <h2 id="clicks" className="text-2xl font-semibold tracking-tight">Clicks</h2>
           <RangePicker path="/admin" range={range} />
         </div>
         <StatStrip
@@ -132,7 +132,7 @@ function ServicePanel({
   return (
     <div className="bg-card p-4 sm:p-5">
       <h3 className="font-semibold text-muted-foreground">{name}</h3>
-      <p className={cn("mt-1.5 text-2xl font-bold tracking-tight", !up && "text-destructive")}>
+      <p className={cn("mt-1.5 text-2xl font-semibold tracking-tight", !up && "text-destructive")}>
         {up ? "Working" : "Not answering"}
       </p>
       {ms === null ? null : <p className="text-sm text-muted-foreground tabular-nums">Answered in {number.format(ms)} ms</p>}
@@ -153,7 +153,7 @@ function ServicePanel({
               className="mt-2 h-2 overflow-hidden rounded-[2px] bg-muted"
             >
               <div
-                className="h-full min-w-0.5 rounded-[2px] bg-primary"
+                className="h-full min-w-0.5 rounded-[2px] bg-trail"
                 style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }}
               />
             </div>
@@ -176,7 +176,7 @@ async function Health() {
   const { postgres, redis, clerk, images, errors } = await getHealth();
   return (
     <section aria-labelledby="health" className="space-y-3">
-      <h2 id="health" className="text-2xl font-bold tracking-tight">Health</h2>
+      <h2 id="health" className="text-2xl font-semibold tracking-tight">Health</h2>
       <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-2">
         <ServicePanel name="Database (Neon)" service={postgres} format={bytes} what="on the free plan" />
         <ServicePanel name="Cache (Upstash Redis)" service={redis} format={bytes} what="stored" />
@@ -185,7 +185,7 @@ async function Health() {
           <ServicePanel name="Images (Cloudinary)" service={images} format={credits.format} what="credits in 30 days" />
         ) : (
           <div className="bg-card p-4 sm:p-5">
-            <h3 className="font-bold">Images (Cloudinary)</h3>
+            <h3 className="font-semibold">Images (Cloudinary)</h3>
             <p className="mt-3 text-muted-foreground">Not set up. The image option is hidden.</p>
           </div>
         )}
@@ -195,7 +195,7 @@ async function Health() {
         available to the app: see the Neon, Upstash and Vercel dashboards.
       </p>
       <div className={cn(panel, "p-4 sm:p-5")}>
-        <h3 className="text-lg font-bold">Recent errors</h3>
+        <h3 className="text-lg font-semibold">Recent errors</h3>
         {errors === null ? (
           <p className="mt-2 text-muted-foreground">Not available while Redis does not answer. Vercel’s logs still have them.</p>
         ) : errors.length === 0 ? (

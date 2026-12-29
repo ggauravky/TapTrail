@@ -41,29 +41,28 @@ export function visitorPage(title: string, text: string, next?: VisitorForm | Vi
 <title>${title} | TapTrail</title>
 <script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.className=t}catch{}</script>
 <style>
-:root{color-scheme:light;--bg:#f2f5f3;--fg:#15201a;--sign:#17513b;--ring:#1c5a43}
-@media (prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#101412;--fg:#e8eeea;--sign:#14402f;--ring:#86cfae}}
-:root.dark{color-scheme:dark;--bg:#101412;--fg:#e8eeea;--sign:#14402f;--ring:#86cfae}
+:root{color-scheme:light;--bg:#fff;--card:#fff;--fg:#171717;--soft:#5c5c5c;--line:#e5e5e5;--field:#8a8a8a;--main:#171717;--on:#fff;--ring:#14704b}
+@media (prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#0a0a0a;--card:#141414;--fg:#f5f5f5;--soft:#a3a3a3;--line:#292929;--field:#757575;--main:#f5f5f5;--on:#171717;--ring:#7fd1ab}}
+:root.dark{color-scheme:dark;--bg:#0a0a0a;--card:#141414;--fg:#f5f5f5;--soft:#a3a3a3;--line:#292929;--field:#757575;--main:#f5f5f5;--on:#171717;--ring:#7fd1ab}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:2rem;padding:2.5rem 1rem;background:var(--bg);color:var(--fg);font:1.125rem/1.6 Overpass,"Segoe UI",system-ui,sans-serif;text-align:center}
-.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font-weight:700;color:inherit;text-decoration:none}
+body{margin:0;min-height:100dvh;display:grid;place-content:center;justify-items:center;gap:2rem;padding:2.5rem 1rem;background:var(--bg);color:var(--fg);font:1.125rem/1.6 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font-weight:600;color:inherit;text-decoration:none}
 .brand svg{width:2rem;height:2rem}
-.report{display:inline-flex;align-items:center;min-height:2.75rem;color:inherit;font-size:1rem}
-main{width:min(36rem,calc(100vw - 2rem));padding:.5rem;border-radius:1rem;background:var(--sign);color:#fff}
-main div{border:2px solid rgb(255 255 255/.85);border-radius:.5rem;padding:2.5rem 1.25rem}
-h1{margin:0;font-size:clamp(2rem,6vw,2.5rem);line-height:1.1;letter-spacing:-.02em}
-p{margin:.75rem 0 0}
+.report{display:inline-flex;align-items:center;min-height:2.75rem;color:var(--soft);font-size:1rem}
+main{width:min(32rem,calc(100vw - 2rem));padding:2.5rem 1.5rem;border:1px solid var(--line);border-radius:1.75rem;background:var(--card);box-shadow:0 8px 24px -12px rgb(0 0 0/.14)}
+h1{margin:0;font-size:clamp(1.75rem,6vw,2.25rem);line-height:1.12;letter-spacing:-.03em;font-weight:600;text-wrap:balance}
+p{margin:.75rem 0 0;color:var(--soft);text-wrap:pretty}
 form{display:grid;gap:.5rem;width:min(20rem,100%);margin:1.5rem auto 0;text-align:left}
 label{font-weight:600}
-input,button{width:100%;min-height:3rem;border-radius:.625rem;font:inherit}
-input{border:2px solid #fff;padding:.25rem .875rem;background:#fff;color:#15201a}
-button{margin-top:.5rem;padding:.35rem 1rem .15rem;border:0;background:#f2b705;color:#15201a;font-weight:700;cursor:pointer}
-button:hover,.way:hover{background:#ffc61a}
-.way{display:inline-flex;align-items:center;min-height:3rem;margin-top:1.5rem;padding:.35rem 1.25rem .15rem;border-radius:.625rem;background:#f2b705;color:#15201a;font-weight:700;text-decoration:none}
-.way:focus-visible{outline-color:#fff}
-#error{margin:0;font-weight:600}
-input:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-a:focus-visible{outline:3px solid var(--ring);outline-offset:3px;border-radius:4px}
+input,button{width:100%;min-height:3rem;font:inherit}
+input{border:1px solid var(--field);border-radius:.75rem;padding:.25rem .875rem;background:var(--bg);color:var(--fg)}
+button{margin-top:.5rem;padding:.25rem 1.5rem;border:0;border-radius:99rem;background:var(--main);color:var(--on);font-weight:500;cursor:pointer}
+button:hover,.way:hover{opacity:.85}
+.way{display:inline-flex;align-items:center;min-height:3rem;margin-top:1.5rem;padding:.25rem 1.5rem;border-radius:99rem;background:var(--main);color:var(--on);font-weight:500;text-decoration:none}
+#error{margin:0;color:var(--fg);font-weight:600}
+input:focus-visible,button:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+a:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+.report:focus-visible,.brand:focus-visible{border-radius:4px}
 </style>
 </head>
 <body><header><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>TapTrail</a></header><main><div><h1>${title}</h1><p>${text}</p>${form ? formHtml(form) : way}</div></main>${form ? '<a class="report" href="/report">Report this link</a>' : ""}</body>

@@ -2,11 +2,11 @@
 
 import { ImageIcon, Link2, Plus } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useActionState, useEffect, useEffectEvent, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useBrowserCheck } from "@/components/browser-check";
 import { AliasField, LinkFields } from "@/components/link-fields";
 import { NewImageForm } from "@/components/new-image";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { answer } from "@/lib/answer";
 import { createLink, type FormState } from "@/lib/links/actions";
@@ -62,12 +62,12 @@ function NewLinkForms({ host }: { host: string }) {
   const [imageSeen, setImageSeen] = useState(false);
   return (
     <>
-      <fieldset className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      <fieldset className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
         <legend className="sr-only">What the link opens</legend>
         {kinds.map(({ id, label, Icon }) => (
           <label
             key={id}
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
           >
             <input
               type="radio"
@@ -80,7 +80,7 @@ function NewLinkForms({ host }: { host: string }) {
               className="sr-only"
             />
             <Icon aria-hidden="true" className="size-4" />
-            <span className="pt-[0.15em]">{label}</span>
+            <span>{label}</span>
           </label>
         ))}
       </fieldset>
@@ -95,6 +95,27 @@ function NewLinkForms({ host }: { host: string }) {
     </>
   );
 }
+
+const place = "pr-4 pl-3 max-[23rem]:px-3.5";
+
+const Label = ({ children }: { children?: string }) => (
+  <>
+    <Plus aria-hidden="true" />
+    {children ?? (
+      // "New link", then "New", then only the plus as the screen narrows.
+      <span className="max-[23rem]:sr-only">
+        New<span className="max-sm:sr-only"> link</span>
+      </span>
+    )}
+  </>
+);
+
+/** The button before the page knows its own address, so the header does not move when it does. */
+export const NewLinkPlaceholder = ({ className }: { className?: string }) => (
+  <span aria-hidden="true" className={buttonVariants({ className: cn(place, className) })}>
+    <Label />
+  </span>
+);
 
 /** Creating a link opens its page, and a new page closes the dialog. */
 export function NewLinkButton({
@@ -112,15 +133,9 @@ export function NewLinkButton({
   const path = usePathname();
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   return (
-    <Dialog open={openedOn === path} onOpenChange={(open) => setOpenedOn(open ? path : null)}>
-      <DialogTrigger render={<Button className={cn("pr-4 pl-3 max-[23rem]:px-3.5", className)} />}>
-        <Plus aria-hidden="true" />
-        {label ?? (
-          // "New link", then "New", then only the plus as the screen narrows.
-          <span className="max-[23rem]:sr-only">
-            New<span className="max-sm:sr-only"> link</span>
-          </span>
-        )}
+    <Dialog open={openedOn === path} onOpenChange={(open) => (open ? startTransition(() => setOpenedOn(path)) : setOpenedOn(null))}>
+      <DialogTrigger render={<Button className={cn(place, className)} />}>
+        <Label>{label}</Label>
       </DialogTrigger>
       <DialogContent title={images ? "New link" : "Shorten a link"}>
         {images ? <NewLinkForms host={host} /> : <NewLinkForm host={host} />}

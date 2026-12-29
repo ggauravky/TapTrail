@@ -12,8 +12,8 @@ export const inlineLink =
   "font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60 rounded-sm";
 
 export const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="mt-10 [&_li]:mt-2 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:marker:text-muted-foreground [&_ol]:mt-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-bold">
-    <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+  <section className="mt-10 [&_li]:mt-2 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:marker:text-muted-foreground [&_ol]:mt-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-semibold">
+    <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
     {children}
   </section>
 );
@@ -64,7 +64,7 @@ const GuideEnd = ({ page }: { page: PublicPage }) => (
     <Link href="/sign-up" prefetch={false} className={buttonVariants({ size: "lg", className: "px-6 text-lg" })}>
       Make a short link
     </Link>
-    <h2 className="mt-10 text-2xl font-bold tracking-tight">Other guides</h2>
+    <h2 className="mt-10 text-2xl font-semibold tracking-tight">Other guides</h2>
     <ul className="mt-2">
       {pagesOf("guide")
         .filter(({ path }) => path !== page.path)
@@ -96,7 +96,7 @@ export function TextPage({ page, children }: { page: PublicPage; children: React
       <LandingHeader />
       <main id="main" className="mx-auto w-full max-w-[70ch] flex-1 px-4 pt-3 pb-12 text-lg text-pretty sm:pt-6 sm:pb-16">
         <Breadcrumbs page={page} />
-        <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{page.title}</h1>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{page.title}</h1>
         <p className="mt-2 text-muted-foreground">
           Last updated on <time dateTime={page.changed}>{readableDate(page.changed)}</time>
         </p>

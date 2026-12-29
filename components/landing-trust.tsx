@@ -14,7 +14,7 @@ export function LandingTrust() {
   return (
     <div className="mt-10 grid gap-12 lg:mt-14 lg:grid-cols-[1.2fr_1fr] lg:gap-20">
       <div>
-        <h3 className="text-2xl font-bold tracking-tight">Saved with a click</h3>
+        <h3 className="text-2xl font-semibold tracking-tight">Saved with a click</h3>
         <dl className="mt-4 divide-y border-y">
           {saved.map(([name, value]) => (
             <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-6 pt-3 pb-2.5">
@@ -26,7 +26,7 @@ export function LandingTrust() {
       </div>
       <div className="space-y-8 text-lg">
         <div>
-          <h3 className="text-2xl font-bold tracking-tight">Never saved</h3>
+          <h3 className="text-2xl font-semibold tracking-tight">Never saved</h3>
           <ul className="mt-3 space-y-2">
             {never.map((item) => (
               <li key={item} className="flex gap-2.5">

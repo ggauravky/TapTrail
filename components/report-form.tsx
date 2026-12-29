@@ -46,7 +46,7 @@ export function ReportForm({ host, link }: { host: string; link: string }) {
   if (state.ok) {
     return (
       <div className="py-4">
-        <h2 ref={done} tabIndex={-1} className="text-xl font-bold outline-none">
+        <h2 ref={done} tabIndex={-1} className="text-xl font-semibold outline-none">
           Report sent
         </h2>
         <p className="mt-1 text-muted-foreground">

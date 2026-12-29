@@ -3,40 +3,45 @@
 import { useSyncExternalStore } from "react";
 
 const never = () => () => {};
-const options = { dateStyle: "medium", timeStyle: "short" } as const;
 
 /** The same text on the server and at first, then in the reader's own zone. */
 const useLocal = (local: () => string, server: () => string) => useSyncExternalStore(never, local, server);
 
-/** A time in the reader's own zone. The server does not know it, so UTC comes first. */
-export function LocalTime({ iso }: { iso: string }) {
-  const text = useLocal(
-    () => new Intl.DateTimeFormat("en", options).format(new Date(iso)),
-    () => `${new Intl.DateTimeFormat("en", { ...options, timeZone: "UTC" }).format(new Date(iso))} UTC`,
+const formats = {
+  time: { dateStyle: "medium", timeStyle: "short" },
+  date: { dateStyle: "medium" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+/**
+ * The server does not know the reader's zone. Its own guess only keeps the place,
+ * unseen, so no wrong time shows and the lines around it do not move.
+ */
+function Local({ iso, as }: { iso: string; as: keyof typeof formats }) {
+  const inZone = (timeZone?: string) => new Intl.DateTimeFormat("en", { ...formats[as], timeZone }).format(new Date(iso));
+  const text = useLocal(() => inZone(), () => inZone("UTC"));
+  const known = useSyncExternalStore(never, () => true, () => false);
+  return (
+    <time dateTime={iso} className={known ? undefined : "opacity-0"}>
+      {text}
+    </time>
   );
-  return <time dateTime={iso}>{text}</time>;
 }
 
-const dateIn = (timeZone?: string) => new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone });
+export const LocalTime = ({ iso }: { iso: string }) => <Local iso={iso} as="time" />;
+export const LocalDate = ({ iso }: { iso: string }) => <Local iso={iso} as="date" />;
 
-export function LocalDate({ iso }: { iso: string }) {
-  const text = useLocal(
-    () => dateIn().format(new Date(iso)),
-    () => dateIn("UTC").format(new Date(iso)),
-  );
-  return <time dateTime={iso}>{text}</time>;
-}
+const utcDays = "Days are in UTC. A new one starts at 12:00 AM UTC time.";
 
-/** Totals are kept per UTC day, so this says when such a day begins for the reader. */
+/** Totals are kept per UTC day, so this says when such a day begins for the reader. Both texts take the same room. */
 export function DayStart() {
   return useLocal(
     () => {
       const midnight = new Date();
-      if (midnight.getTimezoneOffset() === 0) return "Days run from midnight to midnight UTC.";
+      if (midnight.getTimezoneOffset() === 0) return utcDays;
       midnight.setUTCHours(0, 0, 0, 0);
       const time = new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(midnight);
       return `Days are in UTC. A new one starts at ${time} your time.`;
     },
-    () => "Days run from midnight to midnight UTC.",
+    () => utcDays,
   );
 }

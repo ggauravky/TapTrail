@@ -40,13 +40,13 @@ const wrap = "mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8";
 const lead = "mt-4 max-w-[52ch] text-lg text-pretty text-muted-foreground sm:text-xl";
 
 /**
- * Yellow on the green sign, the way a trail mark is painted. Not loaded ahead:
+ * White on the green sign. Not loaded ahead:
  * the sign-in code is as large as this whole page.
  */
 function Start() {
   const style = buttonVariants({
     size: "lg",
-    className: "bg-marker px-7 text-lg text-[#15201a] hover:bg-[#ffcb2e] focus-visible:ring-white sm:h-13",
+    className: "bg-white px-7 text-lg text-[#171717] hover:bg-white/85 focus-visible:ring-white sm:h-13",
   });
   return (
     <div className="grid gap-3 sm:flex sm:flex-wrap">
@@ -186,7 +186,7 @@ export default function Home() {
         <section className={cn(wrap, "pt-3 sm:pt-5")}>
           <Sign className="grid items-center gap-10 px-4 pt-9 pb-4 sm:p-12 lg:min-h-[min(43rem,calc(100dvh-7.5rem))] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-14 lg:p-14">
             <div>
-              <h1 className="max-w-[11ch] text-display font-extrabold">Short links, just by asking your&nbsp;AI</h1>
+              <h1 className="max-w-[11ch] text-display font-semibold">Short links, just by asking your&nbsp;AI</h1>
               <p className="mt-6 max-w-[40ch] text-lg leading-relaxed text-pretty text-white/90 sm:text-xl sm:leading-relaxed">
                 TapTrail is a free URL shortener with QR codes and click analytics. Ask Claude to make, find and check your links, or do it all on the website.
               </p>
@@ -200,7 +200,7 @@ export default function Home() {
 
         <Suspense>
           <section id="connect" aria-labelledby="connect-title" className={cn(wrap, "alone py-14 sm:py-24 lg:py-28")}>
-            <h2 id="connect-title" className="max-w-[20ch] text-title font-bold text-balance">
+            <h2 id="connect-title" className="max-w-[20ch] text-title font-semibold text-balance">
               Connect Claude in three steps
             </h2>
             <p className={lead}>It takes a free TapTrail account and one API key.</p>
@@ -211,7 +211,7 @@ export default function Home() {
         <Suspense>
           <section id="ask" aria-labelledby="ask-title" className="alone border-y bg-card">
             <div className={cn(wrap, "py-14 sm:py-24 lg:py-28")}>
-              <h2 id="ask-title" className="text-title font-bold">
+              <h2 id="ask-title" className="text-title font-semibold">
                 What you can ask
               </h2>
               <p className={lead}>Write as you normally would. Hinglish and typos are fine.</p>
@@ -223,7 +223,7 @@ export default function Home() {
         <Suspense>
           <section id="safety" aria-labelledby="safety-title" className="alone contours bg-sign text-white">
             <div className={cn(wrap, "py-14 sm:py-24 lg:py-28")}>
-              <h2 id="safety-title" className="max-w-[18ch] text-title font-bold text-balance">
+              <h2 id="safety-title" className="max-w-[18ch] text-title font-semibold text-balance">
                 You decide how far it goes
               </h2>
               <AskSafety checked={checked} guide={pages.mcp.path} />
@@ -233,7 +233,7 @@ export default function Home() {
 
         <Suspense>
           <section id="features" aria-labelledby="features-title" className={cn(wrap, "alone py-14 sm:py-24 lg:py-28")}>
-            <h2 id="features-title" className="max-w-[20ch] text-title font-bold text-balance">
+            <h2 id="features-title" className="max-w-[20ch] text-title font-semibold text-balance">
               No AI? It all works on the website
             </h2>
             <p className={lead}>An assistant is one way in. Your dashboard does the same, and more.</p>
@@ -244,7 +244,7 @@ export default function Home() {
         <Suspense>
           <section id="qr" aria-labelledby="qr-title" className="alone border-y bg-card">
             <div className={cn(wrap, "py-14 sm:py-24 lg:py-28")}>
-              <h2 id="qr-title" className="max-w-[18ch] text-title font-bold text-balance">
+              <h2 id="qr-title" className="max-w-[18ch] text-title font-semibold text-balance">
                 Try the QR studio
               </h2>
               <p className={lead}>Pick a style, add your logo, and put the code on one of seven designs to print. TapTrail reads every code back before you download it as PNG, SVG or PDF.</p>
@@ -255,7 +255,7 @@ export default function Home() {
 
         <Suspense>
           <section id="trust" aria-labelledby="trust-title" className={cn(wrap, "alone py-14 sm:py-24 lg:py-28")}>
-              <h2 id="trust-title" className="max-w-[20ch] text-title font-bold text-balance">
+              <h2 id="trust-title" className="max-w-[20ch] text-title font-semibold text-balance">
                 It counts clicks and does not follow people
               </h2>
               <LandingTrust />
@@ -265,14 +265,14 @@ export default function Home() {
         <Suspense>
           <section id="questions" aria-labelledby="questions-title" className="alone border-t">
             <div className={cn(wrap, "grid gap-8 py-14 sm:py-24 lg:py-28 lg:grid-cols-[1fr_1.6fr] lg:gap-16")}>
-            <h2 id="questions-title" className="text-title font-bold">
+            <h2 id="questions-title" className="text-title font-semibold">
               Questions
             </h2>
             <div className="divide-y border-y">
               {questions.map(([question, answer]) => (
                 <details key={question} name="questions" className="group">
-                  <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 text-xl font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
-                    <span className="pt-[0.15em]">{question}</span>
+                  <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 rounded-sm py-3 text-xl font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+                    <span>{question}</span>
                     <ChevronDown
                       aria-hidden="true"
                       className="size-6 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
@@ -289,7 +289,7 @@ export default function Home() {
         <Suspense>
           <section aria-labelledby="start-title" className={cn(wrap, "pb-14 sm:pb-24")}>
             <Sign className="flex flex-col items-start justify-between gap-8 px-5 py-10 sm:p-14 md:flex-row md:items-center">
-              <h2 id="start-title" className="text-title font-bold text-balance">
+              <h2 id="start-title" className="text-title font-semibold text-balance">
                 Make your first short link
               </h2>
               <Start />

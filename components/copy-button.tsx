@@ -18,7 +18,7 @@ export function CopyButton({ text, label, className }: { text: string; label: st
       type="button"
       onClick={() => navigator.clipboard.writeText(text).then(() => setState("copied"), () => setState("blocked"))}
       className={cn(
-        "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 pt-[0.1em] font-semibold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-marker",
+        "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 font-semibold transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring",
         className,
       )}
     >

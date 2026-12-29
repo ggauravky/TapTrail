@@ -34,19 +34,19 @@ export function EditorHeader({
           <ArrowLeft aria-hidden="true" />
         </Link>
         <div className="min-w-0">
-          <h1 className="text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{title}</h1>
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">{title}</h1>
           <p className="truncate text-muted-foreground">
             {appHost()}/<strong className="font-semibold text-foreground">{code}</strong>
           </p>
         </div>
       </div>
-      <nav aria-label="QR code and templates" className="flex rounded-lg bg-muted p-1 max-sm:w-full">
+      <nav aria-label="QR code and templates" className="flex rounded-full bg-muted p-1 max-sm:w-full">
         {pages.map(({ key, href, label }) => (
           <Link
             key={key}
             href={href as never}
             aria-current={key === open ? "page" : undefined}
-            className="flex min-h-10 flex-1 items-center justify-center rounded-md px-4 pt-[0.2em] font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs dark:aria-[current=page]:bg-accent"
+            className="flex min-h-10 flex-1 items-center justify-center rounded-full px-4 font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs dark:aria-[current=page]:bg-accent"
           >
             {label}
           </Link>

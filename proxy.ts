@@ -4,12 +4,17 @@ import { adminEmail } from "@/lib/admin/access";
 import { env } from "@/lib/env";
 import { movedPage } from "@/lib/links/own-hosts";
 import { pages } from "@/lib/pages";
+import { inBackground, keepCount, problemPath, saysSignedIn } from "@/lib/sign-in-loop";
 
 // Access is checked beside each resource with requireUserId() or requireAdmin().
 // Admin pages are also checked here, because a streamed page has already sent
 // status 200 when its own check runs, and other people should get a real 404.
 const clerk = clerkMiddleware(
   async (auth, request) => {
+    if (needsWholePage(request) && !(await auth()).userId) {
+      // Not an answer the router can use, so it loads the whole page and Clerk can renew the session.
+      return new NextResponse(null, { status: 401, headers: { "Cache-Control": "no-store" } });
+    }
     if (!/^\/admin(?:\/|$)/i.test(request.nextUrl.pathname)) return;
     const { userId } = await auth();
     if (await adminEmail(userId)) return;
@@ -19,12 +24,31 @@ const clerk = clerkMiddleware(
   { signInUrl: "/sign-in", signUpUrl: "/sign-up" },
 );
 
-export default function proxy(request: NextRequest, event: NextFetchEvent) {
+/** The browser holds a session, but its token may have run out. lib/sign-in-loop.ts has the whole story. */
+const needsWholePage = ({ method, nextUrl, headers }: NextRequest) =>
+  method === "GET" &&
+  /^\/(?:admin|dashboard)(?:\/|$)/i.test(nextUrl.pathname) &&
+  inBackground(headers) &&
+  saysSignedIn(headers.get("cookie") ?? "");
+
+export default async function proxy(request: NextRequest, event: NextFetchEvent) {
   const moved = movedPage(request.headers.get("host") ?? "", request.nextUrl, env().NEXT_PUBLIC_APP_URL);
   // Lasting, so search engines carry the old pages over to the new domain. Browsers
   // forget it after an hour, in case the domain has to change back.
   if (moved) return NextResponse.redirect(moved, { status: 308, headers: { "Cache-Control": "private, max-age=3600" } });
-  return isPlain(request.nextUrl) ? NextResponse.next() : clerk(request, event);
+  if (isPlain(request.nextUrl)) return NextResponse.next();
+  // Clerk set a cookie on the way out. Coming back without any means that the browser keeps none.
+  const { searchParams } = request.nextUrl;
+  if (request.cookies.size === 0 && [...searchParams.keys()].some((name) => name.startsWith("__clerk_handshake"))) {
+    return NextResponse.redirect(new URL(problemPath, request.url));
+  }
+  const reply = await clerk(request, event);
+  const cookies = reply?.headers.getSetCookie() ?? [];
+  if (reply && cookies.some((cookie) => keepCount(cookie) !== cookie)) {
+    reply.headers.delete("set-cookie");
+    for (const cookie of cookies) reply.headers.append("set-cookie", keepCount(cookie));
+  }
+  return reply;
 }
 
 /**
@@ -32,7 +56,7 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
  * visitor to its own server and back before the page can start to load.
  * Addresses that Clerk itself sends people to still go through it.
  */
-const publicPaths = new Set<string>(Object.values(pages).map(({ path }) => path));
+const publicPaths = new Set<string>([problemPath, ...Object.values(pages).map(({ path }) => path)]);
 const isPlain = ({ pathname, searchParams }: URL) =>
   publicPaths.has(pathname) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
 

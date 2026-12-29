@@ -10,7 +10,7 @@ export type ShowStyle = { name: string; design: Design; dots: string; corner: st
 export type ShowTemplate = { id: Template; name: string; size: string; ratio: number; content: Content };
 
 const option =
-  "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border bg-card font-semibold transition-colors duration-150 hover:border-input has-checked:border-primary has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
+  "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border bg-card font-semibold transition-colors duration-150 hover:border-input has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
 
 function Sample({ design: { color, cornerColor, background }, dots, corner }: ShowStyle) {
   return (
@@ -51,24 +51,24 @@ export function QrShowcase({ styles, templates, target, host }: { styles: ShowSt
 
       <div className="space-y-8 lg:self-center">
         <fieldset>
-          <legend className="text-lg font-bold">Style of the code</legend>
+          <legend className="text-lg font-semibold">Style of the code</legend>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {styles.map((item, index) => (
               <label key={item.name} className={`${option} px-2.5`}>
                 <input type="radio" name="style" checked={index === style} onChange={() => setStyle(index)} className="sr-only" />
                 <Sample {...item} />
-                <span className="pt-[0.2em]">{item.name}</span>
+                <span>{item.name}</span>
               </label>
             ))}
           </div>
         </fieldset>
         <fieldset>
-          <legend className="text-lg font-bold">Where it goes</legend>
+          <legend className="text-lg font-semibold">Where it goes</legend>
           <div className="mt-3 flex flex-wrap gap-2">
             {[{ id: "code" as const, name: "Only the code" }, ...templates].map(({ id, name }) => (
               <label key={id} className={`${option} px-4`}>
                 <input type="radio" name="place" checked={place === id} onChange={() => setPlace(id)} className="sr-only" />
-                <span className="pt-[0.2em]">{name}</span>
+                <span>{name}</span>
               </label>
             ))}
           </div>

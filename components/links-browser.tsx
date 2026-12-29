@@ -25,16 +25,16 @@ const countOf = (links: number) => `${number.format(links)} ${links === 1 ? "lin
 /** `select` is only set while links are being chosen. The whole row is then a checkbox. */
 function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; toggle: () => void } }) {
   const name =
-    "truncate rounded-sm text-[1.0625rem] font-bold outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/60 focus-visible:after:ring-inset";
+    "truncate rounded-sm text-[1.0625rem] font-semibold outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/60 focus-visible:after:ring-inset";
   return (
-    <li className="relative flex items-center gap-3 px-4 py-2 transition-colors duration-150 hover:bg-muted/50 sm:gap-4 sm:px-5">
+    <li className="relative flex items-center gap-3 px-4 py-2 transition-colors duration-150 hover:bg-muted/50 has-[a:active]:bg-muted sm:gap-4 sm:px-5">
       {select ? (
         <input
           id={`choose-${link.id}`}
           type="checkbox"
           checked={select.chosen}
           onChange={select.toggle}
-          className="size-5 shrink-0 cursor-pointer accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+          className="size-5 shrink-0 cursor-pointer accent-trail outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
         />
       ) : (
         <TrailMarker active={link.state === "on"} />
@@ -58,7 +58,7 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
             </>
           ) : null}
           {link.state === "on" ? null : (
-            <span className="shrink-0 rounded-md bg-muted px-1.5 pt-px text-sm font-semibold text-muted-foreground">
+            <span className="shrink-0 rounded-md bg-muted px-1.5 text-sm font-semibold text-muted-foreground">
               {stateNames[link.state]}
             </span>
           )}
@@ -71,7 +71,7 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
         {link.tags.length > 0 ? (
           <ul aria-label="Tags" className="mt-1 flex flex-wrap gap-1.5">
             {link.tags.map((tag) => (
-              <li key={tag} className="max-w-full truncate rounded-md bg-trail-tint px-1.5 pt-px text-sm">
+              <li key={tag} className="max-w-full truncate rounded-md bg-trail-tint px-1.5 text-sm">
                 {tag}
               </li>
             ))}
@@ -81,7 +81,7 @@ function Row({ link, select }: { link: LinkItem; select?: { chosen: boolean; tog
       <p className="hidden w-28 text-right text-sm text-muted-foreground lg:block">
         <LocalDate iso={link.created} />
       </p>
-      <p className="hidden w-20 shrink-0 text-right leading-tight font-bold tabular-nums sm:block">
+      <p className="hidden w-20 shrink-0 text-right leading-tight font-semibold tabular-nums sm:block">
         {number.format(link.clicks)}
         <span className="block text-sm font-normal text-muted-foreground">
           {link.clicks === 1 ? "click" : "clicks"}
@@ -218,14 +218,14 @@ export function LinksBrowser({
         </div>
         {filters ? (
           <>
-            <div role="group" aria-label="Show" className="flex rounded-lg bg-muted p-1">
+            <div role="group" aria-label="Show" className="flex rounded-full bg-muted p-1">
               {Object.entries(states).map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={value === state}
                   onClick={() => setState(value as keyof typeof states)}
-                  className="min-h-9 rounded-md px-3.5 pt-[0.2em] font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-accent"
+                  className="min-h-9 rounded-full px-3.5 font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-accent"
                 >
                   {label}
                 </button>
@@ -273,7 +273,7 @@ export function LinksBrowser({
         </ul>
       ) : (
         <div className="mt-3 rounded-xl border border-dashed border-input px-5 py-12 text-center">
-          <p className="text-lg font-bold">No links match</p>
+          <p className="text-lg font-semibold">No links match</p>
           <p className="mt-1 text-muted-foreground">
             {wanted
               ? `Nothing here contains “${query.trim()}”.`

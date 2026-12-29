@@ -65,7 +65,7 @@ export function ThemeSwitch() {
                 key={value}
                 // A key press chooses too, but leaves the choice open.
                 onClick={(event) => (event.detail > 0 ? popover.current?.hidePopover() : undefined)}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 select-none hover:bg-accent has-checked:font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:min-h-9"
+                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 select-none hover:bg-accent has-checked:font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:min-h-9"
               >
                 <input
                   type="radio"
@@ -77,7 +77,7 @@ export function ThemeSwitch() {
                 />
                 <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 {label}
-                <span className="ml-auto h-4 w-2 rounded-[2px] bg-marker ring-1 ring-foreground/25 not-peer-checked:hidden" />
+                <span className="ml-auto size-2 rounded-full bg-trail not-peer-checked:hidden" />
               </label>
             ))
           : null}

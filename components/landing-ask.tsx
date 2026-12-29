@@ -22,7 +22,7 @@ function Steps({ steps }: { steps: Step[] }) {
           ) : null}
           <TrailMarker className="h-11 w-5.5 rounded-[4px]" />
           <div>
-            <h3 className="text-2xl font-bold tracking-tight md:mt-6">{title}</h3>
+            <h3 className="text-2xl font-semibold tracking-tight md:mt-6">{title}</h3>
             <p className="mt-1.5 max-w-[34ch] text-lg text-pretty text-muted-foreground">{text}</p>
           </div>
         </li>
@@ -44,7 +44,7 @@ const app: Step[] = [
 ];
 
 const tab =
-  "flex min-h-12 cursor-pointer items-center justify-center rounded-lg px-5 pt-[0.15em] font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
+  "flex min-h-12 cursor-pointer items-center justify-center rounded-full px-5 font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
 
 /** The tabs are radio buttons and CSS, so they work before any script has loaded. */
 export function ConnectSteps({ endpoint }: { endpoint: string }) {
@@ -67,7 +67,7 @@ export function ConnectSteps({ endpoint }: { endpoint: string }) {
   }
   return (
     <div className="group/connect mt-10">
-      <fieldset className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:inline-grid">
+      <fieldset className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1 sm:inline-grid">
         <legend className="sr-only">Your app</legend>
         <label className={tab}>
           <input type="radio" name="connect" id="connect-code" defaultChecked className="sr-only" />
@@ -109,9 +109,9 @@ export function AskList() {
         <li key={ask} className="grid items-center gap-x-10 gap-y-2 py-4 sm:gap-y-3 sm:py-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <p
             lang={lang}
-            className="w-fit max-w-full rounded-l-lg bg-sign py-3 pr-12 pl-4 text-xl leading-snug font-bold tracking-tight text-white [clip-path:polygon(0_0,calc(100%-1.5rem)_0,100%_50%,calc(100%-1.5rem)_100%,0_100%)] sm:py-3.5 sm:pl-6 sm:text-2xl"
+            className="w-fit max-w-full rounded-l-lg bg-sign py-3 pr-12 pl-4 text-xl leading-snug font-semibold tracking-tight text-white [clip-path:polygon(0_0,calc(100%-1.5rem)_0,100%_50%,calc(100%-1.5rem)_100%,0_100%)] sm:py-3.5 sm:pl-6 sm:text-2xl"
           >
-            <span className="block pt-[0.15em]">{ask}</span>
+            <span className="block">{ask}</span>
           </p>
           <p className="max-w-[52ch] text-lg text-pretty text-muted-foreground">{gets}</p>
         </li>
@@ -127,7 +127,7 @@ function Rules({ title, items, yes = false }: { title: string; items: string[]; 
   const Icon = yes ? Check : X;
   return (
     <div className={cn("rounded-xl p-5 sm:p-8", yes ? "bg-white text-[#15201a] dark:bg-[#e8eeea]" : "border-2 border-white/60")}>
-      <h3 className="text-2xl font-bold tracking-tight">{title}</h3>
+      <h3 className="text-2xl font-semibold tracking-tight">{title}</h3>
       <ul className="mt-4 space-y-3 text-lg">
         {items.map((item) => (
           <li key={item} className="flex gap-3">
@@ -156,7 +156,7 @@ export function AskSafety({ checked, guide }: { checked: boolean; guide: string 
       <dl className="mt-10 grid gap-x-10 gap-y-6 md:grid-cols-3">
         {facts.map(([title, text]) => (
           <div key={title}>
-            <dt className="text-xl font-bold tracking-tight">{title}</dt>
+            <dt className="text-xl font-semibold tracking-tight">{title}</dt>
             <dd className="mt-1 max-w-[40ch] text-lg text-pretty text-white/90">{text}</dd>
           </div>
         ))}

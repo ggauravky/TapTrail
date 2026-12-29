@@ -65,7 +65,7 @@ export function EditorShell({
         onKeyDown={move}
         className="top-[calc(4rem+var(--preview))] z-10 order-2 -mx-4 flex h-14 items-center bg-background px-4 sm:-mx-6 sm:px-6 lg:hidden [@media(min-height:36rem)]:sticky"
       >
-        <div className="flex w-full rounded-lg bg-muted p-1">
+        <div className="flex w-full rounded-full bg-muted p-1">
           {all.map((tab) => (
             <button
               key={tab.id}
@@ -76,7 +76,7 @@ export function EditorShell({
               aria-controls={`${id}-${tab.id}`}
               tabIndex={tab.id === active ? 0 : -1}
               onClick={() => choose(tab.id)}
-              className="min-h-10 flex-auto cursor-pointer rounded-md px-1 pt-[0.2em] text-[0.9375rem] font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-xs dark:aria-selected:bg-accent"
+              className="min-h-10 flex-auto cursor-pointer rounded-full px-1 text-[0.9375rem] font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-xs dark:aria-selected:bg-accent"
             >
               {tab.label}
             </button>

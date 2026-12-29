@@ -2,32 +2,28 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { MobileMenu } from "@/components/app-nav";
 import { GitHubMark } from "@/components/github-mark";
-import { bar, row } from "@/components/header-frame";
+import { HeaderFrame } from "@/components/header-frame";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { Visitor } from "@/components/visitor";
 import { Wordmark } from "@/components/wordmark";
+import { pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
-const sections = [
-  { href: "/#connect", label: "Ask your AI" },
-  { href: "/#features", label: "Features" },
-  { href: "/#qr", label: "QR codes" },
-  { href: "/#questions", label: "Questions" },
+const links = [
+  { href: pages.mcp.path, label: "Docs" },
+  { href: site.repo, label: "GitHub" },
 ];
 
 /** For public pages. It lives apart from the dashboard's header, whose code is much larger. */
 export function LandingHeader() {
   return (
-    <header className={bar}>
-      <div className={row}>
+    <HeaderFrame>
         <Wordmark />
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
-          {sections.map(({ href, label }) => (
-            <a key={href} href={href} className={buttonVariants({ variant: "ghost" })}>
-              {label}
-            </a>
-          ))}
+        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">
+          <a href={pages.mcp.path} className={buttonVariants({ variant: "ghost" })}>
+            Docs
+          </a>
           <a href={site.repo} className={buttonVariants({ variant: "ghost" })}>
             <GitHubMark />
             GitHub
@@ -46,7 +42,7 @@ export function LandingHeader() {
                   Sign in
                 </Link>
                 <Link href="/sign-up" prefetch={false} className={buttonVariants({ className: "ml-1 hidden min-[23rem]:inline-flex" })}>
-                  Get started
+                  Sign up
                 </Link>
               </>
             }
@@ -57,7 +53,7 @@ export function LandingHeader() {
             }
           />
           <Suspense>
-            <MobileMenu hideFrom="lg" items={[...sections, { href: site.repo, label: "GitHub" }]}>
+            <MobileMenu items={links}>
               <Visitor
                 guest={
                   <div className="mt-3 grid grid-cols-2 gap-2 border-t px-1 pt-4">
@@ -65,7 +61,7 @@ export function LandingHeader() {
                       Sign in
                     </Link>
                     <Link href="/sign-up" prefetch={false} className={buttonVariants({ size: "lg" })}>
-                      Get started
+                      Sign up
                     </Link>
                   </div>
                 }
@@ -73,7 +69,6 @@ export function LandingHeader() {
             </MobileMenu>
           </Suspense>
         </div>
-      </div>
-    </header>
+    </HeaderFrame>
   );
 }

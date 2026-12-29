@@ -58,7 +58,7 @@ const gradientNames: Record<Design["gradient"], string> = {
 };
 
 const tile =
-  "relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-input p-2 text-sm font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-primary has-checked:bg-trail-tint has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
+  "relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-input p-2 text-sm font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-checked:ring-1 has-checked:ring-trail has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
 
 function Tiles<Value extends string>({
   label,
@@ -176,7 +176,7 @@ function Downloads({
           {(Object.keys(formats) as (keyof typeof formats)[]).map((value) => (
             <label
               key={value}
-              className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input pt-[0.2em] font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+              className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
             >
               <input
                 type="radio"
@@ -353,7 +353,7 @@ export function QrStudio({ link, styles, kit }: { link: StudioLink; styles: Save
                           className="flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 pr-3 font-semibold transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
                         >
                           <Thumb design={preset.design} />
-                          <span className="truncate pt-[0.15em]">{preset.name}</span>
+                          <span className="truncate">{preset.name}</span>
                         </button>
                       </li>
                     ))}
@@ -382,7 +382,7 @@ export function QrStudio({ link, styles, kit }: { link: StudioLink; styles: Save
                               className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg p-1.5 text-left font-semibold transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
                             >
                               <Thumb design={style.design} />
-                              <span className="truncate pt-[0.15em]">{style.name}</span>
+                              <span className="truncate">{style.name}</span>
                             </button>
                             <Button
                               variant="ghost"
@@ -493,7 +493,7 @@ export function QrStudio({ link, styles, kit }: { link: StudioLink; styles: Save
                       value={Math.round(design.logoSize * 100)}
                       aria-valuetext={`${Math.round(design.logoSize * 100)} percent of the code`}
                       onChange={(event) => change({ logoSize: Number(event.target.value) / 100 })}
-                      className="mt-1 block h-11 w-full max-w-80 cursor-pointer accent-primary"
+                      className="mt-1 block h-11 w-full max-w-80 cursor-pointer accent-trail"
                     />
                   </label>
                 ) : (

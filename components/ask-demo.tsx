@@ -31,7 +31,7 @@ function Turn({ step, ask, lang, extra, className, children }: { step: number; a
         {extra ? <span className="block text-base text-white/80 underline underline-offset-4">{extra}</span> : null}
       </p>
       <div className="relative mt-2.5 animate-arrive pl-8 sm:pl-10" style={after(step * 2 + 1)}>
-        <TrailMarker className="absolute top-1/2 left-0 h-8 w-4 -translate-y-1/2 rounded-[3px]" />
+        <TrailMarker className="absolute top-1/2 left-0 h-8 w-4 -translate-y-1/2 rounded-[3px] bg-white" />
         <div className={cn("flex min-h-18 items-center gap-3 sm:gap-4 rounded-lg bg-white py-3 pr-9 pl-4 text-[#15201a] sm:pl-5 dark:bg-[#e8eeea]", tip, className)}>
           <span className="sr-only">Assistant: </span>
           {children}
@@ -55,7 +55,7 @@ export function AskDemo({ origin, host }: { origin: string; host: string }) {
         <ol className="relative space-y-4 sm:space-y-5">
           <Turn step={0} ask="Shorten this, it’s my portfolio" extra="gaurav.example/work">
             <span className="min-w-0">
-              <span className="block text-xl leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-2xl">/{NAME}</span>
+              <span className="block text-xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-2xl">/{NAME}</span>
               <Small>Created on {host}</Small>
             </span>
           </Turn>
@@ -67,13 +67,13 @@ export function AskDemo({ origin, host }: { origin: string; host: string }) {
               dangerouslySetInnerHTML={{ __html: toSvg(drawQr(`${origin}/${NAME}`, presets[0].design), null) }}
             />
             <span className="min-w-0">
-              <span className="block text-lg leading-tight font-bold">PNG, 1024 px wide</span>
+              <span className="block text-lg leading-tight font-semibold">PNG, 1024 px wide</span>
               <Small>Scans are counted apart.</Small>
             </span>
           </Turn>
           <Turn step={2} ask="How many clicks this week?">
             <span className="min-w-0 flex-1">
-              <span className="block text-xl leading-tight font-extrabold tracking-tight sm:text-2xl">{total} clicks</span>
+              <span className="block text-xl leading-tight font-semibold tracking-tight sm:text-2xl">{total} clicks</span>
               <Small>31 in the 7 days before</Small>
             </span>
             <span aria-hidden="true" className="flex h-12 shrink-0 items-end gap-1">
@@ -85,7 +85,7 @@ export function AskDemo({ origin, host }: { origin: string; host: string }) {
           <Turn step={3} ask="Ab ye link band kar do" lang="hi-Latn" className="sm:mr-[10%]">
             <Power aria-hidden="true" className="size-6 shrink-0 text-[#1c5a43]" strokeWidth={2.25} />
             <span className="min-w-0">
-              <span className="block text-lg leading-tight font-bold">The link is off</span>
+              <span className="block text-lg leading-tight font-semibold">The link is off</span>
               <Small>Nothing is deleted. You can turn it on again.</Small>
             </span>
           </Turn>

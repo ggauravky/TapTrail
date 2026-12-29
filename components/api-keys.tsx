@@ -19,7 +19,7 @@ const card = "rounded-xl border bg-card p-5 shadow-card sm:p-6";
 
 function KeyMark() {
   return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-primary">
+    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-trail">
       <KeyRound aria-hidden="true" className="size-5" />
     </span>
   );
@@ -46,11 +46,11 @@ function NewKey({ name, value, endpoint, done }: { name: string; value: string; 
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
-    <section className={`${card} space-y-5 border-primary`}>
+    <section className={`${card} space-y-5 border-trail`}>
       <div className="flex gap-4">
         <KeyMark />
         <div className="min-w-0">
-          <h2 ref={title} tabIndex={-1} className="text-xl font-bold outline-none">
+          <h2 ref={title} tabIndex={-1} className="text-xl font-semibold outline-none">
             Copy your key for “{name}” now
           </h2>
           <p className="mt-1 text-pretty text-muted-foreground">
@@ -88,7 +88,7 @@ function CreateForm({ action, state, pending }: { action: (data: FormData) => vo
 
   return (
     <section className={card}>
-      <h2 className="text-xl font-bold">Make a key</h2>
+      <h2 className="text-xl font-semibold">Make a key</h2>
       <form ref={form} action={action} onSubmit={check.used} noValidate className="mt-4 space-y-5">
         <Field
           name="name"
@@ -148,7 +148,7 @@ function KeyList({ keys }: { keys: KeyItem[] }) {
   return (
     <section>
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-bold">Your keys</h2>
+        <h2 className="text-xl font-semibold">Your keys</h2>
         <p className="text-muted-foreground tabular-nums">
           {keys.length} of {KEYS_MAX}
         </p>
@@ -235,14 +235,14 @@ function ConnectionList({ connections }: { connections: ConnectionItem[] }) {
   const [leaving, setLeaving] = useState<ConnectionItem | null>(null);
   return (
     <section>
-      <h2 className="text-xl font-bold">Connected apps</h2>
+      <h2 className="text-xl font-semibold">Connected apps</h2>
       <p className="mt-1 text-pretty text-muted-foreground">
         These apps signed in with your account. An app chooses its own name, so disconnect any you do not know.
       </p>
       <ul className="mt-3 divide-y rounded-xl border bg-card shadow-card">
         {connections.map((item) => (
           <li key={item.id} className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-primary">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-trail">
               <Link2 aria-hidden="true" className="size-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -306,14 +306,14 @@ function ConnectApp({ endpoint }: { endpoint: string }) {
   const [app, setApp] = useState<(typeof apps)[number]["id"]>("code");
   return (
     <section>
-      <h2 className="text-xl font-bold">Connect an app</h2>
+      <h2 className="text-xl font-semibold">Connect an app</h2>
       <div className={`${card} mt-3`}>
-        <fieldset className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
+        <fieldset className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
           <legend className="sr-only">Your app</legend>
           {apps.map(({ id, label }) => (
             <label
               key={id}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-1 pt-[0.15em] text-center text-sm font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:text-base"
+              className="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-1 text-center text-sm font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:text-base"
             >
               <input type="radio" name="app" checked={app === id} onChange={() => setApp(id)} className="sr-only" />
               {label}
@@ -325,7 +325,7 @@ function ConnectApp({ endpoint }: { endpoint: string }) {
             <li key={index} className="flex gap-3">
               <span
                 aria-hidden="true"
-                className="grid size-7 shrink-0 place-items-center rounded-full bg-trail-tint pt-[0.1em] text-sm font-bold text-primary"
+                className="grid size-7 shrink-0 place-items-center rounded-full bg-trail-tint text-sm font-semibold text-trail"
               >
                 {index + 1}
               </span>
@@ -355,7 +355,7 @@ const examples = [
 function Examples() {
   return (
     <section>
-      <h2 className="text-xl font-bold">What you can ask</h2>
+      <h2 className="text-xl font-semibold">What you can ask</h2>
       <p className="mt-1 text-pretty text-muted-foreground">
         Write as you normally would. An assistant can make links and turn them on or off, but it cannot delete them.
       </p>

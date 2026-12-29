@@ -40,7 +40,7 @@ export function DialogContent({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <Base.Title className="text-xl font-bold tracking-tight">{title}</Base.Title>
+            <Base.Title className="text-xl font-semibold tracking-tight">{title}</Base.Title>
             {description ? (
               <Base.Description className="mt-1 break-words text-muted-foreground">
                 {description}

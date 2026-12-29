@@ -49,7 +49,7 @@ export function AssistantUse({ use, range, first }: { use: Use; range: Range; fi
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className={cn(panel, "min-w-0 overflow-hidden")}>
-          <h3 className="px-4 pt-4 text-lg font-bold sm:px-5 sm:pt-5">Tools</h3>
+          <h3 className="px-4 pt-4 text-lg font-semibold sm:px-5 sm:pt-5">Tools</h3>
           {use.tools.length === 0 ? (
             <p className="px-4 pt-3 pb-5 text-muted-foreground sm:px-5">Nothing in this period.</p>
           ) : (

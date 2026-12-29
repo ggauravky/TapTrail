@@ -17,7 +17,7 @@ export function Section({ title, children }: { title: string; children: React.Re
   const id = useId();
   return (
     <section aria-labelledby={id} className="space-y-4 p-4 sm:p-5">
-      <h2 id={id} className="text-lg font-bold tracking-tight">
+      <h2 id={id} className="text-lg font-semibold tracking-tight">
         {title}
       </h2>
       {children}
@@ -59,7 +59,7 @@ export function ColorField({ label, value, onChange }: { label: string; value: s
             if (valid) onChange(hex);
           }}
           onBlur={() => setDraft(null)}
-          className="h-full w-full min-w-0 bg-transparent px-2 pt-[0.15em] text-base tabular-nums outline-none"
+          className="h-full w-full min-w-0 bg-transparent px-2 text-base tabular-nums outline-none"
         />
       </div>
     </div>
@@ -73,7 +73,7 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="size-5 shrink-0 cursor-pointer accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+        className="size-5 shrink-0 cursor-pointer accent-trail outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
       />
       {label}
     </label>
@@ -98,7 +98,7 @@ export function Status({ problem, scan, children }: { problem: string | null; sc
         <>
           <p className="flex items-center gap-2 font-semibold">
             {scan === "ok" ? (
-              <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />
+              <Check aria-hidden="true" className="size-4 shrink-0 text-trail" />
             ) : (
               <Loader2 aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
             )}

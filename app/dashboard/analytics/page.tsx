@@ -62,9 +62,9 @@ export default function AnalyticsPage({ searchParams }: Props) {
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Analytics</h1>
         <div className="flex flex-wrap items-center gap-2">
-          <Suspense>
+          <Suspense fallback={<RangePicker path="/dashboard/analytics" />}>
             <Period searchParams={searchParams} />
           </Suspense>
           <ExportButton name="All links" />

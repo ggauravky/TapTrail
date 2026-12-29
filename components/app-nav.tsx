@@ -28,7 +28,11 @@ const isOpen = (href: string, path: string) =>
   href === "/dashboard" || href === "/admin" ? path === href : path.startsWith(href);
 
 export function AppNav({ admin = false }: { admin?: boolean }) {
-  const path = usePathname();
+  return <Tabs admin={admin} path={usePathname()} />;
+}
+
+/** `path` is empty while the page does not know its own address yet. */
+export function Tabs({ admin = false, path = "" }: { admin?: boolean; path?: string }) {
   return (
     <nav aria-label="Main" className="hidden h-full items-center gap-1 md:flex">
       {(admin ? adminPages : pages).map(({ href, label }) => (
@@ -36,7 +40,7 @@ export function AppNav({ admin = false }: { admin?: boolean }) {
           key={href}
           href={href}
           aria-current={isOpen(href, path) ? "page" : undefined}
-          className="relative flex h-10 items-center rounded-lg px-3 pt-[0.2em] text-[0.9375rem] font-semibold text-muted-foreground transition-colors duration-150 outline-none after:absolute after:inset-x-3 after:-bottom-3 after:h-1 after:rounded-t-[3px] after:bg-marker after:opacity-0 hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:text-foreground aria-[current=page]:after:opacity-100"
+          className="flex h-10 items-center rounded-full px-3.5 text-[0.9375rem] font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
         >
           {label}
         </Link>
@@ -86,7 +90,7 @@ export function MobileMenu({
         id={id}
         popover="auto"
         className={cn(
-          "fixed inset-x-0 top-0 bottom-auto m-0 max-h-dvh w-full max-w-none -translate-y-4 overflow-y-auto overscroll-contain rounded-b-2xl border-b bg-popover text-popover-foreground opacity-0 shadow-float outline-none",
+          "fixed inset-x-2 top-2 bottom-auto m-0 max-h-[calc(100dvh-1rem)] w-auto max-w-none -translate-y-4 overflow-y-auto overscroll-contain rounded-2xl border bg-popover text-popover-foreground opacity-0 shadow-float outline-none",
           "transition-[opacity,translate,display,overlay] transition-discrete duration-250 ease-out-soft",
           "open:translate-y-0 open:opacity-100 starting:open:-translate-y-4 starting:open:opacity-0",
           "backdrop:bg-black/45 dark:backdrop:bg-black/65",
@@ -94,8 +98,8 @@ export function MobileMenu({
         )}
       >
         <div className="p-3 pb-4">
-          <div className="flex items-center justify-between pl-3">
-            <p aria-hidden="true" className="font-semibold text-muted-foreground">
+          <div className="flex items-center justify-between pl-4">
+            <p aria-hidden="true" className="font-medium text-muted-foreground">
               Menu
             </p>
             <Button variant="ghost" size="icon" aria-label="Close menu" popoverTarget={id} popoverTargetAction="hide">
@@ -110,9 +114,8 @@ export function MobileMenu({
                 onClick={close}
                 aria-current={current(href) ? "page" : undefined}
                 className={cn(
-                  "flex min-h-13 items-center gap-3 rounded-lg px-3 text-xl font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60",
-                  "before:h-5 before:w-2.5 before:rounded-[2px] before:border-2 before:border-muted-foreground/60",
-                  "aria-[current=page]:before:border-0 aria-[current=page]:before:bg-marker",
+                  "flex min-h-13 items-center rounded-xl px-4 text-lg font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60",
+                  "aria-[current=page]:bg-accent",
                 )}
               >
                 {label}

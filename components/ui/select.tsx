@@ -22,7 +22,7 @@ export function Select({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
-          "h-11 max-w-48 cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pt-[0.15em] pr-10 pl-3.5 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
+          "h-11 max-w-48 cursor-pointer appearance-none truncate rounded-lg border border-input bg-card pr-10 pl-3.5 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/60",
           className,
         )}
       >

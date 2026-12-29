@@ -17,7 +17,7 @@ async function Keys() {
 export default function AssistantsPage() {
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-3xl font-bold tracking-tight">Assistants</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Assistants</h1>
       <p className="mt-2 mb-6 max-w-[62ch] text-pretty text-muted-foreground">
         Let an AI assistant such as Claude work with your links. Connect it with an API key from here, or sign in from
         the app if it offers that. It can only reach your own account.

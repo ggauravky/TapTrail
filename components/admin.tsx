@@ -21,7 +21,7 @@ export const count = (amount: number, word: string) =>
 export function PageTitle({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       {children ? <p className="mt-1 max-w-[70ch] text-pretty text-muted-foreground">{children}</p> : null}
     </div>
   );
@@ -90,13 +90,13 @@ export function Tabs({
   options: [value: string, label: string][];
 }) {
   return (
-    <nav aria-label={label} className="flex rounded-lg bg-muted p-1">
+    <nav aria-label={label} className="flex rounded-full bg-muted p-1">
       {options.map(([value, text]) => (
         <Link
           key={value}
           href={address(path, { ...params, [name]: value })}
           aria-current={value === current ? "true" : undefined}
-          className="flex min-h-9 items-center rounded-md px-3.5 pt-[0.2em] font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:bg-card aria-[current=true]:text-foreground aria-[current=true]:shadow-xs dark:aria-[current=true]:bg-accent"
+          className="flex min-h-9 items-center rounded-full px-3.5 font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:bg-card aria-[current=true]:text-foreground aria-[current=true]:shadow-xs dark:aria-[current=true]:bg-accent"
         >
           {text}
         </Link>
@@ -113,7 +113,7 @@ export const NextPage = ({ path, params, label }: { path: string; params: Record
 
 export const Empty = ({ title, children }: { title: string; children?: React.ReactNode }) => (
   <div className={cn(panel, "px-5 py-12 text-center")}>
-    <h2 className="text-xl font-bold">{title}</h2>
+    <h2 className="text-xl font-semibold">{title}</h2>
     {children ? <p className="mx-auto mt-1 max-w-md text-pretty text-muted-foreground">{children}</p> : null}
   </div>
 );
@@ -121,7 +121,7 @@ export const Empty = ({ title, children }: { title: string; children?: React.Rea
 export const Badge = ({ children, alert = false }: { children: React.ReactNode; alert?: boolean }) => (
   <span
     className={cn(
-      "shrink-0 rounded-md px-1.5 pt-px text-sm font-semibold",
+      "shrink-0 rounded-md px-1.5 text-sm font-semibold",
       alert ? "bg-destructive/10 text-destructive dark:bg-destructive/20" : "bg-muted text-muted-foreground",
     )}
   >
@@ -148,7 +148,7 @@ export function LinkSummary({ link }: { link: AdminLink }) {
       <TrailMarker active={link.state === "on"} className="mt-1" />
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 text-[1.0625rem] font-bold break-all">{link.code}</span>
+          <span className="min-w-0 text-[1.0625rem] font-semibold break-all">{link.code}</span>
           {link.state === "on" ? null : (
             <Badge alert={link.state === "blocked"}>
               {link.state === "blocked" && !link.blocked ? "Owner blocked" : stateNames[link.state]}

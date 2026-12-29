@@ -15,14 +15,14 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
       <body className="flex min-h-svh flex-col items-center justify-center gap-6 px-4 text-center font-sans">
         <title>Something went wrong | TapTrail</title>
         <main id="main" className="max-w-md">
-          <h1 className="text-3xl font-bold tracking-tight">Something went wrong</h1>
-          <p className="mt-2 text-lg text-pretty text-muted-foreground">
+          <h1 className="text-title font-semibold text-balance">Something went wrong</h1>
+          <p className="mt-4 text-lg text-pretty text-muted-foreground">
             This page could not be shown. Your links keep working. Try again in a moment.
           </p>
           <button
             type="button"
             onClick={() => retry()}
-            className="mt-6 h-12 cursor-pointer rounded-lg bg-primary px-6 font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+            className="mt-6 h-12 cursor-pointer rounded-full bg-primary px-6 font-medium text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
           >
             Try again
           </button>

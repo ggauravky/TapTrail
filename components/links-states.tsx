@@ -1,23 +1,18 @@
 import { NewLinkButton } from "@/components/new-link";
-import { TrailMarker } from "@/components/trail-marker";
+import { MessagePanel } from "@/components/message-panel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { imagesOn } from "@/lib/images/limits";
 import { appHost } from "@/lib/links/short-url";
 
 export function NoLinks() {
   return (
-    <div className="rounded-xl border bg-card px-5 py-16 shadow-card text-center">
-      <div aria-hidden="true" className="flex items-end justify-center gap-5">
-        <TrailMarker active={false} className="h-6 w-3 opacity-50" />
-        <TrailMarker active={false} className="mb-2 h-7 w-3.5 opacity-75" />
-        <TrailMarker className="mb-5 h-8 w-4" />
-      </div>
-      <h2 className="mt-5 text-2xl font-bold tracking-tight">Mark your first trail</h2>
-      <p className="mx-auto mt-2 max-w-[46ch] text-pretty text-muted-foreground">
-        Shorten an address, share it, and see here how people reached it.
-      </p>
-      <NewLinkButton host={appHost()} images={imagesOn()} label="Shorten a link" className="mt-6" />
-    </div>
+    <MessagePanel
+      heading="h2"
+      title="Mark your first trail"
+      text="Shorten an address, share it, and see here how people reached it."
+    >
+      <NewLinkButton host={appHost()} images={imagesOn()} label="Shorten a link" />
+    </MessagePanel>
   );
 }
 
@@ -70,8 +65,35 @@ export const DashboardSkeleton = () => (
 
 export const LinksSkeleton = () => (
   <Loading>
-    <Skeleton className="h-11 rounded-lg" />
+    <Skeleton className="h-11 rounded-full" />
     <Rows />
+  </Loading>
+);
+
+/** One link: its name, where it leads, the buttons, then the numbers. */
+export const LinkSkeleton = () => (
+  <Loading>
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <Skeleton className="my-3 h-5 w-36" />
+        <Skeleton className="mt-1 h-8 w-64 max-w-full sm:h-10" />
+        <Skeleton className="mt-5 mb-3 h-5 w-72 max-w-full" />
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <Skeleton className="h-11 rounded-full max-sm:col-span-2 sm:h-10 sm:w-32" />
+        {["w-34", "w-26", "w-20", "w-26", "w-26"].map((width, button) => (
+          <Skeleton key={button} className={`h-11 rounded-full sm:h-10 max-sm:w-auto ${width}`} />
+        ))}
+      </div>
+    </div>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <Skeleton className="h-8 w-28" />
+        <Skeleton className="h-12 w-72 max-w-full rounded-full" />
+      </div>
+      <Strip />
+      <Skeleton className="h-96 rounded-xl" />
+    </div>
   </Loading>
 );
 

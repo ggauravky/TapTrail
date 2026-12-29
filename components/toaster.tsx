@@ -20,7 +20,7 @@ function List() {
     >
       <span
         aria-hidden="true"
-        className={`h-4 w-2 shrink-0 rounded-[2px] ${item.type === "error" ? "bg-destructive" : "bg-marker"}`}
+        className={`h-4 w-2 shrink-0 rounded-[2px] ${item.type === "error" ? "bg-destructive" : "bg-trail"}`}
       />
       <Toast.Title className="min-w-0 flex-1 font-semibold" />
       <Toast.Close render={<Button variant="ghost" size="icon" />} aria-label="Dismiss">

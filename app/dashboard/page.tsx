@@ -53,7 +53,7 @@ async function Overview() {
       </div>
       <section aria-labelledby="recent">
         <div className="mb-3 flex items-center justify-between gap-4">
-          <h2 id="recent" className="text-2xl font-bold tracking-tight">
+          <h2 id="recent" className="text-2xl font-semibold tracking-tight">
             Newest links
           </h2>
           {links.length > RECENT ? (
@@ -72,7 +72,7 @@ export default function DashboardPage() {
   return (
     <>
       <div className="mb-6 flex flex-wrap items-baseline gap-x-3">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">Last 30 days</p>
       </div>
       <Suspense fallback={<DashboardSkeleton />}>

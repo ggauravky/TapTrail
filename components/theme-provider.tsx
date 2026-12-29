@@ -3,7 +3,7 @@
 import { ThemeProvider as NextThemes, useTheme } from "next-themes";
 import { useEffect } from "react";
 
-const barColors = { light: "#f2f5f3", dark: "#101412" };
+const barColors = { light: "#ffffff", dark: "#0a0a0a" };
 
 /** Phones colour their address bar from this tag, which only knows the system setting. */
 function BarColor() {

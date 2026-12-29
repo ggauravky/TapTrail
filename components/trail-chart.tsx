@@ -15,7 +15,7 @@ const dayName = (bar: Bar) =>
     ? long.format(new Date(bar.from))
     : `${short.format(new Date(bar.from))} to ${short.format(new Date(bar.to))}`;
 
-const swatch = "-mt-[0.2em] h-3 w-1.5 rounded-[2px]";
+const swatch = " h-3 w-1.5 rounded-[2px]";
 
 /**
  * Each bar is a day (or week): visitors in the strong colour, their repeat
@@ -49,7 +49,7 @@ export function TrailChart({ series, className, kind = "clicks" }: { series: Day
         </span>
         {peak >= 0 ? (
           <span className="flex items-center gap-2">
-            <span aria-hidden="true" className={cn(swatch, "bg-marker")} />
+            <span aria-hidden="true" className={cn(swatch, "bg-foreground")} />
             {bars[peak].from === bars[peak].to ? "Busiest day" : "Busiest week"}
           </span>
         ) : null}
@@ -103,7 +103,7 @@ export function TrailChart({ series, className, kind = "clicks" }: { series: Day
                       }}
                     >
                       {index === peak ? (
-                        <span className="absolute -top-5 left-1/2 h-3.5 w-1.75 -translate-x-1/2 rounded-[2px] bg-marker" />
+                        <span className="absolute -top-5 left-1/2 h-3.5 w-1.75 -translate-x-1/2 rounded-[2px] bg-foreground" />
                       ) : null}
                       {bar.clicks > bar.visitors ? (
                         <span

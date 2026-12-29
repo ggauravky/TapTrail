@@ -19,7 +19,7 @@ async function AllLinks() {
 export default function LinksPage() {
   return (
     <>
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">Links</h1>
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Links</h1>
       <Suspense fallback={<LinksSkeleton />}>
         <AllLinks />
       </Suspense>

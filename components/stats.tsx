@@ -28,14 +28,14 @@ export function StatStrip({ stats }: { stats: Stat[] }) {
           <dt className="font-semibold text-muted-foreground">{label}</dt>
           <dd
             className={cn(
-              "mt-1.5 truncate pb-1 font-bold tracking-tight tabular-nums sm:text-3xl",
+              "mt-1.5 truncate pb-1 font-semibold tracking-tight tabular-nums sm:text-3xl",
               href ? "text-lg leading-8" : "text-2xl",
             )}
           >
             {href ? (
               <Link
                 href={href}
-                className="rounded-sm underline decoration-marker decoration-3 underline-offset-6 outline-none hover:decoration-4 focus-visible:ring-3 focus-visible:ring-ring/60"
+                className="rounded-sm underline decoration-trail decoration-3 underline-offset-6 outline-none hover:decoration-4 focus-visible:ring-3 focus-visible:ring-ring/60"
               >
                 {value}
               </Link>
@@ -70,16 +70,17 @@ export const counts = (stats: Stats, range: Range, many = false): Stat[] => [
   { label: "Bot visits", value: number.format(stats.bots), note: "Not part of clicks" },
 ];
 
-export function RangePicker({ path, range }: { path: string; range: Range }) {
+/** Without `range` while the address is still being read: the same size, with nothing chosen. */
+export function RangePicker({ path, range }: { path: string; range?: Range }) {
   return (
-    <nav aria-label="Period" className="flex rounded-lg bg-muted p-1">
+    <nav aria-label="Period" className="flex rounded-full bg-muted p-1">
       {RANGES.map((days) => (
         <Link
           key={days}
           href={`${path}?days=${days}` as never}
           scroll={false}
           aria-current={days === range ? "true" : undefined}
-          className="flex min-h-10 items-center rounded-md px-3 pt-[0.2em] font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:bg-card aria-[current=true]:text-foreground aria-[current=true]:shadow-xs sm:min-h-8 dark:aria-[current=true]:bg-accent"
+          className="flex min-h-10 items-center rounded-full px-3 font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:bg-card aria-[current=true]:text-foreground aria-[current=true]:shadow-xs sm:min-h-8 dark:aria-[current=true]:bg-accent"
         >
           {days} days
         </Link>
@@ -106,7 +107,7 @@ export function ChartPanel({
         {stats.clicks === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center pl-9">
             <div className="max-w-sm rounded-xl border bg-popover p-5 text-center shadow-float">
-              <h3 className="text-lg font-bold">{empty.title}</h3>
+              <h3 className="text-lg font-semibold">{empty.title}</h3>
               <p className="mt-1 text-pretty text-muted-foreground">{empty.text}</p>
             </div>
           </div>
@@ -176,13 +177,13 @@ export function Breakdown({
   return (
     <section className={cn(panel, "min-w-0 p-4 sm:p-5")}>
       <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-lg font-bold">{title}</h3>
+        <h3 className="text-lg font-semibold">{title}</h3>
         {shares.length > 0 ? <span className="text-sm text-muted-foreground">{unit}</span> : null}
       </div>
       {shares.length === 0 ? <p className="mt-3 text-muted-foreground">{none}</p> : null}
       <ol className="mt-3 space-y-1">
         {shares.map((share) => (
-          <li key={share.href ?? share.label} className="relative flex min-h-10 items-center gap-4 px-3 pt-[0.15em]">
+          <li key={share.href ?? share.label} className="relative flex min-h-10 items-center gap-4 px-3">
             <span
               aria-hidden="true"
               className="absolute inset-y-0 left-0 rounded-md bg-trail-tint"

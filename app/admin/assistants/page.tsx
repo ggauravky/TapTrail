@@ -23,7 +23,7 @@ async function Overview({ searchParams }: Props) {
   return (
     <section aria-labelledby="use" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="use" className="text-2xl font-bold tracking-tight">Use</h2>
+        <h2 id="use" className="text-2xl font-semibold tracking-tight">Use</h2>
         <RangePicker path={path} range={range} />
       </div>
       <AssistantUse
@@ -49,7 +49,7 @@ async function People({ searchParams }: Props) {
   return (
     <section aria-labelledby="people" className="space-y-3">
       <div>
-        <h2 id="people" className="text-2xl font-bold tracking-tight">People</h2>
+        <h2 id="people" className="text-2xl font-semibold tracking-tight">People</h2>
         <p className="mt-1 text-muted-foreground">Everyone who made a key, by estimated tokens in the last {range} days.</p>
       </div>
       <SearchBar path={path} label="Search people" placeholder="Search by email, name or user ID" query={q} keep={{ days }} />
@@ -64,7 +64,7 @@ async function People({ searchParams }: Props) {
               <div className="min-w-0 flex-1">
                 <Link
                   href={`${path}/${encodeURIComponent(user.id)}?days=${days}` as never}
-                  className={`${textLink} text-[1.0625rem] font-bold break-all`}
+                  className={`${textLink} text-[1.0625rem] font-semibold break-all`}
                 >
                   {user.email ?? user.id}
                 </Link>
@@ -76,7 +76,7 @@ async function People({ searchParams }: Props) {
                 </p>
               </div>
               <p className="shrink-0 text-right tabular-nums">
-                <span className="block font-bold">{user.tokens > 0 ? tokens(user.tokens) : "0"}</span>
+                <span className="block font-semibold">{user.tokens > 0 ? tokens(user.tokens) : "0"}</span>
                 <span className="block text-sm text-muted-foreground">tokens</span>
               </p>
             </li>

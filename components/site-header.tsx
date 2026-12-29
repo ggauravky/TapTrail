@@ -2,9 +2,9 @@ import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Account } from "@/components/account";
-import { AppNav, MobileNav } from "@/components/app-nav";
-import { bar, row } from "@/components/header-frame";
-import { NewLinkButton } from "@/components/new-link";
+import { AppNav, MobileNav, Tabs } from "@/components/app-nav";
+import { HeaderFrame } from "@/components/header-frame";
+import { NewLinkButton, NewLinkPlaceholder } from "@/components/new-link";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
@@ -25,11 +25,10 @@ async function AdminLink({ className }: { className?: string }) {
 
 export function AppHeader() {
   return (
-    <header className={bar}>
-      <div className={row}>
+    <HeaderFrame>
         <Wordmark href="/dashboard" />
         <div className="ml-4 hidden h-full md:block">
-          <Suspense>
+          <Suspense fallback={<Tabs />}>
             <AppNav />
           </Suspense>
         </div>
@@ -37,12 +36,12 @@ export function AppHeader() {
           <Suspense>
             <AdminLink className="hidden md:inline-flex" />
           </Suspense>
-          <Suspense>
+          <Suspense fallback={<NewLinkPlaceholder className="mr-1" />}>
             <NewLinkButton host={appHost()} images={imagesOn()} className="mr-1" />
           </Suspense>
           <ThemeSwitch />
           <Account />
-          <Suspense>
+          <Suspense fallback={<span className="size-11 md:hidden" />}>
             <MobileNav>
               <Suspense>
                 <AdminLink className="mt-3 w-full border-t pt-1" />
@@ -50,19 +49,17 @@ export function AppHeader() {
             </MobileNav>
           </Suspense>
         </div>
-      </div>
-    </header>
+    </HeaderFrame>
   );
 }
 
 export function AdminHeader() {
   return (
-    <header className={bar}>
-      <div className={row}>
+    <HeaderFrame>
         <Wordmark href="/admin" />
-        <span className="rounded-md bg-muted px-2 pt-px text-sm font-semibold text-muted-foreground">Admin</span>
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm font-semibold text-muted-foreground">Admin</span>
         <div className="ml-2 hidden h-full lg:block">
-          <Suspense>
+          <Suspense fallback={<Tabs admin />}>
             <AppNav admin />
           </Suspense>
         </div>
@@ -75,7 +72,7 @@ export function AdminHeader() {
           </Link>
           <ThemeSwitch />
           <Account />
-          <Suspense>
+          <Suspense fallback={<span className="size-11 lg:hidden" />}>
             <MobileNav admin>
               <Link
                 href="/dashboard"
@@ -86,7 +83,6 @@ export function AdminHeader() {
             </MobileNav>
           </Suspense>
         </div>
-      </div>
-    </header>
+    </HeaderFrame>
   );
 }

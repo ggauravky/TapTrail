@@ -13,17 +13,17 @@ export function imageHtml(id: string, { title, width, height, code }: OpenImage)
 <title>${name} | TapTrail</title>
 <script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.className=t}catch{}</script>
 <style>
-:root{color-scheme:light;--bg:#f2f5f3;--fg:#15201a;--soft:#4c5a52;--ring:#1c5a43}
-@media (prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#101412;--fg:#e8eeea;--soft:#a9b6ae;--ring:#86cfae}}
-:root.dark{color-scheme:dark;--bg:#101412;--fg:#e8eeea;--soft:#a9b6ae;--ring:#86cfae}
+:root{color-scheme:light;--bg:#fff;--fg:#171717;--soft:#5c5c5c;--ring:#14704b}
+@media (prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#0a0a0a;--fg:#f5f5f5;--soft:#a3a3a3;--ring:#7fd1ab}}
+:root.dark{color-scheme:dark;--bg:#0a0a0a;--fg:#f5f5f5;--soft:#a3a3a3;--ring:#7fd1ab}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:1rem;padding:1rem;background:var(--bg);color:var(--fg);font:1.0625rem/1.5 Overpass,"Segoe UI",system-ui,sans-serif}
+body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:1rem;padding:1rem;background:var(--bg);color:var(--fg);font:1.0625rem/1.5 "Hanken Grotesk","Segoe UI",system-ui,sans-serif}
 main{display:grid;align-content:center;justify-items:center;gap:1rem;width:100%}
 h1{margin:0;max-width:40rem;font-size:clamp(1.25rem,5vw,1.75rem);line-height:1.2;text-align:center;overflow-wrap:anywhere}
-img{display:block;width:min(100%,${width}px,calc(78dvh*${width}/${height}));height:auto;aspect-ratio:${width}/${height};border-radius:.75rem;background:rgb(128 140 133/.18)}
+img{display:block;width:min(100%,${width}px,calc(78dvh*${width}/${height}));height:auto;aspect-ratio:${width}/${height};border-radius:1.25rem;background:rgb(128 128 128/.16)}
 a{color:inherit;border-radius:4px}
 a:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
-.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font-weight:700;text-decoration:none}
+.brand{display:inline-flex;align-items:center;gap:.625rem;min-height:2.75rem;font-weight:600;text-decoration:none}
 .brand svg{width:1.75rem;height:1.75rem}
 .report{display:inline-flex;align-items:center;min-height:2.75rem;color:var(--soft);font-size:1rem}
 </style>

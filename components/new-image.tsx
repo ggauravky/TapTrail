@@ -121,7 +121,7 @@ export function NewImageForm({ host }: { host: string }) {
           {errors.image}
         </p>
       </div>
-      <p className="rounded-lg border-l-4 border-marker bg-muted px-4 py-3 text-pretty">
+      <p className="rounded-lg border-l-4 border-foreground bg-muted px-4 py-3 text-pretty">
         <strong>Anyone with the link can see this picture</strong> and save it. Do not upload anything private, or
         anything you have no right to share. The place and camera details are removed on your device.
       </p>

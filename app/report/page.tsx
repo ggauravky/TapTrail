@@ -23,7 +23,7 @@ export default function ReportPage({ searchParams }: PageProps<"/report">) {
       <LandingHeader />
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pt-3 pb-12 sm:pt-6 sm:pb-16">
         <Breadcrumbs page={pages.report} />
-        <h1 className="mt-3 text-3xl font-bold tracking-tight">Report a link</h1>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight">Report a link</h1>
         <p className="mt-2 mb-6 text-pretty text-muted-foreground">
           Tell us about a TapTrail link that is unsafe or breaks the rules. You don’t need an account, and we don’t
           store who sent the report. <Link href="/privacy" className="font-semibold text-foreground underline underline-offset-4">Privacy</Link>

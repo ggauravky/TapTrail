@@ -1,6 +1,6 @@
 # TapTrail design system
 
-The look comes from trail markers and road signs. Hikers paint two offset marks on a tree to say "the trail turns here", which is what a short link does. That is the logo. Overpass, the typeface, descends from the lettering on road signs.
+Calm and mostly black, white and grey, with a lot of empty space. Green is the only accent. The logo is two offset trail marks: hikers paint them on a tree to say "the trail turns here", which is what a short link does.
 
 Tokens live in `app/globals.css`. Components use the token names, never raw colours.
 
@@ -8,31 +8,41 @@ Tokens live in `app/globals.css`. Components use the token names, never raw colo
 
 | Token | Light | Dark | Used for |
 | --- | --- | --- | --- |
-| `background` | `#f2f5f3` | `#101412` | The page |
-| `card` | `#ffffff` | `#181d1a` | Panels on the page |
-| `popover` | `#ffffff` | `#212824` | Menus and dialogs above panels |
-| `muted` | `#e6ebe8` | `#232a26` | Quiet wells and switches |
-| `foreground` | `#15201a` | `#e8eeea` | Text |
-| `muted-foreground` | `#54625b` | `#9daca4` | Secondary text |
-| `primary` | `#1c5a43` | `#86cfae` | Main buttons, focus, unique visitors |
-| `trail-soft` | `#629b80` | `#3f7d62` | Repeat clicks |
-| `sign` | `#17513b` | `#14402f` | Large green signs |
-| `marker` | `#f2b705` | `#f2b705` | Trail marks: active links, the current page, the busiest day |
+| `background` | `#ffffff` | `#0a0a0a` | The page |
+| `card` | `#ffffff` | `#141414` | Panels, set apart by their border |
+| `popover` | `#ffffff` | `#1c1c1c` | Menus and dialogs above panels |
+| `muted` | `#f5f5f5` | `#1f1f1f` | Quiet wells and switches |
+| `accent` | `#eeeeee` | `#2a2a2a` | Hover, and the current page |
+| `foreground` | `#171717` | `#f5f5f5` | Text |
+| `muted-foreground` | `#5c5c5c` | `#a3a3a3` | Secondary text |
+| `border` | `#e5e5e5` | `#292929` | Thin lines |
+| `input` | `#8a8a8a` | `#757575` | Edges of fields, at least 3:1 |
+| `primary` | `#171717` | `#f5f5f5` | Main buttons only |
+| `trail` | `#14704b` | `#7fd1ab` | The accent: links, focus, chosen options, active links, unique visitors |
+| `trail-soft` | `#5a9c7d` | `#3f8465` | Repeat clicks |
+| `trail-tint` | `#e6f3ec` | `#173527` | Behind a chosen option, bars in lists |
+| `sign` | `#17513b` | `#14402f` | Green boards on the landing page |
 
-Yellow means "marked". It is never used as decoration, and only the landing page uses it for a button. Text keeps a contrast of at least 4.5:1.
+Yellow belongs to the logo and to nothing else in the interface. Dark mode has its own values: surfaces get lighter as they rise, and shadows matter less. A dark panel inside a light page gets the class `dark`. Text keeps a contrast of at least 4.5:1.
+
+The pages for visitors of a link (`lib/links/visitor-page.ts`, `lib/images/page.ts`) are plain HTML and repeat a few of these values. Change them together.
 
 ## Type
 
-Overpass everywhere. `text-display` and `text-title` are for the landing page and scale with the window. The app uses 3xl for page titles, 2xl for sections, lg for panel titles, and base for text. Labels use sentence case. Numbers in columns use `tabular-nums`.
-
-Overpass sits high on its line, so buttons and pills add `pt-[0.2em]` to centre their letters.
+Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and 1 differ, which matters in short links. Headings are 600 and buttons 500; nothing is bolder. `text-display` and `text-title` scale with the window and are for public pages and single messages. The app uses 3xl for page titles, 2xl for sections, lg for panel titles, and base for text. Labels use sentence case. Numbers in columns use `tabular-nums`.
 
 ## Space, corners and depth
 
 - Spacing uses Tailwind's 4px steps. Panels pad 16px on phones and 20 to 28px above that.
-- Corners: 10px for controls, 14px for panels, 18 to 28px for signs.
-- `shadow-card` for panels, `shadow-lift` when one is hovered, `shadow-float` for menus, dialogs and the demo.
+- Corners: `md` 8px for small parts, `lg` 12px for fields, `xl` 20px for panels, `2xl` 28px for large cards. Buttons and switches are pills.
+- `shadow-card` for panels, `shadow-lift` when one is hovered and for the floating bar, `shadow-float` for menus and dialogs.
 - Targets are 44px tall on phones and at least 36px with a mouse.
+
+## Shared parts
+
+- `HeaderFrame`: the bar on every page. Flat at the top, a floating rounded bar after scrolling. Only its background changes.
+- `MessagePage`: one message on an empty page, such as 404. `MessagePanel`: the same inside the dashboard, for empty, missing and failed.
+- `components/links-states.tsx`: placeholders for pages that are loading.
 
 ## Icons
 
@@ -42,6 +52,11 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 
 - `ease-out-soft` for everything. 150ms for colour, 250ms for menus, about 400ms for charts.
 - The landing page has one demo, a signpost, which can be paused. Nothing else there moves by itself.
+- Everything that can be pressed dims at once (`:active` in `app/globals.css`), so a tap is answered before the work is done.
+- `RouteProgress` draws a thin bar at the top when the next page takes longer than 80ms. Do not add a spinner for that.
+- Dashboard and admin pages fade in over 180ms when the router brings them. A page that is loaded whole paints at once.
+- A placeholder has the size of what replaces it, so nothing moves. Check it on a phone and a wide screen.
+- Move and fade with `transform` and `opacity` only.
 - With reduced motion, the demo shows its result and nothing slides.
 
 ## Landing page

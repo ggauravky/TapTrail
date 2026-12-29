@@ -56,7 +56,7 @@ export function PosterGallery({ linkId, url, posters }: { linkId: string; url: s
     <div className="space-y-8">
       {posters.length > 0 ? (
         <section aria-labelledby="yours">
-          <h2 id="yours" className="text-xl font-bold tracking-tight">
+          <h2 id="yours" className="text-xl font-semibold tracking-tight">
             Your designs
           </h2>
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
@@ -103,7 +103,7 @@ export function PosterGallery({ linkId, url, posters }: { linkId: string; url: s
       ) : null}
 
       <section aria-labelledby="ready">
-        <h2 id="ready" className="text-xl font-bold tracking-tight">
+        <h2 id="ready" className="text-xl font-semibold tracking-tight">
           Start a new design
         </h2>
         <p className="mt-1 text-muted-foreground">Pick one, then change its text, colours and logo.</p>

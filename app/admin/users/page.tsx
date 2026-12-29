@@ -34,7 +34,7 @@ async function Users({ searchParams }: Pick<PageProps<"/admin/users">, "searchPa
             <li key={user.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 text-[1.0625rem] font-bold break-all">{user.email}</span>
+                  <span className="min-w-0 text-[1.0625rem] font-semibold break-all">{user.email}</span>
                   {user.isAdmin ? <Badge>Admin</Badge> : null}
                   {user.blocked ? <Badge alert>Blocked</Badge> : null}
                 </p>

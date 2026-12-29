@@ -195,10 +195,10 @@ function Studio({ link, template, saved, styles, kit, onCreated }: Props & { onC
         type="button"
         aria-pressed={chosen}
         onClick={onClick}
-        className="flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 pr-3 text-left font-semibold transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 aria-pressed:border-primary aria-pressed:bg-trail-tint aria-pressed:ring-1 aria-pressed:ring-primary"
+        className="flex w-full cursor-pointer items-center gap-3 rounded-lg border p-1.5 pr-3 text-left font-semibold transition-colors duration-150 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 aria-pressed:border-trail aria-pressed:bg-trail-tint aria-pressed:ring-1 aria-pressed:ring-trail"
       >
         <Thumb design={design} />
-        <span className="min-w-0 truncate pt-[0.15em]">{label}</span>
+        <span className="min-w-0 truncate">{label}</span>
       </button>
     </li>
   );
@@ -373,7 +373,7 @@ function Studio({ link, template, saved, styles, kit, onCreated }: Props & { onC
                 {(["pdf", "png"] as const).map((value) => (
                   <label
                     key={value}
-                    className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input pt-[0.2em] font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+                    className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
                   >
                     <input type="radio" name={formatName} checked={value === format} onChange={() => setFormat(value)} className="sr-only" />
                     {value === "pdf" ? "PDF for print" : "PNG"}

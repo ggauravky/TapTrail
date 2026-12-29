@@ -8,30 +8,45 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-overpass);
-  --color-marker: var(--marker);
+  --font-sans: var(--font-hanken);
   --color-trail: var(--trail);
   --color-trail-soft: var(--trail-soft);
   --color-trail-tint: var(--trail-tint);
   --color-sign: var(--sign);
   --color-primary-hover: var(--primary-hover);
   /* Type: display and title for the landing page, the default scale for the app. */
-  --text-display: clamp(2.875rem, 1.7rem + 4.4vw, 5.25rem);
-  --text-display--line-height: 0.98;
+  --text-display: clamp(2.5rem, 1.55rem + 4.1vw, 5rem);
+  --text-display--line-height: 1.02;
   --text-display--letter-spacing: -0.035em;
-  --text-title: clamp(2rem, 1.45rem + 2.2vw, 3.25rem);
-  --text-title--line-height: 1.06;
-  --text-title--letter-spacing: -0.028em;
+  --text-title: clamp(1.875rem, 1.45rem + 1.8vw, 3rem);
+  --text-title--line-height: 1.1;
+  --text-title--letter-spacing: -0.03em;
   /* Depth: cards rest on the page, floats are menus, dialogs and the demo. */
-  --shadow-card: 0 1px 2px rgb(var(--shade) / 0.05);
-  --shadow-lift: 0 1px 2px rgb(var(--shade) / 0.06), 0 10px 24px -12px rgb(var(--shade) / 0.22);
-  --shadow-float: 0 1px 2px rgb(var(--shade) / 0.08), 0 12px 32px -8px rgb(var(--shade) / 0.28);
+  --shadow-card: 0 1px 2px rgb(var(--shade) / 0.04);
+  --shadow-lift: 0 1px 2px rgb(var(--shade) / 0.04), 0 8px 24px -12px rgb(var(--shade) / 0.14);
+  --shadow-float: 0 1px 2px rgb(var(--shade) / 0.06), 0 16px 40px -12px rgb(var(--shade) / 0.2);
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   --animate-grow: grow 420ms var(--ease-out-soft) backwards;
   --animate-rise: rise 420ms var(--ease-out-soft) backwards;
   --animate-stamp: stamp 380ms var(--ease-out-soft) backwards;
   --animate-tick: tick 260ms var(--ease-out-soft);
   --animate-arrive: arrive 360ms var(--ease-out-soft) backwards;
+  --animate-appear: appear 180ms ease-out backwards;
+  --animate-advance: advance 12s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+  /* Never full: only the next page can end the wait. */
+  @keyframes advance {
+    from {
+      transform: scaleX(0.08);
+    }
+    to {
+      transform: scaleX(0.92);
+    }
+  }
   @keyframes stamp {
     from {
       opacity: 0;
@@ -76,66 +91,68 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Corners: md for small parts, lg for fields, xl for panels, 2xl for large cards. Buttons are pills. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.75rem;
 }
 
 :root {
-  /* Surfaces, lowest to highest: muted, background, card, popover */
-  --muted: #e6ebe8;
-  --background: #f2f5f3;
+  /* Surfaces: background and card, then muted wells, then what floats. Green is the only accent. */
+  --muted: #f5f5f5;
+  --background: #ffffff;
   --card: #ffffff;
   --popover: #ffffff;
-  --foreground: #15201a;
-  --muted-foreground: #54625b;
-  --border: #d9e0dc;
-  --input: #83908a;
-  --primary: #1c5a43;
-  --primary-hover: #154734;
+  --foreground: #171717;
+  --muted-foreground: #5c5c5c;
+  --border: #e5e5e5;
+  --input: #8a8a8a;
+  --primary: #171717;
+  --primary-hover: #383838;
   --primary-foreground: #ffffff;
-  --secondary: #e6ebe8;
-  --accent: #e6ebe8;
+  --secondary: #f5f5f5;
+  --accent: #eeeeee;
   --destructive: #b3261e;
-  --ring: #1c5a43;
-  --marker: #f2b705;
-  --trail: #1c5a43;
-  --trail-soft: #629b80;
-  --trail-tint: #dcebe3;
+  --ring: #14704b;
+  --trail: #14704b;
+  --trail-soft: #5a9c7d;
+  --trail-tint: #e6f3ec;
   --sign: #17513b;
-  --shade: 21 32 26;
+  --shade: 0 0 0;
+}
+
+.dark {
+  --muted: #1f1f1f;
+  --background: #0a0a0a;
+  --card: #141414;
+  --popover: #1c1c1c;
+  --foreground: #f5f5f5;
+  --muted-foreground: #a3a3a3;
+  --border: #292929;
+  --input: #757575;
+  --primary: #f5f5f5;
+  --primary-hover: #d4d4d4;
+  --primary-foreground: #171717;
+  --secondary: #1f1f1f;
+  --accent: #2a2a2a;
+  --destructive: #ff9187;
+  --ring: #7fd1ab;
+  --trail: #7fd1ab;
+  --trail-soft: #3f8465;
+  --trail-tint: #173527;
+  --sign: #14402f;
+  --shade: 0 0 0;
+}
+
+/* On both, so a dark panel inside a light page gets its own values. */
+:root,
+.dark {
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --secondary-foreground: var(--foreground);
   --accent-foreground: var(--foreground);
-  --radius: 0.625rem;
-}
-
-.dark {
-  --muted: #232a26;
-  --background: #101412;
-  --card: #181d1a;
-  --popover: #212824;
-  --foreground: #e8eeea;
-  --muted-foreground: #9daca4;
-  --border: #2a322e;
-  --input: #6f7d76;
-  --primary: #86cfae;
-  --primary-hover: #a0dcc0;
-  --primary-foreground: #0d1a14;
-  --secondary: #262e2a;
-  --accent: #2b3430;
-  --destructive: #ff9187;
-  --ring: #86cfae;
-  --trail: #86cfae;
-  --trail-soft: #3f7d62;
-  --trail-tint: #203a2e;
-  --sign: #14402f;
-  --shade: 0 0 0;
 }
 
 /* Contour lines of a map, on green surfaces only. */
@@ -160,6 +177,15 @@
   }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
+  }
+  /* A finger gets its answer in the next frame. Only letting go is smooth. */
+  a, button, summary, label, [role="button"], [role="menuitem"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(a, button, summary, [role="button"], [role="menuitem"], label:has(input)):active:not(:disabled) {
+    opacity: 0.7;
+    transition-duration: 0s;
   }
   html {
     @apply font-sans;

@@ -13,7 +13,7 @@ import { ADVISORY, threats, type Threat } from "@/lib/security/threats";
 
 type Errors = NonNullable<FormState["errors"]>;
 
-const checkbox = "size-5 shrink-0 accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
+const checkbox = "size-5 shrink-0 accent-trail outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
 
 /** Closed until needed, and held open while something inside needs fixing. */
 function Section({ title, force, children }: { title: string; force?: boolean; children: React.ReactNode }) {
@@ -24,7 +24,7 @@ function Section({ title, force, children }: { title: string; force?: boolean; c
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="group rounded-xl border"
     >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 pt-[0.15em] font-semibold outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 font-semibold outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
         {title}
         <ChevronDown
           aria-hidden="true"
@@ -64,7 +64,7 @@ function TagInput({ initial, error }: { initial: string[]; error?: string }) {
         <ul aria-label="Tags on this link" className="mb-3 flex flex-wrap gap-2">
           {tags.map((tag) => (
             <li key={tag} className="flex max-w-full items-center rounded-lg bg-trail-tint pl-3 font-semibold">
-              <span className="truncate pt-[0.15em]">{tag}</span>
+              <span className="truncate">{tag}</span>
               <input type="hidden" name="tag" value={tag} />
               <Button
                 variant="ghost"

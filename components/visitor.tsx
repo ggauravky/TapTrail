@@ -1,13 +1,13 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { saysSignedIn } from "@/lib/sign-in-loop";
 
 const subscribe = (changed: () => void) => {
   window.addEventListener("focus", changed);
   return () => window.removeEventListener("focus", changed);
 };
-/** Clerk keeps the time of the last sign-in in this cookie, or 0. It says nothing about who. */
-const signedIn = () => /(?:^|;\s*)__client_uat(?:_[^=;]+)?=[1-9]/.test(document.cookie);
+const signedIn = () => saysSignedIn(document.cookie);
 
 /**
  * Chooses between two buttons on public pages, so these pages are the same for

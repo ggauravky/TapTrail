@@ -28,7 +28,7 @@ async function Queue() {
               <LinkControls link={link} />
             </div>
           </div>
-          <h2 className="mt-4 border-t pt-4 font-bold">{count(reports.length, "report")}</h2>
+          <h2 className="mt-4 border-t pt-4 font-semibold">{count(reports.length, "report")}</h2>
           <ul className="mt-2 space-y-3">
             {reports.map((report) => (
               <li key={report.id}>

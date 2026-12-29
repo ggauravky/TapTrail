@@ -23,7 +23,7 @@ async function Domains() {
           {domains.map(({ domain, createdAt }) => (
             <li key={domain} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
               <div className="min-w-0 flex-1">
-                <p className="text-[1.0625rem] font-bold break-all">{domain}</p>
+                <p className="text-[1.0625rem] font-semibold break-all">{domain}</p>
                 <p className="text-sm text-muted-foreground">
                   Blocked <LocalTime iso={createdAt.toISOString()} />
                 </p>
