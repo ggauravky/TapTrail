@@ -4,11 +4,12 @@ import { markActive } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { hashKey } from "@/lib/keys/key";
+import { SCOPES, type Scope } from "@/lib/mcp/scopes";
 
-/** Who a request with an API key speaks for. */
-export type Caller = { keyId: string; userId: string; blocked: boolean };
+/** Who a request speaks for, and what it may do. `keyId` is the ID of the key, or of the connection of an app that signed in. */
+export type Caller = { keyId: string; userId: string; blocked: boolean; scopes: readonly Scope[] };
 
-type Row = Caller & { lastUsedAt: Date | null };
+type Row = Omit<Caller, "scopes"> & { lastUsedAt: Date | null };
 
 /**
  * Asked for every request and never cached, so a revoked key stops at once. One
@@ -21,7 +22,8 @@ export async function findCaller(key: string): Promise<Caller | null> {
     WHERE k."hash" = ${hashKey(key)} AND k."revokedAt" IS NULL AND u."deletedAt" IS NULL
   `;
   if (!row) return null;
-  const { lastUsedAt, ...caller } = row;
+  const { lastUsedAt, ...rest } = row;
+  const caller = { ...rest, scopes: SCOPES };
   noteUse(caller, lastUsedAt);
   return caller;
 }
@@ -29,7 +31,7 @@ export async function findCaller(key: string): Promise<Caller | null> {
 const PAUSE = 5 * 60_000;
 
 /** After the answer, and not for every request: people only want to know about when. */
-function noteUse({ keyId, userId }: Caller, last: Date | null): void {
+export function noteUse({ keyId, userId }: Pick<Caller, "keyId" | "userId">, last: Date | null): void {
   const now = new Date();
   if (last && now.getTime() - last.getTime() < PAUSE) return;
   after(async () => {

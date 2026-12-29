@@ -4,13 +4,14 @@ import { ApiKeys } from "@/components/api-keys";
 import { Skeleton } from "@/components/ui/skeleton";
 import { siteUrl } from "@/lib/app-url";
 import { requireUserId } from "@/lib/auth";
-import { listKeys } from "@/lib/keys/queries";
+import { listConnections, listKeys } from "@/lib/keys/queries";
 
 export const metadata: Metadata = { title: "Assistants" };
 
 async function Keys() {
-  const keys = await listKeys(await requireUserId());
-  return <ApiKeys keys={keys} endpoint={new URL("/api/mcp", siteUrl()).href} />;
+  const userId = await requireUserId();
+  const [keys, connections] = await Promise.all([listKeys(userId), listConnections(userId)]);
+  return <ApiKeys keys={keys} connections={connections} endpoint={new URL("/api/mcp", siteUrl()).href} />;
 }
 
 export default function AssistantsPage() {
@@ -18,8 +19,8 @@ export default function AssistantsPage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="text-3xl font-bold tracking-tight">Assistants</h1>
       <p className="mt-2 mb-6 max-w-[62ch] text-pretty text-muted-foreground">
-        Let an AI assistant such as Claude work with your links. It needs an API key from here, and it can only reach
-        your own account.
+        Let an AI assistant such as Claude work with your links. Connect it with an API key from here, or sign in from
+        the app if it offers that. It can only reach your own account.
       </p>
       <Suspense
         fallback={

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound, Link2 } from "lucide-react";
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useBrowserCheck } from "@/components/browser-check";
 import { Field } from "@/components/field";
@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
-import { createKey, revokeKey, type KeyState } from "@/lib/keys/actions";
+import { createKey, revokeKey, setConnected, type KeyState } from "@/lib/keys/actions";
 import { commandFor } from "@/lib/keys/connect";
 import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
-import type { KeyItem } from "@/lib/keys/queries";
+import type { ConnectionItem, KeyItem } from "@/lib/keys/queries";
 
 const card = "rounded-xl border bg-card p-5 shadow-card sm:p-6";
 
@@ -189,6 +189,93 @@ function KeyList({ keys }: { keys: KeyItem[] }) {
   );
 }
 
+function DisconnectDialog({ item, close }: { item: ConnectionItem | null; close: () => void }) {
+  const [pending, start] = useTransition();
+  const disconnect = () =>
+    start(async () => {
+      if (!item) return;
+      const reply = await answer(setConnected(item.id, false));
+      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
+      if (reply.ok) close();
+    });
+  return (
+    <Dialog open={item !== null} onOpenChange={(next) => (next || pending ? undefined : close())}>
+      <DialogContent title={`Disconnect “${item?.name ?? ""}”?`} description="It loses access to your links at once">
+        <p className="text-pretty">
+          Links it made keep working. The app stays off, even if it signs in again, until you allow it here.
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <Button variant="outline" size="lg" disabled={pending} onClick={close}>
+            Cancel
+          </Button>
+          <Button variant="destructive" size="lg" disabled={pending} onClick={disconnect}>
+            {pending ? "Disconnecting…" : "Disconnect"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AllowButton({ item }: { item: ConnectionItem }) {
+  const [pending, start] = useTransition();
+  const allow = () =>
+    start(async () => {
+      const reply = await answer(setConnected(item.id, true));
+      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
+    });
+  return (
+    <Button variant="outline" disabled={pending} onClick={allow} aria-label={`Allow ${item.name} again`}>
+      {pending ? "Allowing…" : "Allow again"}
+    </Button>
+  );
+}
+
+function ConnectionList({ connections }: { connections: ConnectionItem[] }) {
+  const [leaving, setLeaving] = useState<ConnectionItem | null>(null);
+  return (
+    <section>
+      <h2 className="text-xl font-bold">Connected apps</h2>
+      <p className="mt-1 text-pretty text-muted-foreground">
+        These apps signed in with your account. An app chooses its own name, so disconnect any you do not know.
+      </p>
+      <ul className="mt-3 divide-y rounded-xl border bg-card shadow-card">
+        {connections.map((item) => (
+          <li key={item.id} className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-primary">
+              <Link2 aria-hidden="true" className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold break-words">{item.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {!item.connected ? (
+                  "Disconnected"
+                ) : item.lastUsedAt ? (
+                  <>
+                    Last used <LocalTime iso={item.lastUsedAt} />
+                  </>
+                ) : (
+                  <>
+                    Connected <LocalDate iso={item.createdAt} />
+                  </>
+                )}
+              </p>
+            </div>
+            {item.connected ? (
+              <Button variant="outline" onClick={() => setLeaving(item)} aria-label={`Disconnect ${item.name}`}>
+                Disconnect
+              </Button>
+            ) : (
+              <AllowButton item={item} />
+            )}
+          </li>
+        ))}
+      </ul>
+      <DisconnectDialog item={leaving} close={() => setLeaving(null)} />
+    </section>
+  );
+}
+
 const apps = [
   { id: "code", label: "Claude Code" },
   { id: "app", label: "Claude app" },
@@ -209,9 +296,9 @@ const steps: Record<(typeof apps)[number]["id"], ReactNode[]> = {
     "For the sign-in choose “API key”, enter your key and send it as “Authorization: Bearer”.",
   ],
   other: [
-    "Make a key above and copy it.",
-    "Add a remote MCP server with the address below. The app must be able to send an Authorization header.",
-    "Set that header to “Bearer”, a space and your key.",
+    "Add a remote MCP server with the address below. Some apps call it a custom connector or custom app.",
+    "If the app opens a sign-in page, sign in to TapTrail. Read the name of the app, what it asks for and where it sends you, then allow it. You need no key.",
+    "If the app asks for a header instead, make a key above and set Authorization to “Bearer”, a space and your key.",
   ],
 };
 
@@ -283,7 +370,9 @@ function Examples() {
   );
 }
 
-export function ApiKeys({ keys, endpoint }: { keys: KeyItem[]; endpoint: string }) {
+type Props = { keys: KeyItem[]; connections: ConnectionItem[]; endpoint: string };
+
+export function ApiKeys({ keys, connections, endpoint }: Props) {
   const [state, action, pending] = useActionState<KeyState, FormData>(
     (previous, data) => answer(createKey(previous, data)),
     {},
@@ -302,6 +391,7 @@ export function ApiKeys({ keys, endpoint }: { keys: KeyItem[]; endpoint: string 
         <p className={card}>You have {KEYS_MAX} keys, which is the limit. Revoke one to make another.</p>
       )}
       {keys.length > 0 ? <KeyList keys={keys} /> : null}
+      {connections.length > 0 ? <ConnectionList connections={connections} /> : null}
       <ConnectApp endpoint={endpoint} />
       <Examples />
     </div>

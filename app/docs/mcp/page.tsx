@@ -5,7 +5,7 @@ import { Command } from "@/components/command";
 import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
 import { siteUrl } from "@/lib/app-url";
 import { CLAUDE_APP_TESTED, commandFor } from "@/lib/keys/connect";
-import { KEYS_MAX } from "@/lib/keys/limits";
+import { CONNECTIONS_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import { pageMetadata, pages } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.mcp);
@@ -68,11 +68,28 @@ export default function McpPage() {
       <Section title="Other apps">
         <p>
           {CLAUDE_APP_TESTED ? "We have tested Claude Code and the Claude app." : "So far we have tested only Claude Code."} Another
-          app can work if it connects to remote MCP servers over Streamable HTTP and lets you set a header. Apps that only offer
-          a sign-in window cannot connect yet.
+          app can work if it connects to remote MCP servers over Streamable HTTP and either lets people sign in (OAuth) or lets
+          you set a header.
         </p>
-        <div className="mt-4 space-y-3">
+        <div className="mt-4">
           <Command text={endpoint} label="Server address" what="Copy address" />
+        </div>
+        <h3>With a sign-in</h3>
+        <ol>
+          <li>Add a remote MCP server in the app, with the server address above. You need no key.</li>
+          <li>The app opens a sign-in page. Sign in to TapTrail there.</li>
+          <li>
+            Read the name of the app, what it asks for and where it will send you. Allow it only if you started this
+            yourself and know the app.
+          </li>
+        </ol>
+        <p>
+          To stop an app, open {assistants} and select Disconnect. It loses access at once and stays off until you allow it
+          there again.
+        </p>
+        <h3>With a key</h3>
+        <p>Make a key under {assistants}, and send it in this header:</p>
+        <div className="mt-4">
           <Command text="Authorization: Bearer YOUR_KEY" label="Header" what="Copy header" />
         </div>
       </Section>
@@ -128,7 +145,8 @@ export default function McpPage() {
 
       <Section title="Limits">
         <ul>
-          <li>60 requests a minute for each key</li>
+          <li>60 requests a minute for each key or connected app</li>
+          <li>{CONNECTIONS_MAX} connected apps at a time</li>
           <li>100 new links a day through assistants, which also count towards the 200 a day of your account</li>
           <li>10 addresses in one message</li>
         </ul>
@@ -140,6 +158,7 @@ export default function McpPage() {
           head={["You see", "What to do"]}
           rows={[
             ["The API key is wrong or was revoked", <>Make a new key under {assistants}, then add the server again.</>],
+            ["The user disconnected this app", <>Open {assistants} and select “Allow again” beside the app.</>],
             ["taptrail already exists", <>Run <code>claude mcp remove --scope user taptrail</code>, then the command with the new key.</>],
             ["Too many requests", "Wait a minute, then ask again."],
             ["The assistant does not use TapTrail", "Name it in your request: “shorten this with TapTrail”."],

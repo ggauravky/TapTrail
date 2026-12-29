@@ -292,7 +292,8 @@ model ApiKey {
   id         String    @id @default(uuid(7)) @db.Uuid
   ownerId    String
   name       String    @db.VarChar(40)
-  /// SHA-256 of the key. The key itself is shown once and stored nowhere.
+  /// SHA-256 of the key. The key itself is shown once and stored nowhere. For an app
+  /// that signs in, it is made of the person and the app: lib/keys/connection.ts.
   hash       String    @unique @db.Char(64)
   /// The last 4 characters, so people can tell their keys apart.
   ending     String    @db.Char(4)
@@ -300,6 +301,8 @@ model ApiKey {
   /// Written at most once every five minutes.
   lastUsedAt DateTime? @db.Timestamptz(3)
   revokedAt  DateTime? @db.Timestamptz(3)
+  /// Only for an app that signs in instead of sending a key: its ID at Clerk.
+  clientId   String?
 
   owner User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   use   AssistantUse[]

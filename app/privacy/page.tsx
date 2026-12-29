@@ -61,6 +61,13 @@ export default function PrivacyPage() {
           exchanged, how many links were made and which app asked. It does not keep the text itself.
         </p>
         <p>
+          Some apps let you sign in instead. Clerk then asks whether you allow the app, and shows its name, what it may do
+          and where it sends you. The app gets no password, email address or name from this, only a pass for your links.
+          TapTrail checks the pass and does not store it. It stores the app’s name and ID, and when you connected it, last
+          used it and disconnected it, and counts its use in the same way. Clerk keeps its own record of the apps you allowed.
+          You can disconnect an app at any time on the Assistants page. This record of it is kept.
+        </p>
+        <p>
           The assistant can read and change what is in your account, such as your links and their click counts. What it
           reads goes to the company that runs it, and that company’s own privacy policy applies. TapTrail does not
           receive your conversation, only the requests the assistant sends.
@@ -74,8 +81,8 @@ export default function PrivacyPage() {
           <li>all short links, where they lead, who made them and how many clicks they have. This includes links with a password</li>
           <li>totals for the whole site, such as clicks per day and the most common destinations</li>
           <li>
-            the name, last 4 characters and dates of your API keys, and the daily counts of what assistants did with them,
-            but never the keys
+            the name, last 4 characters and dates of your API keys, the name and dates of apps you signed in from, and the
+            daily counts of what assistants did with them, but never the keys
           </li>
           <li>reports about links</li>
         </ul>

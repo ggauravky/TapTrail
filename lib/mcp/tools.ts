@@ -5,13 +5,15 @@ import { reportError } from "@/lib/errors";
 import { changeLink } from "@/lib/links/change";
 import { OFFLINE } from "@/lib/links/create";
 import { listOwn, ownByName, searchOwn, toView } from "@/lib/mcp/links";
+import { needs } from "@/lib/mcp/scopes";
+import type { ToolName } from "@/lib/mcp/tool-names";
 import { shortenAll } from "@/lib/mcp/shorten";
 import { qrPng } from "@/lib/qr/plain";
 import { readDays } from "@/lib/stats/queries";
 import { RANGES } from "@/lib/stats/series";
 
 /** The part of a tool's context that says whose key was used. */
-type Context = { http?: { authInfo?: { clientId: string } } };
+type Context = { http?: { authInfo?: { clientId: string; scopes: string[] } } };
 type Image = { type: "image"; data: string; mimeType: string };
 type Reply = { content: ({ type: "text"; text: string } | Image)[]; isError?: boolean };
 
@@ -19,14 +21,16 @@ const say = (value: unknown, ...images: Image[]): Reply => ({ content: [...image
 const problem = (text: string): Reply => ({ content: [{ type: "text", text }], isError: true });
 const NOT_FOUND = "This user has no link with that name. Call find_links to look for it, or ask the user which link they mean.";
 
-/** Without this, the library would show the text of an unexpected error to the assistant. */
+/** Checks the permission. And without this, the library would show the text of an unexpected error to the assistant. */
 const safely =
-  <Input>(run: (userId: string, input: Input) => Promise<Reply>) =>
+  <Input>(name: ToolName, run: (userId: string, input: Input) => Promise<Reply>) =>
   async (input: Input, context: Context): Promise<Reply> => {
     try {
-      const userId = context.http?.authInfo?.clientId;
-      if (!userId) throw new Error("A tool ran without an account");
-      return await run(userId, input);
+      const who = context.http?.authInfo;
+      if (!who?.clientId) throw new Error("A tool ran without an account");
+      // The gate already refuses this. Checked here too, where no odd request can get around it.
+      if (!who.scopes.includes(needs[name])) return problem("The user did not allow this app to do that.");
+      return await run(who.clientId, input);
     } catch (error) {
       await reportError("MCP tool", error);
       return problem("Something went wrong at TapTrail. Try again in a moment.");
@@ -81,7 +85,7 @@ export function addTools(server: McpServer): void {
       inputSchema: z.strictObject({ links: z.array(wish).min(1).max(10) }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     },
-    safely(async (userId, { links }) => {
+    safely("shorten_link", async (userId, { links }) => {
       const results = await shortenAll(userId, links);
       return { ...say({ results }), isError: results.every(({ result }) => result === "failed") };
     }),
@@ -96,7 +100,7 @@ export function addTools(server: McpServer): void {
       inputSchema: z.strictObject({ query: z.string().trim().min(1).max(200).describe('Words to look for, such as "portfolio".') }),
       annotations: reading,
     },
-    safely(async (userId, { query }) => {
+    safely("find_links", async (userId, { query }) => {
       const { match, rows, more } = await searchOwn(userId, query);
       const next = {
         none: "Nothing found. Ask the user for the address. Search again only if they used a word that has another common spelling or name.",
@@ -118,7 +122,7 @@ export function addTools(server: McpServer): void {
       }),
       annotations: reading,
     },
-    safely(async (userId, { limit, cursor }) => {
+    safely("list_links", async (userId, { limit, cursor }) => {
       const page = await listOwn(userId, limit, cursor);
       if (!page) return problem("This cursor is not valid. Call list_links again without a cursor.");
       return say({ links: page.rows.map((row) => toView(row)), ...(page.next && { next_cursor: page.next }) });
@@ -133,7 +137,7 @@ export function addTools(server: McpServer): void {
       inputSchema: z.strictObject({ link, days: z.union(RANGES.map((days) => z.literal(days))).default(30) }),
       annotations: reading,
     },
-    safely(async (userId, { link: name, days }) => {
+    safely("get_link_stats", async (userId, { link: name, days }) => {
       const found = await ownByName(userId, name);
       if (!found) return problem(NOT_FOUND);
       const stats = await readDays({ linkId: found.id }, days);
@@ -158,7 +162,7 @@ export function addTools(server: McpServer): void {
       inputSchema: z.strictObject({ link }),
       annotations: reading,
     },
-    safely(async (userId, { link: name }) => {
+    safely("get_qr_code", async (userId, { link: name }) => {
       const found = await ownByName(userId, name);
       if (!found) return problem(NOT_FOUND);
       const view = toView(found);
@@ -177,7 +181,7 @@ export function addTools(server: McpServer): void {
       inputSchema: z.strictObject({ link }),
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
-    safely((userId, { link: name }) => setActive(userId, name, false)),
+    safely("turn_link_off", (userId, { link: name }) => setActive(userId, name, false)),
   );
 
   server.registerTool(
@@ -188,6 +192,6 @@ export function addTools(server: McpServer): void {
       inputSchema: z.strictObject({ link }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    safely((userId, { link: name }) => setActive(userId, name, true)),
+    safely("turn_link_on", (userId, { link: name }) => setActive(userId, name, true)),
   );
 }

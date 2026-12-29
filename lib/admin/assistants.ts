@@ -145,6 +145,8 @@ type KeyRow = {
   id: string;
   name: string;
   ending: string;
+  /** An app that signs in instead of sending a key. */
+  signedIn: boolean;
   createdAt: Date;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
@@ -160,7 +162,7 @@ export async function getAssistantUser(id: string, range: Range) {
   const [account, keys, use, person, left] = await Promise.all([
     db().user.findUnique({ where: { id }, select: { blockedAt: true, deletedAt: true } }),
     db().$queryRaw<KeyRow[]>`
-      SELECT k."id", k."name", k."ending", k."createdAt", k."lastUsedAt", k."revokedAt",
+      SELECT k."id", k."name", k."ending", k."clientId" IS NOT NULL AS "signedIn", k."createdAt", k."lastUsedAt", k."revokedAt",
         (SELECT a."app" FROM "AssistantUse" a WHERE a."keyId" = k."id" ORDER BY a."day" DESC LIMIT 1) AS "app",
         coalesce(sum(a."calls") FILTER (WHERE a."tool" <> ${CONNECT}), 0)::float8 AS "calls",
         coalesce(sum(a."sent" + a."received"), 0)::float8 AS "characters"

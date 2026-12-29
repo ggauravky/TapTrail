@@ -6,7 +6,7 @@ import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { hashKey, newKey } from "@/lib/keys/key";
-import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
+import { CONNECTIONS_MAX, KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 
@@ -51,7 +51,7 @@ export async function createKey(_: KeyState, data: FormData): Promise<KeyState> 
         SELECT "blockedAt" IS NOT NULL OR "deletedAt" IS NOT NULL AS "closed" FROM "User" WHERE "id" = ${userId} FOR UPDATE
       `;
       if (!user || user.closed) return "TapTrail blocked or deleted your account, so you cannot make keys.";
-      if ((await tx.apiKey.count({ where: { ownerId: userId, revokedAt: null } })) >= KEYS_MAX) {
+      if ((await tx.apiKey.count({ where: { ownerId: userId, clientId: null, revokedAt: null } })) >= KEYS_MAX) {
         return `You can have ${KEYS_MAX} keys. Revoke one first.`;
       }
       await tx.apiKey.create({ data: { ownerId: userId, name: name.data, hash: hashKey(key), ending: key.slice(-4) } });
@@ -79,5 +79,32 @@ export async function revokeKey(id: string): Promise<KeyState> {
   } catch (error) {
     await reportError("Revoke key", error);
     return { message: "TapTrail could not revoke the key. Try again in a moment.", at: Date.now() };
+  }
+}
+
+/** Stops an app that signs in, or lets it in again. The database is asked for every request, so both work at once. */
+export async function setConnected(id: string, on: boolean): Promise<KeyState> {
+  const userId = await requireUserId();
+  if (!z.uuid().safeParse(id).success) return { message: "This app was not found.", at: Date.now() };
+  try {
+    const problem = await db().$transaction(async (tx) => {
+      if (on) {
+        // Holds the account, so two tabs at once cannot both take the last place.
+        await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+        const active = await tx.apiKey.count({ where: { ownerId: userId, clientId: { not: null }, revokedAt: null } });
+        if (active >= CONNECTIONS_MAX) return `You can have ${CONNECTIONS_MAX} connected apps. Disconnect one first.`;
+      }
+      await tx.apiKey.updateMany({
+        where: { id, ownerId: userId, clientId: { not: null }, revokedAt: on ? { not: null } : null },
+        data: { revokedAt: on ? null : new Date() },
+      });
+      return null;
+    });
+    if (problem) return { message: problem, at: Date.now() };
+    revalidatePath("/dashboard/assistants");
+    return { ok: true, message: on ? "App allowed again." : "App disconnected.", at: Date.now() };
+  } catch (error) {
+    await reportError("Change connection", error);
+    return { message: "TapTrail could not change this app. Try again in a moment.", at: Date.now() };
   }
 }

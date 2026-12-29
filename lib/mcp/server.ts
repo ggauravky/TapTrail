@@ -22,7 +22,7 @@ const handler = createMcpHandler(
 
 /** Answers one MCP message. Tools read the account from `ctx.http.authInfo.clientId`, never from their input. */
 export function answerMcp(request: Request, caller: Caller): Promise<Response> {
-  // The library wants a token here. The key stays out, so this is only its ID.
-  request.auth = { token: caller.keyId, clientId: caller.userId, scopes: [] };
+  // The library wants a token here. The key or token stays out, so this is only its ID.
+  request.auth = { token: caller.keyId, clientId: caller.userId, scopes: [...caller.scopes] };
   return handler(request);
 }

@@ -39,7 +39,7 @@ vi.mock("@/lib/security/rate-limit", () => ({
 
 import { db } from "@/lib/db";
 import { hashKey, newKey } from "@/lib/keys/key";
-import { withKey } from "@/lib/mcp/gate";
+import { withAccount } from "@/lib/mcp/gate";
 import { answerMcp } from "@/lib/mcp/server";
 
 const OWNER = `test_${randomUUID()}`;
@@ -62,7 +62,7 @@ async function rpc(method: string, params: Json, user = OWNER): Promise<Json> {
     },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
-  const text = await (await withKey(request, answerMcp)).text();
+  const text = await (await withAccount(request, answerMcp)).text();
   return JSON.parse(text.replace(/^[\s\S]*?data: /, "")) as Json;
 }
 async function call(name: string, args: Json, user = OWNER): Promise<Answer> {

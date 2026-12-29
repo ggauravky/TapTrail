@@ -26,7 +26,7 @@ import type { Caller } from "@/lib/keys/caller";
 import { hashKey, newKey } from "@/lib/keys/key";
 import { KEYS_MAX } from "@/lib/keys/limits";
 import { listKeys } from "@/lib/keys/queries";
-import { withKey } from "@/lib/mcp/gate";
+import { withAccount } from "@/lib/mcp/gate";
 import { answerMcp } from "@/lib/mcp/server";
 
 const OWNER = `test_${randomUUID()}`;
@@ -60,7 +60,7 @@ const post = (key: string | null, body: BodyInit = JSON.stringify(message), head
 /** Who the gate lets in, or the status of its refusal. */
 async function enter(request: Request): Promise<Caller | number> {
   let caller: Caller | undefined;
-  const reply = await withKey(request, async (_, found) => {
+  const reply = await withAccount(request, async (_, found) => {
     caller = found;
     return new Response("ok");
   });
@@ -150,7 +150,7 @@ describe("the gate", () => {
 
   it("knows whose key it is and never passes the key on", async () => {
     let seen = "";
-    await withKey(post(key, undefined, { cookie: "__session=secret" }), async (request) => {
+    await withAccount(post(key, undefined, { cookie: "__session=secret" }), async (request) => {
       seen = JSON.stringify([...request.headers]) + (await request.text());
       return new Response("ok");
     });
@@ -177,7 +177,7 @@ describe("the gate", () => {
   it("limits each key on its own", async () => {
     const { id } = await db().apiKey.findUniqueOrThrow({ where: { hash: hashKey(key) } });
     limits.blocked.add("mcp");
-    const reply = await withKey(post(key), async () => new Response("ok"));
+    const reply = await withAccount(post(key), async () => new Response("ok"));
     expect(reply.status).toBe(429);
     expect(reply.headers.get("retry-after")).toBe("60");
     expect(limits.asked).toEqual([["mcp", id]]);
@@ -185,7 +185,7 @@ describe("the gate", () => {
 
   it("lets nobody in while the limits cannot be checked, and says no details", async () => {
     limits.down = true;
-    const reply = await withKey(post(key), async () => new Response("ok"));
+    const reply = await withAccount(post(key), async () => new Response("ok"));
     expect(reply.status).toBe(500);
     expect(await reply.text()).not.toContain("Redis");
     expect(reported).toHaveLength(1);
@@ -224,7 +224,7 @@ describe("the gate", () => {
   });
 
   it("reaches the MCP server", async () => {
-    const reply = await withKey(post(key), answerMcp);
+    const reply = await withAccount(post(key), answerMcp);
     expect(reply.status).toBe(200);
     expect(reply.headers.get("cache-control")).toBe("private, no-store");
     expect(await reply.text()).toContain('"tools"');

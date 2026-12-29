@@ -2,8 +2,13 @@ import "server-only";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { findCaller, type Caller } from "@/lib/keys/caller";
+import { findConnection } from "@/lib/keys/connection";
 import { readKey } from "@/lib/keys/key";
-import { countUse } from "@/lib/mcp/usage";
+import { challenge } from "@/lib/mcp/oauth";
+import { needs } from "@/lib/mcp/scopes";
+import { isTool } from "@/lib/mcp/tool-names";
+import { checkToken, readToken } from "@/lib/mcp/token";
+import { countUse, readCall } from "@/lib/mcp/usage";
 import { allowed } from "@/lib/security/rate-limit";
 import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 
@@ -48,32 +53,64 @@ async function readBody(request: Request): Promise<string | null> {
   }
 }
 
-async function wrongKey(request: Request): Promise<Response> {
+/** False when a network has sent too many wrong keys or tokens. */
+function mayGuess(request: Request): Promise<boolean> {
   const ip = clientIp(request.headers);
   const network = visitorHash(env().VISITOR_HASH_SECRET, { scope: "mcp", day: utcDay(new Date()), ip, agent: "" });
   // Assistants of many people can share one network, so this never holds up a good key.
-  if (!(await allowed("wrongKey", network))) return refuse(429, "Too many requests with a wrong key. Wait a minute.", wait);
+  return allowed("wrongKey", network);
+}
+
+async function wrongKey(request: Request): Promise<Response> {
+  if (!(await mayGuess(request))) return refuse(429, "Too many requests with a wrong key. Wait a minute.", wait);
   return refuse(401, `This API key is wrong or was revoked. Make a new one at ${page()}`, {
     "WWW-Authenticate": 'Bearer realm="TapTrail", error="invalid_token"',
   });
 }
 
+/** Tells the app to renew its token or to send the person to sign in again. */
+const signInAgain = () => refuse(401, "Your sign-in is not valid any more. Sign in to TapTrail again.", { "WWW-Authenticate": challenge("invalid_token") });
+const notAllowed = () => refuse(403, "The user did not allow this app to do that.", { "WWW-Authenticate": challenge("insufficient_scope") });
+
+/** The person and app behind a token, or the refusal. */
+async function fromToken(request: Request, token: string): Promise<Caller | Response> {
+  const found = await checkToken(token);
+  // Tokens run out every day, and many people share the network of an app. So only made-up ones count as guesses.
+  if (found === "expired") return signInAgain();
+  if (found === "wrong") {
+    return (await mayGuess(request)) ? signInAgain() : refuse(429, "Too many requests with a wrong token. Wait a minute.", wait);
+  }
+  if (found.scopes.length === 0) return notAllowed();
+  const caller = await findConnection(found);
+  if (caller === "gone") return signInAgain();
+  if (caller === "disconnected") return refuse(403, `The user disconnected this app from TapTrail. They can allow it again at ${page()}`);
+  if (caller === "full") return refuse(403, `This TapTrail account has too many connected apps. The user can disconnect one at ${page()}`);
+  return caller;
+}
+
+/** Null when the key is wrong or was revoked. */
+async function fromKey(header: string): Promise<Caller | null> {
+  const key = readKey(header);
+  return key ? findCaller(key) : null;
+}
+
 type Handle = (request: Request, caller: Caller) => Promise<Response>;
 
-/** Lets a request through to the MCP server only with a good key. */
-export async function withKey(request: Request, handle: Handle): Promise<Response> {
+/** Lets a request through to the MCP server only with a good key, or a good token of an app that signed in. */
+export async function withAccount(request: Request, handle: Handle): Promise<Response> {
   const started = performance.now();
   try {
     if (fromElsewhere(request)) return refuse(403, "Requests from other websites are not allowed.");
 
     const header = request.headers.get("authorization");
     if (!header) {
-      return refuse(401, `Send your API key as "Authorization: Bearer <key>". Make one at ${page()}`, {
-        "WWW-Authenticate": 'Bearer realm="TapTrail"',
+      return refuse(401, `Sign in, or send your API key as "Authorization: Bearer <key>". Make one at ${page()}`, {
+        "WWW-Authenticate": challenge(),
       });
     }
-    const key = readKey(header);
-    const caller = key && (await findCaller(key));
+    const token = readToken(header);
+    const caller = token ? await fromToken(request, token) : await fromKey(header);
+    if (caller instanceof Response) return caller;
     if (!caller) return await wrongKey(request);
     if (caller.blocked) return refuse(403, "TapTrail blocked this account.");
     if (!(await allowed("mcp", caller.keyId))) return refuse(429, "Too many requests with this key. Wait a minute.", wait);
@@ -82,8 +119,10 @@ export async function withKey(request: Request, handle: Handle): Promise<Respons
     if (body === null) return refuse(413, "This request is too long. Send fewer links at once.");
     // Many calls in one request would count as one. MCP dropped such batches in 2025.
     if (body.trimStart().startsWith("[")) return refuse(400, "Send one message per request.");
+    const tool = token ? readCall(body)?.tool : undefined;
+    if (tool && isTool(tool) && !caller.scopes.includes(needs[tool])) return notAllowed();
 
-    // The key ends here: nothing behind this line needs it, so nothing can log it.
+    // The key or token ends here: nothing behind this line needs it, so nothing can log it.
     const headers = new Headers(request.headers);
     headers.delete("authorization");
     headers.delete("cookie");

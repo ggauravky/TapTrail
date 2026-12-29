@@ -38,6 +38,7 @@ const health = await import("@/lib/admin/health");
 
 const queries: Record<string, () => Promise<unknown>> = {
   listKeys: () => keys.listKeys(OWNER),
+  listConnections: () => keys.listConnections(OWNER),
   linkItems: () => links.linkItems(OWNER),
   getOwnLink: () => links.getOwnLink(OWNER, ID),
   listPosters: () => posters.listPosters(OWNER, 30, ID),

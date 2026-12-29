@@ -31,7 +31,7 @@ vi.mock("@/lib/admin/queries", () => ({ PAGE: 25, searchUsers: async () => ({ us
 import { getAssistantOverview, getAssistantUser, listAssistantUsers } from "@/lib/admin/assistants";
 import { db } from "@/lib/db";
 import { hashKey, newKey } from "@/lib/keys/key";
-import { withKey } from "@/lib/mcp/gate";
+import { withAccount } from "@/lib/mcp/gate";
 import { answerMcp } from "@/lib/mcp/server";
 import { appOf, readCall, readReply } from "@/lib/mcp/usage";
 
@@ -41,7 +41,7 @@ const secret = newKey();
 const run = Math.random().toString(36).slice(2, 8);
 
 async function send(method: string, params: object, agent = "claude-code/2.1.0 (cli)") {
-  const reply = await withKey(
+  const reply = await withAccount(
     new Request("https://taptrail.test/api/mcp", {
       method: "POST",
       headers: {

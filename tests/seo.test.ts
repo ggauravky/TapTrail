@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PUBLIC } from "@/lib/mcp/oauth";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { imageHtml } from "@/lib/images/page";
@@ -61,12 +62,17 @@ describe("addresses that must never be found by searching", () => {
 
   it.each(answers)("%s is closed in robots.txt or answers noindex", (path, file) => {
     if (path.startsWith("/api/") || path in open) return;
+    if (/^export \{ GET, OPTIONS \} from "\.\/api\/mcp\/route";$/m.test(read(file))) return; // The same page twice.
     // Each reply carries the header, or takes it from the one shared place.
     const source = read(file).replace(/^const COMMON = .*"X-Robots-Tag": "noindex.*$/m, "");
     const replies = source.match(/new Response\(/g)?.length ?? 0;
-    const closed = source.match(/"X-Robots-Tag": "noindex|\.\.\.COMMON\b/g)?.length ?? 0;
+    const closed = source.match(/"X-Robots-Tag": "noindex|\.\.\.COMMON\b|headers: (?:\{ \.\.\.)?PUBLIC\b/g)?.length ?? 0;
     expect(replies).toBeGreaterThan(0);
     expect(closed).toBeGreaterThanOrEqual(replies);
+  });
+
+  it("has the header in the shared place of the sign-in pages", () => {
+    expect(PUBLIC["X-Robots-Tag"]).toBe("noindex");
   });
 
   it("knows each exception", () => {

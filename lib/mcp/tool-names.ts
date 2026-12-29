@@ -11,5 +11,6 @@ const tools = {
 
 export const CONNECT = "connect";
 
-export const isTool = (name: string): name is keyof typeof tools => Object.hasOwn(tools, name);
+export type ToolName = keyof typeof tools;
+export const isTool = (name: string): name is ToolName => Object.hasOwn(tools, name);
 export const toolLabel = (name: string) => (isTool(name) ? tools[name] : "Connect and read the tool list");
