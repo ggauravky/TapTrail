@@ -14,8 +14,44 @@ export const codexCommand = (endpoint: string) => `codex mcp add taptrail --url 
 export const antigravityCommand = (endpoint: string, key: string = PLACEHOLDER) =>
   `agy mcp add --type http -H "Authorization: Bearer ${key}" taptrail ${endpoint}`;
 
-/**
- * Public pages name only apps that were really tried. Set this to true once the
- * Claude app has been connected and has made a link, and its tab appears.
- */
-export const CLAUDE_APP_TESTED: boolean = false;
+export const isTested = (name: string) => (TESTED_APPS as readonly string[]).includes(name);
+
+// The official pages behind the texts below were read on 30 December 2026.
+
+/** code.claude.com/docs/en/mcp */
+export const claudeSignInCommand = (endpoint: string) =>
+  `claude mcp add --transport http --scope user taptrail ${endpoint}\nclaude mcp login taptrail`;
+
+/** docs.grok.com/build/features/mcp-servers */
+export const grokCommand = (endpoint: string, key?: string) =>
+  `grok mcp add --transport http taptrail ${endpoint}${key ? ` --header "Authorization: Bearer ${key}"` : ""}`;
+
+/** github.com/google-gemini/gemini-cli, docs/tools/mcp-server.md */
+export const geminiCliCommand = (endpoint: string, key?: string) =>
+  `gemini mcp add --scope user --transport http${key ? ` --header "Authorization: Bearer ${key}"` : ""} taptrail ${endpoint}`;
+
+/** Where people keep their key, so that no settings file holds it. */
+export const KEY_VARIABLE = "TAPTRAIL_KEY";
+
+const json = (server: object) => JSON.stringify({ mcpServers: { taptrail: server } }, null, 2);
+
+/** learn.chatgpt.com/docs/extend/mcp */
+export const codexConfig = (endpoint: string) =>
+  `[mcp_servers.taptrail]\nurl = "${endpoint}"\nbearer_token_env_var = "${KEY_VARIABLE}"`;
+
+/** antigravity.google/docs/mcp */
+export const antigravityConfig = (endpoint: string) =>
+  json({ serverUrl: endpoint, headers: { Authorization: `Bearer ${PLACEHOLDER}` } });
+
+/** docs.grok.com/build/agents-window/mcp */
+export const cursorConfig = (endpoint: string, withKey: boolean) =>
+  json({ url: endpoint, ...(withKey && { headers: { Authorization: `Bearer \${env:${KEY_VARIABLE}}` } }) });
+
+/** code.visualstudio.com/docs/agents/reference/mcp-configuration */
+export const copilotConfig = (endpoint: string, withKey: boolean) =>
+  json({
+    type: "http",
+    url: endpoint,
+    ...(withKey && { headers: { Authorization: `Bearer \${${KEY_VARIABLE}}` } }),
+    tools: ["*"],
+  });

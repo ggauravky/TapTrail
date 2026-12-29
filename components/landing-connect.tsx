@@ -82,7 +82,7 @@ export function LandingConnect({ endpoint }: { endpoint: string }) {
         ))}
       </fieldset>
       {TESTED_APPS.map((app) => {
-        const { shown, steps, command, label, what } = ways[app];
+        const { id, shown, steps, command, label, what } = ways[app];
         return (
           <div key={app} className={`mt-10 hidden ${shown}`}>
             <ol className="grid border-y max-md:divide-y md:grid-cols-3 md:divide-x">
@@ -98,6 +98,15 @@ export function LandingConnect({ endpoint }: { endpoint: string }) {
             </ol>
             <div className="mt-8">
               <Command text={command(endpoint)} label={label} what={what} />
+            </div>
+            <div className="mt-4 text-center">
+              <Link
+                href={`/docs/mcp/${id.replace("connect-", "")}`}
+                prefetch={false}
+                className="inline-flex min-h-11 items-center rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+              >
+                Full guide for {app}
+              </Link>
             </div>
           </div>
         );

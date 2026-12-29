@@ -1,21 +1,23 @@
 import { ImageResponse } from "next/og";
-import { pagesOf, shareImage, type PublicPage } from "@/lib/pages";
+import { drawnPages, shareImage, type PublicPage } from "@/lib/pages";
 import { site } from "@/lib/site";
 
 const nameOf = (page: PublicPage) => shareImage(page).split("/").at(-1)!;
 
 /** All of them are drawn during the build. */
-export const generateStaticParams = () => pagesOf("guide").map((page) => ({ page: nameOf(page) }));
+export const generateStaticParams = () => drawnPages.map((page) => ({ page: nameOf(page) }));
 
 /** Thin squared lines, as behind the first part of the landing page. */
 const lines = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><defs><pattern id="g" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" fill="none" stroke="#ececec" stroke-width="2"/></pattern></defs><rect width="1200" height="630" fill="url(#g)"/></svg>',
 )}`;
 
-/** The picture chat apps show beside a link to a guide. */
+const kinds: Record<PublicPage["kind"], string> = { home: "", docs: "Guides", guide: "Guide", app: "Guide", legal: "About this site" };
+
+/** The picture chat apps show beside a link to a page. */
 export async function GET(_: Request, { params }: RouteContext<"/docs/share-image/[page]">) {
   const { page: name } = await params;
-  const page = pagesOf("guide").find((one) => nameOf(one) === name);
+  const page = drawnPages.find((one) => nameOf(one) === name);
   if (!page) return new Response("Not found", { status: 404 });
   return new ImageResponse(
     (
@@ -42,7 +44,7 @@ export async function GET(_: Request, { params }: RouteContext<"/docs/share-imag
           {site.name}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <div style={{ fontSize: 34, color: "#14704b" }}>Guide</div>
+          <div style={{ fontSize: 34, color: "#14704b" }}>{kinds[page.kind]}</div>
           <div style={{ fontSize: 84, lineHeight: 1.05, letterSpacing: "-0.04em", maxWidth: 1020 }}>{page.title}</div>
         </div>
       </div>

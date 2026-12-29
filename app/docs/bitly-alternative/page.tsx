@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
+import { DocsPage } from "@/components/docs-page";
+import { inlineLink, Section, Table } from "@/components/text-page";
 import { pageMetadata, pages, readableDate } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.bitly);
@@ -15,7 +16,7 @@ const sources = [
 
 export default function BitlyPage() {
   return (
-    <TextPage page={pages.bitly}>
+    <DocsPage page={pages.bitly}>
       <p className="mt-6">
         For a few links a day with full statistics, TapTrail gives you more for free. For your own domain, a team, or an
         agreement about uptime, choose Bitly. We make TapTrail, so check the sources below yourself.
@@ -104,6 +105,6 @@ export default function BitlyPage() {
         <p>Bitly is a trademark of its owner. TapTrail has no connection with Bitly.</p>
         <p>Something changed or wrong here? Use “Report a problem” at the bottom of the page.</p>
       </Section>
-    </TextPage>
+    </DocsPage>
   );
 }

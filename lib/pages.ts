@@ -4,8 +4,8 @@ import { site } from "@/lib/site";
 
 export type PublicPage = {
   path: string;
-  /** Guides link to each other and get a share image drawn from their title. */
-  kind: "home" | "guide" | "legal";
+  /** "docs" is the docs home, "app" the guide for one AI app. Only the home page has a share image of its own. */
+  kind: "home" | "docs" | "guide" | "app" | "legal";
   /** The heading of the page, and its title in search results. */
   title: string;
   /** Short name for links, such as the one in the footer. */
@@ -23,13 +23,109 @@ export type PublicPage = {
  */
 export const pages = {
   home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2026-12-29" },
+  docs: {
+    path: "/docs",
+    kind: "docs",
+    title: "TapTrail docs",
+    label: "Docs",
+    description: "Guides for TapTrail: connect your AI assistant, change printed QR codes, set passwords and end dates, and understand your click counts.",
+    changed: "2026-12-30",
+  },
   mcp: {
     path: "/docs/mcp",
     kind: "guide",
-    title: "Make short links by asking Claude: MCP setup",
+    title: "Make short links with your AI assistant: MCP setup",
     label: "Connect an AI assistant",
-    description: "Connect Claude Code to TapTrail with one command, then ask it to shorten links, make QR codes and count clicks. Setup, all tools, limits and fixes.",
-    changed: "2026-12-29",
+    description: "Connect your AI assistant to TapTrail, then ask it to shorten links, make QR codes and count clicks. Setup for each app, all tools, limits and fixes.",
+    changed: "2026-12-30",
+  },
+  prompts: {
+    path: "/docs/prompts",
+    kind: "guide",
+    title: "Example prompts for short links",
+    label: "Example prompts",
+    description: "Prompts to copy into your AI assistant: shorten and name links, find them, count clicks, make QR codes and turn links off. In English and Hinglish.",
+    changed: "2026-12-30",
+  },
+  claudeCode: {
+    path: "/docs/mcp/claude-code",
+    kind: "app",
+    title: "Connect Claude Code to TapTrail",
+    label: "Claude Code",
+    description: "Add the TapTrail MCP server to Claude Code with a sign-in or an API key. Exact commands, how to check it, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  codex: {
+    path: "/docs/mcp/codex",
+    kind: "app",
+    title: "Connect Codex to TapTrail",
+    label: "Codex",
+    description: "Add the TapTrail MCP server to Codex with two commands or config.toml. Exact steps, how to check it, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  antigravity: {
+    path: "/docs/mcp/antigravity",
+    kind: "app",
+    title: "Connect Antigravity to TapTrail",
+    label: "Antigravity",
+    description: "Add the TapTrail MCP server to the Antigravity app, CLI or IDE. Exact steps and config, how to check it, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  geminiApp: {
+    path: "/docs/mcp/gemini-app",
+    kind: "app",
+    title: "Connect the Gemini app to TapTrail",
+    label: "Gemini app",
+    description: "Add TapTrail to the Gemini app as a custom app. Who can use custom apps, each step, how to check it, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  claudeApp: {
+    path: "/docs/mcp/claude-app",
+    kind: "app",
+    title: "Connect the Claude app to TapTrail",
+    label: "Claude app",
+    description: "Add TapTrail to the Claude app as a custom connector on the web, desktop and phone. Plan limits, each step, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  chatgpt: {
+    path: "/docs/mcp/chatgpt",
+    kind: "app",
+    title: "Connect ChatGPT to TapTrail",
+    label: "ChatGPT",
+    description: "Add TapTrail to ChatGPT on the web as a custom MCP server. Which plans can do it, each step, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  cursor: {
+    path: "/docs/mcp/cursor",
+    kind: "app",
+    title: "Connect Cursor to TapTrail",
+    label: "Cursor",
+    description: "Add the TapTrail MCP server to Cursor, now called Grok Build, in the editor or the terminal. Exact config, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  vscode: {
+    path: "/docs/mcp/vs-code",
+    kind: "app",
+    title: "Connect VS Code to TapTrail",
+    label: "VS Code",
+    description: "Add the TapTrail MCP server to GitHub Copilot in VS Code. Exact steps and config, how to check it, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  geminiCli: {
+    path: "/docs/mcp/gemini-cli",
+    kind: "app",
+    title: "Connect Gemini CLI to TapTrail",
+    label: "Gemini CLI",
+    description: "Add the TapTrail MCP server to Gemini CLI, and who can still use it since June 2026. Exact commands, common errors and how to disconnect.",
+    changed: "2026-12-30",
+  },
+  otherApps: {
+    path: "/docs/mcp/other-apps",
+    kind: "app",
+    title: "Connect another MCP app to TapTrail",
+    label: "Other MCP apps",
+    description: "What an app needs to work with the TapTrail MCP server, the address and header to enter, and why some apps cannot connect.",
+    changed: "2026-12-30",
   },
   scans: {
     path: "/docs/track-qr-code-scans",
@@ -100,8 +196,11 @@ export const pages = {
 const all: PublicPage[] = Object.values(pages);
 export const pagesOf = (kind: PublicPage["kind"]) => all.filter((page) => page.kind === kind);
 
-/** Guides share one drawing. The other pages have an opengraph-image.png in their folder. */
-export const shareImage = ({ path }: PublicPage) => path.replace(/^\/docs\//, "/docs/share-image/") + ".png";
+/** One drawing serves all pages but the home page, which has an opengraph-image.png in its folder. */
+export const drawnPages = all.filter((page) => page.kind !== "home");
+/** "/docs/mcp/codex" has its image at "/docs/share-image/mcp-codex.png". */
+export const shareImage = ({ path }: PublicPage) =>
+  `/docs/share-image/${path.replace(/^\/(?:docs\/)?/, "").replaceAll("/", "-")}.png`;
 
 /** "2026-12-28" as "December 28, 2026". */
 export const readableDate = (day: string) =>
@@ -121,8 +220,8 @@ export const pageMetadata = (page: PublicPage): Metadata => {
       url: path,
       title,
       description,
-      ...(kind === "guide" && {
-        images: [{ url: shareImage(page), width: 1200, height: 630, alt: `TapTrail guide: ${title}` }],
+      ...(kind !== "home" && {
+        images: [{ url: shareImage(page), width: 1200, height: 630, alt: `TapTrail: ${title}` }],
       }),
     },
   };

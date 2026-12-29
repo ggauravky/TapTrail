@@ -54,7 +54,7 @@ export default function PrivacyPage() {
 
       <Section title="When you connect an AI assistant">
         <p>
-          You can make an API key so that an assistant such as Claude can work with your links. TapTrail shows the key
+          You can make an API key so that your AI assistant can work with your links. TapTrail shows the key
           once and stores only a one-way hash of it, its last 4 characters, the name you gave it, and when it was made,
           last used and revoked. A revoked key stops working at once, and this record of it is kept. For each key and day,
           TapTrail also counts which tools the assistant used, how often and how long they took, how much text was

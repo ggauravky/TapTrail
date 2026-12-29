@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { inlineLink, Section, Shot, Table, TextPage } from "@/components/text-page";
+import { DocsPage } from "@/components/docs-page";
+import { inlineLink, Section, Shot, Table } from "@/components/text-page";
 import { pageMetadata, pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
@@ -8,7 +9,7 @@ export const metadata: Metadata = pageMetadata(pages.clicks);
 
 export default function ClicksPage() {
   return (
-    <TextPage page={pages.clicks}>
+    <DocsPage page={pages.clicks}>
       <p className="mt-6">
         If a link shows more clicks than you have readers, machines probably opened it too. Chat apps open a link to draw a
         preview, search engines follow it, and mail filters test it. Tools differ in how many of these they leave out. Here
@@ -97,6 +98,6 @@ export default function ClicksPage() {
           .
         </p>
       </Section>
-    </TextPage>
+    </DocsPage>
   );
 }

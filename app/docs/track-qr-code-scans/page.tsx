@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { posterRatio } from "@/lib/posters/scene";
 import { LazyArt } from "@/components/lazy-art";
-import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
+import { DocsPage } from "@/components/docs-page";
+import { inlineLink, Section, Table } from "@/components/text-page";
 import { siteUrl } from "@/lib/app-url";
 import { pageMetadata, pages } from "@/lib/pages";
 import { templates, TEMPLATES, type Template } from "@/lib/posters/content";
@@ -22,7 +23,7 @@ const samples: Template[] = ["poster", "table"];
 
 export default function ScansPage() {
   return (
-    <TextPage page={pages.scans}>
+    <DocsPage page={pages.scans}>
       <p className="mt-6">
         A QR code cannot count anything itself. It is only a picture of an address. To count scans, the code has to hold a
         short link: the link counts the visit and sends the person on. TapTrail makes both, and it is free.
@@ -116,6 +117,6 @@ export default function ScansPage() {
           More about this: <Link href={pages.clicks.path} prefetch={false} className={inlineLink}>how clicks are counted</Link>.
         </p>
       </Section>
-    </TextPage>
+    </DocsPage>
   );
 }

@@ -1,5 +1,5 @@
 import { Wordmark } from "@/components/wordmark";
-import { pagesOf } from "@/lib/pages";
+import { pages, pagesOf } from "@/lib/pages";
 import { site } from "@/lib/site";
 
 const groups = [
@@ -12,7 +12,7 @@ const groups = [
       [site.repo, "GitHub"],
     ],
   },
-  { name: "Docs", links: pagesOf("guide").map(({ path, label }) => [path, label]) },
+  { name: "Docs", links: [pages.docs, ...pagesOf("guide")].map(({ path, label }) => [path, path === "/docs" ? "All docs" : label]) },
   {
     name: "About this site",
     links: [

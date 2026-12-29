@@ -58,7 +58,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
  */
 const publicPaths = new Set<string>([problemPath, ...Object.values(pages).map(({ path }) => path)]);
 const isPlain = ({ pathname, searchParams }: URL) =>
-  publicPaths.has(pathname) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
+  (publicPaths.has(pathname) || pathname.startsWith("/docs/")) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily

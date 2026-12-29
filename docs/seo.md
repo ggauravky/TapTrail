@@ -5,8 +5,8 @@ Every public page is one entry in [`lib/pages.ts`](../lib/pages.ts). From that l
 - its title, description, canonical address and share texts
 - its line in `/sitemap.xml`, with the date
 - the "Last updated on" date on the page
-- its link in the footer, and under "Other guides" below every guide
-- for guides, the share image
+- its link in the footer (guides for single AI apps are only in the docs)
+- its share image, drawn from the title (only the home page has a picture of its own)
 
 A test fails if a page is neither in the list nor closed to search engines, so a private page cannot slip in.
 
@@ -33,24 +33,28 @@ Only write about a feature once it is live and works. No "coming soon" pages: th
 
    ```tsx
    import type { Metadata } from "next";
-   import { Section, TextPage } from "@/components/text-page";
+   import { DocsPage } from "@/components/docs-page";
+   import { Section } from "@/components/text-page";
    import { pageMetadata, pages } from "@/lib/pages";
 
    export const metadata: Metadata = pageMetadata(pages.short);
 
    export default function ShortPage() {
      return (
-       <TextPage page={pages.short}>
+       <DocsPage page={pages.short}>
          <p className="mt-6">The answer, in the first two sentences.</p>
          <Section title="One step or question">
            <p>…</p>
          </Section>
-       </TextPage>
+       </DocsPage>
      );
    }
    ```
 
    `Table` and `Shot` in the same file draw tables and screenshots. Pictures go to `public/docs/` as WebP, with a text that says what they show.
+   Put every `Section` directly inside `DocsPage`. The list "On this page" and the search are made from them.
+
+   Then add the page to a topic in `lib/docs/topics.ts` (sidebar, docs home, previous and next) and to `app/docs/search-index/route.ts`. Tests fail if you forget one.
 4. **Check every claim** against the code. Take limits from the code where you can, such as `PASSWORD_MIN`. Say what the feature does not do.
 5. **Link to it** from the guide or home page section where a reader would want it.
 6. **Run the checks:**
@@ -96,3 +100,11 @@ Moving to a domain of your own: [custom-domain.md](custom-domain.md), step 8.
 | Bing | Bing Webmaster Tools, **Search Performance** | The same as for Google |
 
 Compare 28 days with the 28 days before. New pages often need weeks before the numbers mean anything.
+
+## Guides for AI apps
+
+Facts about each app are in `lib/docs/apps.ts`, and commands and settings are in `lib/keys/connect.ts`. The guide itself is `app/docs/mcp/<app>/page.tsx`.
+
+- An app is "Tested" only if it is in `TESTED_APPS`. Add it there after it has made and checked a real link.
+- The apps change often. Every few months, open each address in `source`, compare the steps, and set `APPS_CHECKED` to that day.
+- Never write a settings format from memory.

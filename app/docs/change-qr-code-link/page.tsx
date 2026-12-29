@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
+import { DocsPage } from "@/components/docs-page";
+import { inlineLink, Section, Table } from "@/components/text-page";
 import { pageMetadata, pages } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.printed);
 
 export default function PrintedPage() {
   return (
-    <TextPage page={pages.printed}>
+    <DocsPage page={pages.printed}>
       <p className="mt-6">
         The printed pattern can never change. But if it holds a short link, you can change where that link leads, and every
         printed copy leads to the new page. If it holds the final address itself, nobody can change it.
@@ -77,6 +78,6 @@ export default function PrintedPage() {
           .
         </p>
       </Section>
-    </TextPage>
+    </DocsPage>
   );
 }

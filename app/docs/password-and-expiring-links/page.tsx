@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Section, Shot, Table, TextPage } from "@/components/text-page";
+import { DocsPage } from "@/components/docs-page";
+import { Section, Shot, Table } from "@/components/text-page";
 import { PASS_SECONDS } from "@/lib/images/pass";
 import { imagesOn } from "@/lib/images/limits";
 import { PASSWORD_MIN } from "@/lib/links/options";
@@ -9,7 +10,7 @@ export const metadata: Metadata = pageMetadata(pages.locks);
 
 export default function LocksPage() {
   return (
-    <TextPage page={pages.locks}>
+    <DocsPage page={pages.locks}>
       <p className="mt-6">
         A TapTrail link can ask for a password, stop at a set time, or stop after a number of clicks. All three are free. You
         can set them when you make the link or add them later, and use them together.
@@ -80,6 +81,6 @@ export default function LocksPage() {
           <li>If the link already had clicks when you set the limit, those count too.</li>
         </ul>
       </Section>
-    </TextPage>
+    </DocsPage>
   );
 }

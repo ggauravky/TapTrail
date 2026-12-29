@@ -68,3 +68,12 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 - The page is the same for everyone and does not wait for Clerk. `components/visitor.tsx` only changes the buttons for people who are signed in.
 - Image links and the safe-link check are mentioned only if their keys are set when the site is built.
 - Share images are white with thin squared lines. Those of the guides are drawn from their titles in `app/docs/share-image`.
+
+## Docs
+
+- `app/docs/layout.tsx` draws the header, sidebar, search and footer once. `DocsPage` draws one guide, with "On this page" and previous and next.
+- Wide screens have three columns: 14.5rem sidebar, text of at most 70 characters, 13rem list of headings. Below `xl` the headings move into a closed list under the title. Below `lg` the sidebar becomes a drawer.
+- The drawer and the search are the browser's own popovers, so they open before any script has loaded.
+- Search: Ctrl K or Cmd K on every docs page. It loads its index (about 15 KB) when it is first opened.
+- `AppPicker` shows how to connect each AI app, on the docs home and the Assistants page. `Status` says "Tested" in green or "Not tested yet" in grey, never by colour alone.
+- `Command` is for text to copy into a terminal, file or chat. It marks `YOUR_KEY`.

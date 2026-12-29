@@ -7,7 +7,7 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { imageHtml } from "@/lib/images/page";
 import { visitorPage } from "@/lib/links/visitor-page";
-import { absolute, hiddenPage, pageMetadata, pages, pagesOf, readableDate, shareImage, type PublicPage } from "@/lib/pages";
+import { absolute, drawnPages, hiddenPage, pageMetadata, pages, pagesOf, readableDate, shareImage, type PublicPage } from "@/lib/pages";
 
 const all: PublicPage[] = Object.values(pages);
 const read = (file: string) => readFileSync(file, "utf8");
@@ -92,7 +92,7 @@ describe("addresses that must never be found by searching", () => {
 
   it("leaves the dashboard, admin, sign-in and short links out of the sitemap", () => {
     for (const { url } of sitemap()) {
-      expect(new URL(url).pathname).toMatch(/^\/(?:|report|privacy|terms|docs\/[a-z0-9-]+)$/);
+      expect(new URL(url).pathname).toMatch(/^\/(?:|report|privacy|terms|docs(?:\/mcp)?(?:\/[a-z0-9-]+)?)$/);
     }
   });
 });
@@ -126,6 +126,20 @@ describe("sitemap and robots", () => {
   });
 });
 
+describe("addresses that were public before", () => {
+  it("keeps every guide where it was", () => {
+    for (const path of [
+      "/docs/mcp",
+      "/docs/track-qr-code-scans",
+      "/docs/change-qr-code-link",
+      "/docs/password-and-expiring-links",
+      "/docs/how-clicks-are-counted",
+      "/docs/bitly-alternative",
+    ])
+      expect(all.map((page) => page.path)).toContain(path);
+  });
+});
+
 describe("page descriptions", () => {
   it("has a title, description and canonical for each page, and none twice", () => {
     for (const key of ["path", "title", "description"] as const) expect(new Set(all.map((page) => page[key])).size).toBe(all.length);
@@ -135,7 +149,7 @@ describe("page descriptions", () => {
       const metadata = pageMetadata(page);
       expect(metadata.alternates?.canonical).toBe(page.path);
       expect(metadata.openGraph).toMatchObject({ url: page.path, title: page.title, description: page.description });
-      if (page.kind === "guide") {
+      if (page.kind !== "home") {
         expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: shareImage(page), width: 1200, height: 630 })]);
       } else {
         expect(files("opengraph-image.png").map(pathOf)).toContain(page.path);
@@ -145,18 +159,18 @@ describe("page descriptions", () => {
   });
 
   it("keeps guides together, each with a page and an image of its own", () => {
-    const guides = pagesOf("guide");
+    const guides = [...pagesOf("guide"), ...pagesOf("app")];
     expect(guides.length).toBeGreaterThan(0);
-    expect(new Set(guides.map(shareImage)).size).toBe(guides.length);
+    expect(new Set(drawnPages.map(shareImage)).size).toBe(drawnPages.length);
     for (const guide of guides) {
-      expect(guide.path).toMatch(/^\/docs\/[a-z0-9-]+$/);
+      expect(guide.path).toMatch(guide.kind === "app" ? /^\/docs\/mcp\/[a-z0-9-]+$/ : /^\/docs\/[a-z0-9-]+$/);
       expect(guide.title.length).toBeLessThanOrEqual(60);
-      expect(read(`app${guide.path}/page.tsx`)).toMatch(/<TextPage page=\{pages\.\w+\}>/);
+      expect(read(`app${guide.path}/page.tsx`)).toMatch(/<(?:DocsPage|AppGuide)\s+page=\{pages\.\w+\}/);
     }
   });
 
   it("promises nothing that is not there yet", () => {
-    for (const { path } of pagesOf("guide")) expect(read(`app${path}/page.tsx`)).not.toMatch(/coming soon|open[- ]source/i);
+    for (const { path } of [...pagesOf("guide"), ...pagesOf("app")]) expect(read(`app${path}/page.tsx`)).not.toMatch(/coming soon|open[- ]source/i);
   });
 });
 

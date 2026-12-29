@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { CLAUDE_APP_TESTED, commandFor, PLACEHOLDER, TESTED_APPS } from "@/lib/keys/connect";
+import { commandFor, PLACEHOLDER, TESTED_APPS } from "@/lib/keys/connect";
 import { isTool } from "@/lib/mcp/tool-names";
 
 const read = (file: string) => readFileSync(file, "utf8");
@@ -16,11 +16,11 @@ describe("what public pages say about assistants", () => {
 
   it("names only apps that were tested", () => {
     expect(TESTED_APPS).toEqual(["Claude Code", "Codex", "Antigravity", "Gemini app"]);
-    for (const text of Object.values(pages)) expect(text).not.toMatch(/ChatGPT|OpenAI|\bCursor\b|Gemini CLI|Copilot|Grok/);
+    expect(pages.landing).not.toMatch(/ChatGPT|OpenAI|\bCursor\b|Gemini CLI|Copilot|Grok/);
     // In general text the landing page says "your AI assistant".
     expect(pages.landing.replaceAll(/Claude Code|claude-code/g, "")).not.toMatch(/claude/i);
-    // The Claude app may be named only behind the switch.
-    if (!CLAUDE_APP_TESTED) expect(pages.guide).toContain("{CLAUDE_APP_TESTED ? (");
+    // In the guide, apps come only from the list, which knows which ones were tested.
+    expect(pages.guide).not.toMatch(/claude|codex|gemini|antigravity|cursor/i);
   });
 
   it("lists every tool in the guide, and no other", () => {

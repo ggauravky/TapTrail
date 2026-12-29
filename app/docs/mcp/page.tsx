@@ -1,21 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
-import { Command } from "@/components/command";
-import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
-import { siteUrl } from "@/lib/app-url";
-import { CLAUDE_APP_TESTED, commandFor } from "@/lib/keys/connect";
+import { Assistants, Code, endpoint, Status } from "@/components/app-guide";
+import { DocsPage } from "@/components/docs-page";
+import { inlineLink, Section, Table } from "@/components/text-page";
+import { apps } from "@/lib/docs/apps";
 import { CONNECTIONS_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import { pageMetadata, pages } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.mcp);
-
-const endpoint = new URL("/api/mcp", siteUrl()).href;
-const assistants = (
-  <Link href="/dashboard/assistants" prefetch={false} className={inlineLink}>
-    Assistants
-  </Link>
-);
 
 /** Breaks a long name only after an underscore, so it stays readable on a phone. */
 const Tool = ({ name }: { name: string }) => (
@@ -35,63 +28,53 @@ const Tool = ({ name }: { name: string }) => (
 
 export default function McpPage() {
   return (
-    <TextPage page={pages.mcp}>
+    <DocsPage page={pages.mcp}>
       <p className="mt-6">
-        TapTrail has an MCP server, so an AI assistant can make and check short links in your account. You add it to Claude
-        Code with one command and an API key. Then you ask in plain words, such as “shorten this, it’s my portfolio”.
+        TapTrail has an MCP server, so your AI assistant can make and check short links in your account. You connect the
+        assistant once. Then you ask in plain words, such as “shorten this, it’s my portfolio”.
       </p>
 
-      <Section title="Connect Claude Code">
-        <ol>
-          <li>Sign in to TapTrail, open {assistants}, and make a key. Name it after the device it is for.</li>
-          <li>Copy the command that TapTrail shows with the key, and run it in your terminal. The key is shown only this once.</li>
-          <li>
-            Start Claude Code and type <code>/mcp</code>. TapTrail should be listed as connected.
-          </li>
-        </ol>
-        <p>If you saved only the key, put it into this command:</p>
-        <div className="mt-4">
-          <Command text={commandFor(endpoint)} label="Terminal" what="Copy command" />
+      <Section title="Choose your app">
+        <p>
+          “Tested” means that we have made and checked links with the app. For the others we follow the official instructions.
+        </p>
+        <div className="mt-5 divide-y rounded-xl border">
+          {apps.map(({ id, name, tested, key, limit }) => (
+            <div key={id} className="flex flex-wrap items-center gap-x-4 px-4 py-3 sm:px-5">
+              <Link href={`/docs/mcp/${id}`} prefetch={false} className={`${inlineLink} inline-flex min-h-11 items-center`}>
+                {name}
+              </Link>
+              <div className="ml-auto">
+                <Status tested={tested} />
+              </div>
+              <div className="w-full text-base text-muted-foreground">
+                {key ? "Sign-in or API key" : "Sign-in only"}. {limit ? `${limit.replace(/\.$/, "")}.` : null}
+              </div>
+            </div>
+          ))}
         </div>
+        <p>
+          Your app is not here? See{" "}
+          <Link href={pages.otherApps.path} prefetch={false} className={inlineLink}>
+            what an app must support
+          </Link>
+          . Not every AI app can connect.
+        </p>
       </Section>
 
-      {CLAUDE_APP_TESTED ? (
-        <Section title="Connect the Claude app">
-          <ol>
-            <li>Make a key under {assistants} and copy it.</li>
-            <li>In Connectors, add a custom connector with the address below.</li>
-            <li>For the sign-in choose “API key”, enter your key, and send it as “Authorization: Bearer”.</li>
-          </ol>
-        </Section>
-      ) : null}
-
-      <Section title="Other apps">
-        <p>
-          {CLAUDE_APP_TESTED ? "We have tested Claude Code and the Claude app." : "So far we have tested only Claude Code."} Another
-          app can work if it connects to remote MCP servers over Streamable HTTP and either lets people sign in (OAuth) or lets
-          you set a header.
-        </p>
-        <div className="mt-4">
-          <Command text={endpoint} label="Server address" what="Copy address" />
-        </div>
-        <h3>With a sign-in</h3>
-        <ol>
-          <li>Add a remote MCP server in the app, with the server address above. You need no key.</li>
-          <li>The app opens a sign-in page. Sign in to TapTrail there.</li>
+      <Section title="How connecting works">
+        <p>Every app needs the address of the TapTrail server:</p>
+        <Code text={endpoint} label="Server address" what="Copy address" />
+        <ul>
+          <li>With a sign-in, the app opens TapTrail in your browser and you allow access. You need no key.</li>
           <li>
-            Read the name of the app, what it asks for and where it will send you. Allow it only if you started this
-            yourself and know the app.
+            With an API key, you make a key under <Assistants /> and give it to the app. This suits apps in a terminal.
           </li>
-        </ol>
+        </ul>
         <p>
-          To stop an app, open {assistants} and select Disconnect. It loses access at once and stays off until you allow it
-          there again.
+          On the sign-in page, read the name of the app, what it asks for and where it sends you. Allow it only if you
+          started this yourself.
         </p>
-        <h3>With a key</h3>
-        <p>Make a key under {assistants}, and send it in this header:</p>
-        <div className="mt-4">
-          <Command text="Authorization: Bearer YOUR_KEY" label="Header" what="Copy header" />
-        </div>
       </Section>
 
       <Section title="What you can ask">
@@ -109,6 +92,7 @@ export default function McpPage() {
           ]}
         />
         <p>
+          The <Link href={pages.prompts.path} prefetch={false} className={inlineLink}>example prompts</Link> are ready to copy.
           Statistics here are totals per day. Places, devices and the sites your clicks come from are on the website. So are
           colours, logos and posters for QR codes.
         </p>
@@ -157,15 +141,15 @@ export default function McpPage() {
           caption="Problems and what to do"
           head={["You see", "What to do"]}
           rows={[
-            ["The API key is wrong or was revoked", <>Make a new key under {assistants}, then add the server again.</>],
-            ["The user disconnected this app", <>Open {assistants} and select “Allow again” beside the app.</>],
-            ["taptrail already exists", <>Run <code>claude mcp remove --scope user taptrail</code>, then the command with the new key.</>],
+            ["The API key is wrong or was revoked", <>Make a new key under <Assistants />, then add the server again.</>],
+            ["The user disconnected this app", <>Open <Assistants /> and select “Allow again” beside the app.</>],
+            ["A problem in one app", "Look at the end of the guide for that app."],
             ["Too many requests", "Wait a minute, then ask again."],
             ["The assistant does not use TapTrail", "Name it in your request: “shorten this with TapTrail”."],
             ["The name is taken", "Choose one of the free names in the answer, or another one."],
           ]}
         />
       </Section>
-    </TextPage>
+    </DocsPage>
   );
 }

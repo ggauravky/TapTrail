@@ -22,7 +22,7 @@ export const hashKey = (key: string) => createHash("sha256").update(key).digest(
 
 /**
  * The key from "Authorization: Bearer <key>", or null when it cannot be one of
- * ours. The Claude app sends the header exactly as people typed it, and many
+ * ours. Some apps send the header exactly as people typed it, and many
  * will paste only the key, so that works too.
  */
 export function readKey(header: string | null): string | null {

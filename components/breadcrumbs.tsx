@@ -4,8 +4,15 @@ import { JsonLd } from "@/components/json-ld";
 import { absolute, pages, type PublicPage } from "@/lib/pages";
 
 /** The way back to the home page, for people and for search engines. */
-export function Breadcrumbs({ page }: { page: Pick<PublicPage, "path" | "label"> }) {
-  const trail = [pages.home, page];
+export function Breadcrumbs({
+  page,
+  within = [],
+}: {
+  page: Pick<PublicPage, "path" | "label">;
+  /** The pages between the home page and this one. */
+  within?: Pick<PublicPage, "path" | "label">[];
+}) {
+  const trail = [pages.home, ...within, page];
   return (
     <>
       <nav aria-label="Breadcrumb">

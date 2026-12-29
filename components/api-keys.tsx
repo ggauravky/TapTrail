@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, Copy, KeyRound, Link2 } from "lucide-react";
-import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import Link from "next/link";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { AppPicker } from "@/components/app-picker";
 import { useBrowserCheck } from "@/components/browser-check";
 import { Field } from "@/components/field";
 import { LocalDate, LocalTime } from "@/components/local-time";
@@ -11,7 +13,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
 import { createKey, revokeKey, setConnected, type KeyState } from "@/lib/keys/actions";
-import { commandFor } from "@/lib/keys/connect";
+import { antigravityCommand, commandFor } from "@/lib/keys/connect";
 import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import type { ConnectionItem, KeyItem } from "@/lib/keys/queries";
 
@@ -64,6 +66,7 @@ function NewKey({ name, value, endpoint, done }: { name: string; value: string; 
         text={commandFor(endpoint, value)}
         what="Command"
       />
+      <CopyRow label="Command for Antigravity" text={antigravityCommand(endpoint, value)} what="Command" />
       <Button size="lg" onClick={done} className="w-full sm:w-auto">
         I saved the key
       </Button>
@@ -93,7 +96,7 @@ function CreateForm({ action, state, pending }: { action: (data: FormData) => vo
         <Field
           name="name"
           label="Name"
-          placeholder="Claude on my laptop"
+          placeholder="Codex on my laptop"
           hint="Use one key for each app, so you can revoke one without the others."
           autoComplete="off"
           maxLength={KEY_NAME_MAX}
@@ -276,74 +279,15 @@ function ConnectionList({ connections }: { connections: ConnectionItem[] }) {
   );
 }
 
-const apps = [
-  { id: "code", label: "Claude Code" },
-  { id: "app", label: "Claude app" },
-  { id: "other", label: "Other apps" },
-] as const;
-
-const steps: Record<(typeof apps)[number]["id"], ReactNode[]> = {
-  code: [
-    "Make a key above. The command that comes with it already holds the key.",
-    "Run that command in your terminal. If you saved only the key, put it into the command below.",
-    <>
-      Start Claude Code and type <code>/mcp</code> to see that TapTrail is connected.
-    </>,
-  ],
-  app: [
-    "Make a key above and copy it.",
-    "Open Connectors, select Add, then “Add custom connector”, and enter the address below.",
-    "For the sign-in choose “API key”, enter your key and send it as “Authorization: Bearer”.",
-  ],
-  other: [
-    "Add a remote MCP server with the address below. Some apps call it a custom connector or custom app.",
-    "If the app opens a sign-in page, sign in to TapTrail. Read the name of the app, what it asks for and where it sends you, then allow it. You need no key.",
-    "If the app asks for a header instead, make a key above and set Authorization to “Bearer”, a space and your key.",
-  ],
-};
-
-function ConnectApp({ endpoint }: { endpoint: string }) {
-  const [app, setApp] = useState<(typeof apps)[number]["id"]>("code");
-  return (
-    <section>
-      <h2 className="text-xl font-semibold">Connect an app</h2>
-      <div className={`${card} mt-3`}>
-        <fieldset className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
-          <legend className="sr-only">Your app</legend>
-          {apps.map(({ id, label }) => (
-            <label
-              key={id}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-1 text-center text-sm font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:text-base"
-            >
-              <input type="radio" name="app" checked={app === id} onChange={() => setApp(id)} className="sr-only" />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <ol className="mt-6 space-y-4">
-          {steps[app].map((step, index) => (
-            <li key={index} className="flex gap-3">
-              <span
-                aria-hidden="true"
-                className="grid size-7 shrink-0 place-items-center rounded-full bg-trail-tint text-sm font-semibold text-trail"
-              >
-                {index + 1}
-              </span>
-              <span className="max-w-[62ch] min-w-0 pt-0.5 text-pretty">{step}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-6 border-t pt-5">
-          {app === "code" ? (
-            <CopyRow key="command" label="Command" text={commandFor(endpoint)} what="Command" />
-          ) : (
-            <CopyRow key="address" label="Server address" text={endpoint} what="Address" />
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
+const ConnectApp = ({ endpoint }: { endpoint: string }) => (
+  <section>
+    <h2 className="text-xl font-semibold">Connect an app</h2>
+    <p className="mt-1 mb-3 text-pretty text-muted-foreground">
+      “Tested” means that we have made and checked links with the app. For the others we follow the official instructions.
+    </p>
+    <AppPicker endpoint={endpoint} />
+  </section>
+);
 
 const examples = [
   "Shorten this link, it’s my portfolio",
@@ -366,6 +310,13 @@ function Examples() {
           </li>
         ))}
       </ul>
+      <Link
+        href="/docs/prompts"
+        prefetch={false}
+        className="mt-2 inline-flex min-h-11 items-center rounded-sm font-semibold underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+      >
+        More example prompts
+      </Link>
     </section>
   );
 }

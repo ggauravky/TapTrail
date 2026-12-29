@@ -18,7 +18,12 @@ const isObject = (value: unknown): value is Json => typeof value === "object" &&
 const apps: [part: RegExp, name: string][] = [
   [/claude-code/i, "Claude Code"],
   [/claude/i, "Claude app"],
-  [/cursor/i, "Cursor"],
+  // Before OpenAI and Google in general, because one name may hold the other.
+  [/codex/i, "Codex"],
+  [/antigravity/i, "Antigravity"],
+  [/gemini-cli|geminicli/i, "Gemini CLI"],
+  [/gemini/i, "Gemini app"],
+  [/cursor|grok/i, "Cursor"],
   [/vscode|visual studio code/i, "VS Code"],
   [/openai|chatgpt/i, "ChatGPT"],
   [/inspector/i, "MCP Inspector"],

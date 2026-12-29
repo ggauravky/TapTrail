@@ -11,7 +11,7 @@ import { pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
 const links = [
-  { href: pages.mcp.path, label: "Docs" },
+  { href: pages.docs.path, label: "Docs" },
   { href: site.repo, label: "GitHub" },
 ];
 
@@ -21,7 +21,7 @@ export function LandingHeader() {
     <HeaderFrame>
         <Wordmark />
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">
-          <a href={pages.mcp.path} className={buttonVariants({ variant: "ghost" })}>
+          <a href={pages.docs.path} className={buttonVariants({ variant: "ghost" })}>
             Docs
           </a>
           <a href={site.repo} className={buttonVariants({ variant: "ghost" })}>
