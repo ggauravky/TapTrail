@@ -36,13 +36,27 @@ async function load(): Promise<void> {
   goodUntil = Date.now() + HOUR;
 }
 
+/** One request at a time, however many need it. */
+const reload = () => (loading ??= load().finally(() => (loading = null)));
+
+/** Gets the keys ready before the first token comes. When that fails, the token may still ask at once. */
+export async function loadKeys(): Promise<void> {
+  const before = askedAt;
+  if (Date.now() < goodUntil || Date.now() - before < MINUTE) return;
+  try {
+    await reload();
+  } catch (error) {
+    askedAt = before;
+    throw error;
+  }
+}
+
 /** Made-up key names cannot make us ask Clerk more than once a minute. */
 async function findKey(id: string): Promise<JsonWebKey | undefined> {
   const now = Date.now();
   if (loading || (now - askedAt >= MINUTE && (now >= goodUntil || !keys.has(id)))) {
-    loading ??= load().finally(() => (loading = null));
     try {
-      await loading;
+      await reload();
     } catch (error) {
       // Keys we already have stay good while Clerk is away.
       if (!keys.has(id)) throw error;

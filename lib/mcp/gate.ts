@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { findCaller, type Caller } from "@/lib/keys/caller";
@@ -9,6 +10,7 @@ import { needs } from "@/lib/mcp/scopes";
 import { isTool } from "@/lib/mcp/tool-names";
 import { checkToken, readToken } from "@/lib/mcp/token";
 import { countUse, readCall } from "@/lib/mcp/usage";
+import { warmUp } from "@/lib/mcp/warm";
 import { allowed } from "@/lib/security/rate-limit";
 import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 
@@ -104,6 +106,8 @@ export async function withAccount(request: Request, handle: Handle): Promise<Res
 
     const header = request.headers.get("authorization");
     if (!header) {
+      // Often an app about to sign in, which comes back with a token within a minute.
+      after(warmUp);
       return refuse(401, `Sign in, or send your API key as "Authorization: Bearer <key>". Make one at ${page()}`, {
         "WWW-Authenticate": challenge(),
       });

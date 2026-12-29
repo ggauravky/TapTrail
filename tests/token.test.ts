@@ -95,6 +95,15 @@ describe("the keys of the sign-in server", () => {
     expect(clerk).toHaveBeenCalledTimes(1);
   });
 
+  it("can be read before the first token, and a failure there does not hold the token up", async () => {
+    const { checkToken, loadKeys } = await load();
+    clerk.mockRejectedValueOnce(new Error("away"));
+    await expect(loadKeys()).rejects.toThrow("away");
+    expect(await checkToken(makeToken(RESOURCE))).toMatchObject({ userId: "user_1" });
+    await loadKeys();
+    expect(clerk).toHaveBeenCalledTimes(2);
+  });
+
   it("are not asked for again by made-up key names", async () => {
     const { checkToken } = await load();
     for (let i = 0; i < 30; i++) await checkToken(makeToken(RESOURCE, { header: { kid: `made-up-${i}` } }));

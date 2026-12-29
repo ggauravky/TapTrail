@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { clerkClient } from "@clerk/nextjs/server";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { noteUse, type Caller } from "@/lib/keys/caller";
@@ -16,18 +16,23 @@ export const hashConnection = ({ userId, clientId }: Pick<Token, "userId" | "cli
 
 type Row = { keyId: string; blocked: boolean; closed: boolean; lastUsedAt: Date | null };
 
-/** The name an app gave itself at Clerk. An app known by an address is called by its host, which it cannot invent. */
-async function nameOf(clientId: string): Promise<string> {
-  if (URL.canParse(clientId)) return new URL(clientId).hostname.slice(0, KEY_NAME_MAX);
+const NAMELESS = "App without a name";
+
+/** An app known by an address is called by its host, which it cannot invent. Others get their name a moment later. */
+const firstName = (clientId: string) =>
+  URL.canParse(clientId) ? new URL(clientId).hostname.slice(0, KEY_NAME_MAX) : NAMELESS;
+
+/** Saves the name an app gave itself at Clerk. It runs after the answer, because an app may not wait for its first one. */
+async function saveName(hash: string, clientId: string): Promise<void> {
   try {
+    const { clerkClient } = await import("@clerk/nextjs/server");
     const { oauthApplications } = await clerkClient();
     const { data } = await oauthApplications.list({ nameQuery: clientId, limit: 10 });
     const name = data.find((app) => app.clientId === clientId)?.name.replace(/\s+/g, " ").trim();
-    if (name) return name.slice(0, KEY_NAME_MAX);
+    if (name) await db().apiKey.updateMany({ where: { hash }, data: { name: name.slice(0, KEY_NAME_MAX) } });
   } catch (error) {
     await reportError("Name of an app", error);
   }
-  return "App without a name";
 }
 
 /** Asked for every request and never cached, so a disconnected app stops at once. */
@@ -45,7 +50,7 @@ export async function findConnection(token: Token): Promise<Caller | "disconnect
 
   let row = await read();
   if (!row) {
-    const name = await nameOf(clientId);
+    const name = firstName(clientId);
     const problem = await db().$transaction(async (tx) => {
       await tx.user.createMany({ data: { id: userId }, skipDuplicates: true });
       // Holds the account, so many new apps at once cannot pass the limit.
@@ -61,6 +66,7 @@ export async function findConnection(token: Token): Promise<Caller | "disconnect
       return null;
     });
     if (problem) return problem;
+    if (name === NAMELESS) after(() => saveName(hash, clientId));
     row = await read();
     if (!row) return "gone";
   }

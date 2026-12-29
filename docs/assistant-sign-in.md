@@ -99,6 +99,22 @@ On 29 December 2026, on a local build with a test account and the real Clerk dev
 - **Audience.** An app that sends no `resource` gets a token without an audience, and TapTrail refuses it.
 - **Refresh** keeps the audience. **Disconnect** stops a valid token on the next request.
 
+## The first answer must be quick
+
+On 29 December 2026 the Gemini app connected on the second try. On the first, its first request got a good answer after
+2.4 seconds, but it did not ask for the list of tools. On the second it waited under half a second. Nothing failed on
+our side, so the wait is the likely reason, not a proven one. Since then:
+
+- The app's name is read from Clerk after the first answer, not before it. For a moment it can show as "App without a
+  name".
+- A request without a token, which apps send before they sign in, gets Clerk's keys and the database ready.
+
+On a local build the first answer went from about 2.3 to 1.2 seconds, and on a server that had just started from 4.5 to
+about 4. The test database is far away, so the live site is faster than both.
+
+Gemini shows the app as "[Custom] Usetaptrail". Google adds "[Custom]", and the name matches the site address. The
+discovery page already says "TapTrail", and Gemini does not use it.
+
 ## Putting it live
 
 Push to `main`. The production build runs the migration `20261229200000_connections` first, then builds. It adds one

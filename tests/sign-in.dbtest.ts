@@ -6,7 +6,7 @@ const who = vi.hoisted(() => ({ id: "" }));
 const limits = vi.hoisted(() => ({ blocked: new Set<string>(), asked: [] as [string, string][] }));
 const background = vi.hoisted((): Promise<unknown>[] => []);
 const reported = vi.hoisted((): unknown[] => []);
-const names = vi.hoisted(() => ({ list: [] as { clientId: string; name: string }[], down: false }));
+const names = vi.hoisted(() => ({ list: [] as { clientId: string; name: string }[], down: false, wait: Promise.resolve() }));
 
 vi.mock("@/lib/admin/people", () => ({ findPeople: async () => new Map() }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void background.push(task()) }));
@@ -26,6 +26,7 @@ vi.mock("@clerk/nextjs/server", () => ({
   clerkClient: async () => ({
     oauthApplications: {
       list: async () => {
+        await names.wait;
         if (names.down) throw new Error("Clerk is down");
         return { data: names.list };
       },
@@ -145,6 +146,20 @@ describe("signing in from an app", () => {
     const listed = JSON.stringify(await listConnections(OWNER));
     expect(listed).toContain("Test app");
     expect(listed).not.toMatch(/hash|clientId|app_1/);
+  });
+
+  it("answers a new app before its name is known, and saves the name afterwards", async () => {
+    let answer = () => {};
+    names.wait = new Promise<void>((done) => (answer = done));
+    names.list = [{ clientId: "app_slow", name: "Slow name" }];
+    const before = background.length;
+    expect(await enter(post(token(OTHER, { client_id: "app_slow" })))).toMatchObject({ userId: OTHER });
+    const find = () => db().apiKey.findFirst({ where: { ownerId: OTHER, clientId: "app_slow" }, select: { name: true } });
+    expect(await find()).toEqual({ name: "App without a name" });
+    names.wait = Promise.resolve();
+    answer();
+    await Promise.all(background.slice(before));
+    expect(await find()).toEqual({ name: "Slow name" });
   });
 
   it("names an app that has an address by its host, and works when its name cannot be read", async () => {
