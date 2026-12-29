@@ -367,3 +367,7 @@ export function codeSquare({ layers }: Scene): Square {
   const code = items.find((item) => item.kind === "code")!;
   return { x: code.x + at[4], y: code.y + at[5], side: code.side };
 }
+
+/** Width divided by height. Of the folded table stand, only the side in front is shown. */
+export const posterRatio = (template: Template) =>
+  pageOf(template).width / (pageOf(template).height / (template === "table" ? 2 : 1));

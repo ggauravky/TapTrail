@@ -10,7 +10,7 @@ export function Command({ text, label, what }: { text: string; label: string; wh
         <div className="font-medium">{label}</div>
         <CopyButton text={text} label={what} className="bg-accent hover:bg-input/50" />
       </div>
-      <code className="block px-4 py-4 font-mono text-[0.9375rem] leading-relaxed wrap-anywhere sm:px-5 sm:py-5 sm:text-base">
+      <code className="block px-4 py-4 font-mono text-[0.9375rem] leading-relaxed whitespace-pre-wrap wrap-anywhere sm:px-5 sm:py-5 sm:text-base">
         {start}
         {end === undefined ? null : (
           <>

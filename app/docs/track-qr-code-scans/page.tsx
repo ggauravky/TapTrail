@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { posterRatio } from "@/components/landing-features";
+import { posterRatio } from "@/lib/posters/scene";
 import { LazyArt } from "@/components/lazy-art";
 import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
 import { siteUrl } from "@/lib/app-url";

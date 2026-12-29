@@ -1,1 +1,1 @@
-TapTrail: short links, just by asking your AI. A URL shortener with QR codes. The request “Shorten this” is answered by a signpost with a QR code.
+TapTrail: short links, just by asking your AI. A URL shortener with QR codes and click analytics, with a picture of its dashboard.

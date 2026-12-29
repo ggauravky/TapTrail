@@ -21,7 +21,6 @@ Tokens live in `app/globals.css`. Components use the token names, never raw colo
 | `trail` | `#14704b` | `#7fd1ab` | The accent: links, focus, chosen options, active links, unique visitors |
 | `trail-soft` | `#5a9c7d` | `#3f8465` | Repeat clicks |
 | `trail-tint` | `#e6f3ec` | `#173527` | Behind a chosen option, bars in lists |
-| `sign` | `#17513b` | `#14402f` | Green boards on the landing page |
 
 Yellow belongs to the logo and to nothing else in the interface. Dark mode has its own values: surfaces get lighter as they rise, and shadows matter less. A dark panel inside a light page gets the class `dark`. Text keeps a contrast of at least 4.5:1.
 
@@ -35,7 +34,7 @@ Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and
 
 - Spacing uses Tailwind's 4px steps. Panels pad 16px on phones and 20 to 28px above that.
 - Corners: `md` 8px for small parts, `lg` 12px for fields, `xl` 20px for panels, `2xl` 28px for large cards. Buttons and switches are pills.
-- `shadow-card` for panels, `shadow-lift` when one is hovered and for the floating bar, `shadow-float` for menus and dialogs.
+- `shadow-card` for panels, `shadow-lift` when one is hovered and for the floating bar, `shadow-float` for menus, dialogs and the product view.
 - Targets are 44px tall on phones and at least 36px with a mouse.
 
 ## Shared parts
@@ -51,18 +50,21 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 ## Motion
 
 - `ease-out-soft` for everything. 150ms for colour, 250ms for menus, about 400ms for charts.
-- The landing page has one demo, a signpost, which can be paused. Nothing else there moves by itself.
+- Nothing on the landing page moves by itself.
 - Everything that can be pressed dims at once (`:active` in `app/globals.css`), so a tap is answered before the work is done.
 - `RouteProgress` draws a thin bar at the top when the next page takes longer than 80ms. Do not add a spinner for that.
 - Dashboard and admin pages fade in over 180ms when the router brings them. A page that is loaded whole paints at once.
 - A placeholder has the size of what replaces it, so nothing moves. Check it on a phone and a wide screen.
 - Move and fade with `transform` and `opacity` only.
-- With reduced motion, the demo shows its result and nothing slides.
+- With reduced motion, nothing slides or fades.
 
 ## Landing page
 
-- The signpost is the one bold element: the short link is the board on top, each source is an arm, each click a painted mark. The share image shows it too.
-- Example links are short names such as `/open-day`, never made-up addresses.
-- QR codes and posters are drawn by the studio's own code (`components/landing-art.tsx`), loaded when they are nearly on screen. Their boxes have the right shape from the start.
+- Centred and quiet. The one bold thing is the product view (`components/landing-product.tsx`), drawn by the dashboard's own parts, so it changes when the dashboard does.
+- Each card of the grid holds a small working or real example, and the cards differ in width. Sample numbers add up; `tests/landing.test.ts` checks it.
+- General text says "your AI assistant". Apps are named only from `TESTED_APPS` in `lib/keys/connect.ts`.
+- Example links are short names such as `/open-day`, and example addresses end in `.example`.
+- Posters are drawn by the studio's own code (`components/landing-art.tsx`), loaded when they are nearly on screen. Their boxes have the right shape from the start.
 - The page is the same for everyone and does not wait for Clerk. `components/visitor.tsx` only changes the buttons for people who are signed in.
 - Image links and the safe-link check are mentioned only if their keys are set when the site is built.
+- Share images are white with thin squared lines. Those of the guides are drawn from their titles in `app/docs/share-image`.

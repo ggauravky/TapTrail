@@ -12,7 +12,6 @@
   --color-trail: var(--trail);
   --color-trail-soft: var(--trail-soft);
   --color-trail-tint: var(--trail-tint);
-  --color-sign: var(--sign);
   --color-primary-hover: var(--primary-hover);
   /* Type: display and title for the landing page, the default scale for the app. */
   --text-display: clamp(2.5rem, 1.55rem + 4.1vw, 5rem);
@@ -28,9 +27,6 @@
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
   --animate-grow: grow 420ms var(--ease-out-soft) backwards;
   --animate-rise: rise 420ms var(--ease-out-soft) backwards;
-  --animate-stamp: stamp 380ms var(--ease-out-soft) backwards;
-  --animate-tick: tick 260ms var(--ease-out-soft);
-  --animate-arrive: arrive 360ms var(--ease-out-soft) backwards;
   --animate-appear: appear 180ms ease-out backwards;
   --animate-advance: advance 12s cubic-bezier(0.05, 0.7, 0.1, 1) both;
   @keyframes appear {
@@ -45,23 +41,6 @@
     }
     to {
       transform: scaleX(0.92);
-    }
-  }
-  @keyframes stamp {
-    from {
-      opacity: 0;
-      transform: scale(1.06);
-    }
-  }
-  @keyframes tick {
-    from {
-      transform: translateY(-0.2em);
-    }
-  }
-  @keyframes arrive {
-    from {
-      opacity: 0;
-      transform: translateX(-0.75rem);
     }
   }
   @keyframes grow {
@@ -119,7 +98,6 @@
   --trail: #14704b;
   --trail-soft: #5a9c7d;
   --trail-tint: #e6f3ec;
-  --sign: #17513b;
   --shade: 0 0 0;
 }
 
@@ -142,7 +120,6 @@
   --trail: #7fd1ab;
   --trail-soft: #3f8465;
   --trail-tint: #173527;
-  --sign: #14402f;
   --shade: 0 0 0;
 }
 
@@ -155,11 +132,13 @@
   --accent-foreground: var(--foreground);
 }
 
-/* Contour lines of a map, on green surfaces only. */
-@utility contours {
-  background-image: url("/contours.svg");
-  background-size: cover;
-  background-position: center;
+/* Thin squared lines that fade out towards the edges. */
+@utility grid-lines {
+  background-image:
+    linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  background-size: 4rem 4rem;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 70% 75% at 50% 25%, #000 20%, transparent 100%);
 }
 
 /* A part of a long page that never changes the layout around it, so a change elsewhere is

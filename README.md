@@ -6,7 +6,7 @@ TapTrail is a free URL shortener with QR codes and click analytics. Shorten an a
 
 **Try it:** https://usetaptrail.vercel.app
 
-![Landing page with a demo of a link being shortened](docs/screenshots/landing.jpg)
+![The TapTrail landing page](docs/screenshots/landing.jpg)
 
 ## Features
 
