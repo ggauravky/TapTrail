@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
     if (error.digest) throw error;
   },
 }));
-vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id }));
+vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id, currentUserId: async () => who.id }));
 vi.mock("@/lib/security/turnstile", () => ({ verifyTurnstile: async () => true }));
 vi.mock("@/lib/security/rate-limit", () => ({
   allowed: async () => {

@@ -113,7 +113,7 @@ describe("TapTrail's own addresses", () => {
     ["https://tap.example/dashboard", "https://tap.example", null],
     ["https://preview.example/dashboard", "https://tap.example", null],
     ["http://localhost:3000/", "http://localhost:3000", null],
-    [`https://${OLD}/api/webhooks/clerk`, "https://tap.example", null],
+    [`https://${OLD}/api/mcp`, "https://tap.example", null],
   ])("moves the page %s of an app at %s to %s", (from, app, to) => {
     expect(movedPage(new URL(from).host, new URL(from), app)?.href ?? null).toBe(to);
   });

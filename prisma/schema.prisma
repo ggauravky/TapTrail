@@ -7,13 +7,13 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Identity lives in Clerk; this row only anchors ownership.
+/// Who someone is stands in AuthUser, under the same id; this row only anchors ownership.
 model User {
   id           String      @id
   createdAt    DateTime    @default(now()) @db.Timestamptz(3)
   /// Set by an admin. Their links stop working and they cannot make new ones.
   blockedAt    DateTime?   @db.Timestamptz(3)
-  /// Clerk said the account is gone. Their links stop working.
+  /// The account was deleted. Their links stop working.
   deletedAt    DateTime?   @db.Timestamptz(3)
   /// The last time they made a link or opened one of their link pages.
   lastActiveAt DateTime?   @db.Timestamptz(3)
@@ -338,4 +338,257 @@ model AssistantUse {
   @@id([keyId, day, tool])
   @@index([ownerId, day])
   @@index([day])
+}
+
+/// A person who can sign in. Better Auth writes this table and the ones below it: see docs/sign-in.md.
+/// It has the same ID as User, which holds what people own. A User can stay when its AuthUser is gone.
+model AuthUser {
+  id                 String              @id
+  name               String
+  email              String
+  emailVerified      Boolean             @default(false)
+  image              String?
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
+  authsessions       AuthSession[]
+  authaccounts       AuthAccount[]
+  oauthclients       OauthClient[]
+  oauthrefreshtokens OauthRefreshToken[]
+  oauthaccesstokens  OauthAccessToken[]
+  oauthconsents      OauthConsent[]
+
+  @@unique([email])
+}
+
+/// One signed-in browser. The address of the visitor is never saved here.
+model AuthSession {
+  id                 String              @id
+  expiresAt          DateTime            @db.Timestamptz(3)
+  token              String
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(3)
+  ipAddress          String?
+  userAgent          String?
+  userId             String
+  authuser           AuthUser            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauthrefreshtokens OauthRefreshToken[]
+  oauthaccesstokens  OauthAccessToken[]
+
+  @@unique([token])
+  @@index([userId])
+}
+
+/// The Google account of a person. `accountId` is its lasting ID at Google.
+model AuthAccount {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  authuser              AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+/// Short-lived notes of a sign-in that is still going on.
+model AuthVerification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([identifier])
+}
+
+/// Signs the tokens of AI apps. The private half is encrypted.
+model AuthKey {
+  id         String    @id
+  publicKey  String
+  privateKey String
+  createdAt  DateTime  @db.Timestamptz(3)
+  expiresAt  DateTime? @db.Timestamptz(3)
+  alg        String?
+  crv        String?
+}
+
+/// An AI app that introduced itself.
+model OauthClient {
+  id                               String                @id
+  clientId                         String
+  clientSecret                     String?
+  clientDiscoveryId                String?
+  disabled                         Boolean?              @default(false)
+  skipConsent                      Boolean?
+  enableEndSession                 Boolean?
+  subjectType                      String?
+  scopes                           String[]
+  clientCredentialsScopes          String[]              @default([])
+  userId                           String?
+  authuser                         AuthUser?             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt                        DateTime?             @db.Timestamptz(3)
+  updatedAt                        DateTime?             @db.Timestamptz(3)
+  name                             String?
+  uri                              String?
+  icon                             String?
+  contacts                         String[]
+  tos                              String?
+  policy                           String?
+  softwareId                       String?
+  softwareVersion                  String?
+  softwareStatement                String?
+  redirectUris                     String[]
+  postLogoutRedirectUris           String[]
+  backchannelLogoutUri             String?
+  backchannelLogoutSessionRequired Boolean?
+  tokenEndpointAuthMethod          String?
+  applicationType                  String?
+  jwks                             String?
+  jwksUri                          String?
+  grantTypes                       String[]
+  responseTypes                    String[]
+  requirePKCE                      Boolean?
+  dpopBoundAccessTokens            Boolean?              @default(false)
+  referenceId                      String?
+  metadata                         Json?
+  oauthclientresources             OauthClientResource[]
+  oauthrefreshtokens               OauthRefreshToken[]
+  oauthaccesstokens                OauthAccessToken[]
+  oauthconsents                    OauthConsent[]
+
+  @@unique([clientId])
+  @@index([userId])
+}
+
+/// What a token can be for: only our MCP server.
+model OauthResource {
+  id                            String                @id
+  identifier                    String
+  name                          String
+  accessTokenTtl                Int?
+  refreshTokenTtl               Int?
+  signingAlgorithm              String?
+  signingKeyId                  String?
+  allowedScopes                 String[]
+  customClaims                  Json?
+  dpopBoundAccessTokensRequired Boolean?              @default(false)
+  disabled                      Boolean?              @default(false)
+  createdAt                     DateTime?             @db.Timestamptz(3)
+  updatedAt                     DateTime?             @db.Timestamptz(3)
+  policyVersion                 Int?                  @default(1)
+  metadata                      Json?
+  oauthclientresources          OauthClientResource[]
+
+  @@unique([identifier])
+}
+
+/// Which app may ask for a token for which resource.
+model OauthClientResource {
+  id            String        @id
+  clientId      String
+  oauthclient   OauthClient   @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  resourceId    String
+  oauthresource OauthResource @relation(fields: [resourceId], references: [identifier], onDelete: Cascade)
+  metadata      Json?
+  createdAt     DateTime?     @db.Timestamptz(3)
+
+  @@unique([clientId, resourceId], map: "oauthClientResource_clientId_resourceId_uidx")
+  @@index([clientId])
+  @@index([resourceId])
+}
+
+/// Lets an app stay connected. Only a hash of the token is saved.
+model OauthRefreshToken {
+  id                      String             @id
+  token                   String
+  clientId                String
+  oauthclient             OauthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  sessionId               String?
+  authsession             AuthSession?       @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  userId                  String
+  authuser                AuthUser           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referenceId             String?
+  authorizationCodeId     String?
+  resources               String[]
+  requestedUserInfoClaims String[]
+  expiresAt               DateTime           @db.Timestamptz(3)
+  createdAt               DateTime           @db.Timestamptz(3)
+  revoked                 DateTime?          @db.Timestamptz(3)
+  rotatedAt               DateTime?          @db.Timestamptz(3)
+  rotationReplayResponse  String?
+  rotationReplayExpiresAt DateTime?          @db.Timestamptz(3)
+  authTime                DateTime?          @db.Timestamptz(3)
+  confirmation            Json?
+  scopes                  String[]
+  oauthaccesstokens       OauthAccessToken[]
+
+  @@unique([token])
+  @@index([clientId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([authorizationCodeId])
+}
+
+/// Only for tokens that are not signed. Ours are signed, so this stays empty.
+model OauthAccessToken {
+  id                      String             @id
+  token                   String
+  clientId                String
+  oauthclient             OauthClient        @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  sessionId               String?
+  authsession             AuthSession?       @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  userId                  String?
+  authuser                AuthUser?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referenceId             String?
+  authorizationCodeId     String?
+  resources               String[]
+  requestedUserInfoClaims String[]
+  refreshId               String?
+  oauthrefreshtoken       OauthRefreshToken? @relation(fields: [refreshId], references: [id], onDelete: Cascade)
+  expiresAt               DateTime           @db.Timestamptz(3)
+  createdAt               DateTime           @db.Timestamptz(3)
+  revoked                 DateTime?          @db.Timestamptz(3)
+  confirmation            Json?
+  scopes                  String[]
+
+  @@unique([token])
+  @@index([clientId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([authorizationCodeId])
+  @@index([refreshId])
+}
+
+/// What a person allowed an app to do.
+model OauthConsent {
+  id                      String      @id
+  clientId                String
+  oauthclient             OauthClient @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  userId                  String?
+  authuser                AuthUser?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  referenceId             String?
+  resources               String[]
+  requestedUserInfoClaims String[]
+  scopes                  String[]
+  createdAt               DateTime    @db.Timestamptz(3)
+  updatedAt               DateTime    @db.Timestamptz(3)
+
+  @@index([clientId])
+  @@index([userId])
+}
+
+/// Proofs of apps with a key of their own. Each works once.
+model OauthClientAssertion {
+  id        String   @id
+  expiresAt DateTime @db.Timestamptz(3)
 }

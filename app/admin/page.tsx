@@ -40,7 +40,7 @@ async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams
         <h2 id="users" className="text-2xl font-semibold tracking-tight">Users</h2>
         <StatStrip
           stats={[
-            { label: "Accounts", value: people ? number.format(people.total) : UNKNOWN, note: people ? undefined : "Clerk did not answer" },
+            { label: "Accounts", value: people ? number.format(people.total) : UNKNOWN, note: people ? undefined : "Could not be counted" },
             { label: "New in 7 days", value: people ? number.format(people.new7) : UNKNOWN, note: people ? `${number.format(people.new30)} in 30 days` : undefined },
             { label: "Active in 7 days", value: number.format(active.week), note: `${number.format(active.month)} in 30 days` },
             { label: "Blocked", value: number.format(data.blockedUsers) },
@@ -173,14 +173,14 @@ function ServicePanel({
 
 async function Health() {
   await requireAdmin();
-  const { postgres, redis, clerk, images, errors } = await getHealth();
+  const { postgres, redis, signIn, images, errors } = await getHealth();
   return (
     <section aria-labelledby="health" className="space-y-3">
       <h2 id="health" className="text-2xl font-semibold tracking-tight">Health</h2>
       <div className="grid gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-2">
         <ServicePanel name="Database (Neon)" service={postgres} format={bytes} what="on the free plan" />
         <ServicePanel name="Cache (Upstash Redis)" service={redis} format={bytes} what="stored" />
-        <ServicePanel name="Accounts (Clerk)" service={clerk} format={number.format} what={clerk.usage?.limit ? "accounts, the limit of Clerk’s development mode" : "accounts"} />
+        <ServicePanel name="Sign-in (Google)" service={signIn} format={number.format} what="" />
         {images ? (
           <ServicePanel name="Images (Cloudinary)" service={images} format={credits.format} what="credits in 30 days" />
         ) : (

@@ -1,9 +1,9 @@
-import { auth } from "@clerk/nextjs/server";
+import { currentUserId } from "@/lib/auth";
 import { getOwnLink } from "@/lib/links/queries";
 import { qrPng, qrSvg } from "@/lib/qr/plain";
 
 export async function GET(request: Request, { params }: RouteContext<"/api/links/[id]/qr">) {
-  const { userId } = await auth();
+  const userId = await currentUserId();
   if (!userId) return new Response("Sign in first", { status: 401 });
 
   const link = await getOwnLink(userId, (await params).id);

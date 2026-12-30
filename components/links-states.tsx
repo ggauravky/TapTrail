@@ -1,5 +1,6 @@
 import { NewLinkButton } from "@/components/new-link";
 import { MessagePanel } from "@/components/message-panel";
+import { MissingLinks } from "@/components/missing-links";
 import { Skeleton } from "@/components/ui/skeleton";
 import { imagesOn } from "@/lib/images/limits";
 import { appHost } from "@/lib/links/short-url";
@@ -12,6 +13,7 @@ export function NoLinks() {
       text="Shorten an address, share it, and see here how people reached it."
     >
       <NewLinkButton host={appHost()} images={imagesOn()} label="Shorten a link" />
+      <MissingLinks />
     </MessagePanel>
   );
 }

@@ -15,6 +15,8 @@ const schema = z.object({
   SAFE_BROWSING_API_KEY: z.string().default(""),
   /** Comma-separated. Empty means nobody is an admin. */
   ADMIN_EMAILS: z.string().default(""),
+  /** Shown to signed-in people who miss their links. Empty means they get the public GitHub page. */
+  CONTACT_EMAIL: z.union([z.literal(""), z.email()]).default(""),
 });
 
 let cached: z.infer<typeof schema> | undefined;

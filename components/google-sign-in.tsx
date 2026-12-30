@@ -1,0 +1,53 @@
+"use client";
+
+import { LoaderCircle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useEffect } from "react";
+import { useFormStatus } from "react-dom";
+import { GoogleMark } from "@/components/google-mark";
+import { Button } from "@/components/ui/button";
+import { startSignIn } from "@/lib/sign-in/actions";
+import { signInError } from "@/lib/sign-in/errors";
+import { cn } from "cn";
+
+/** The button of a form that calls startSignIn. It stays focusable while Google opens, and keeps its size. */
+export function GoogleButton({ label = "Continue with Google", className }: { label?: string; className?: string }) {
+  const { pending } = useFormStatus();
+  useEffect(() => {
+    // Coming back from Google with the back button shows the page as it was left, still waiting.
+    const again = (event: PageTransitionEvent) => event.persisted && window.location.reload();
+    window.addEventListener("pageshow", again);
+    return () => window.removeEventListener("pageshow", again);
+  }, []);
+  return (
+    <Button
+      type="submit"
+      variant="outline"
+      aria-disabled={pending}
+      onClick={(event) => pending && event.preventDefault()}
+      className={cn("gap-3 border-foreground/20 aria-disabled:cursor-progress", className)}
+    >
+      {pending ? <LoaderCircle aria-hidden="true" className="size-5 animate-spin" /> : <GoogleMark className="size-5" />}
+      <span aria-live="polite">{pending ? "Opening Google…" : label}</span>
+    </Button>
+  );
+}
+
+export function GoogleSignInForm({ next, error }: { next?: string | null; error?: string | null }) {
+  return (
+    <form action={startSignIn} className="mt-8">
+      {error ? (
+        <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-left text-sm text-pretty">
+          {error}
+        </p>
+      ) : null}
+      {next ? <input type="hidden" name="next" value={next} /> : null}
+      <GoogleButton className="h-12 w-full text-base sm:h-12" />
+    </form>
+  );
+}
+
+export function GoogleSignIn() {
+  const search = useSearchParams();
+  return <GoogleSignInForm next={search.get("next")} error={signInError(search.get("error"))} />;
+}

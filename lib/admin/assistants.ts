@@ -170,7 +170,7 @@ export async function getAssistantUser(id: string, range: Range) {
       WHERE k."ownerId" = ${id} GROUP BY k."id"
       ORDER BY k."revokedAt" IS NOT NULL, k."createdAt" DESC LIMIT 50`,
     readUse(range, Prisma.sql`"ownerId" = ${id}`),
-    // The numbers are still worth showing when Clerk or Redis does not answer.
+    // The numbers are still worth showing when Redis does not answer.
     findPeople([id])
       .then((people): Person | null => people.get(id) ?? null)
       .catch(async (error: unknown) => {

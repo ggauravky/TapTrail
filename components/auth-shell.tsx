@@ -1,34 +1,29 @@
-import { AuthProvider } from "@/components/auth-provider";
+import Link from "next/link";
+import { Suspense } from "react";
+import { GoogleSignIn, GoogleSignInForm } from "@/components/google-sign-in";
+import { inlineLink } from "@/components/text-page";
 import { Wordmark } from "@/components/wordmark";
 
-/**
- * Clerk's form without its own card, with our fields and pill buttons. For `appearance.elements`.
- * Clerk's buttons set their own `--border`, so `border-border` would be black there.
- */
-export const authForm = {
-  rootBox: "w-full",
-  cardBox: "w-full max-w-none overflow-visible rounded-none border-0 shadow-none!",
-  card: "rounded-none border-0 bg-transparent px-0 py-0 shadow-none",
-  headerTitle: "text-3xl font-semibold tracking-tight",
-  headerSubtitle: "text-base text-muted-foreground",
-  socialButtonsBlockButton: "h-11 rounded-full border border-foreground/15 bg-card shadow-none hover:bg-muted",
-  socialButtonsBlockButtonText: "text-[0.9375rem] font-medium text-foreground",
-  formFieldInput: "h-11 max-h-none rounded-lg border border-input text-base shadow-none",
-  formButtonPrimary: "h-11 rounded-full text-[0.9375rem] shadow-none hover:bg-primary-hover",
-  footer: "mt-6 bg-transparent bg-none",
-  footerAction: "py-2",
-};
+type Props = { heading: string; intro: string; hint: string; title: string; text: string; example: React.ReactNode };
 
-type Props = { title: string; text: string; example: React.ReactNode; children: React.ReactNode };
-
-/** The form on one side, and on wide screens a note about the product on the other. */
-export function AuthShell({ title, text, example, children }: Props) {
+/** The way in on one side, and on wide screens a note about the product on the other. */
+export function AuthShell({ heading, intro, hint, title, text, example }: Props) {
   return (
     <div className="grid flex-1 lg:grid-cols-2">
       <main id="main" className="flex flex-col px-5 py-4 sm:px-8 sm:py-6">
         <Wordmark />
-        <div className="mx-auto flex w-full max-w-[25rem] flex-1 flex-col gap-6 py-10 sm:justify-center">
-          <AuthProvider>{children}</AuthProvider>
+        <div className="mx-auto flex w-full max-w-[25rem] flex-1 flex-col py-10 text-center max-sm:pt-[14vh] sm:justify-center">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">{heading}</h1>
+          <p className="mt-2 text-pretty text-muted-foreground">{intro}</p>
+          {/* The same button until the address of the page is known, so nothing moves. */}
+          <Suspense fallback={<GoogleSignInForm />}>
+            <GoogleSignIn />
+          </Suspense>
+          <p className="mt-6 text-sm text-pretty text-muted-foreground">{hint}</p>
+          <p className="mt-6 border-t pt-6 text-sm text-balance text-muted-foreground">
+            By continuing, you agree to the <Link href="/terms" className={inlineLink}>terms of use</Link>. See
+            also <Link href="/privacy" className={inlineLink}>Privacy</Link>.
+          </p>
         </div>
       </main>
       <aside aria-labelledby="note" className="hidden p-3 lg:flex">

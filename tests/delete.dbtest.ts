@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
     if (error.digest) throw error;
   },
 }));
-vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id }));
+vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id, currentUserId: async () => who.id }));
 vi.mock("@/lib/security/turnstile", () => ({ verifyTurnstile: async () => true }));
 vi.mock("@/lib/security/rate-limit", async (load) => ({
   ...(await load<typeof import("@/lib/security/rate-limit")>()),
@@ -32,24 +32,6 @@ vi.mock("@/lib/security/rate-limit", async (load) => ({
 vi.mock("@/lib/links/cache", async (load) => {
   const real = await load<typeof import("@/lib/links/cache")>();
   return { ...real, updateCache: async (codes: string[], closed: boolean) => (cache.down ? false : real.updateCache(codes, closed)) };
-});
-vi.mock("@clerk/nextjs/server", () => {
-  const user = (id: string) => ({
-    id,
-    createdAt: Date.now(),
-    primaryEmailAddress: { emailAddress: `${id}@site.example` },
-    emailAddresses: [{ emailAddress: `${id}@site.example`, verification: { status: "verified" } }],
-  });
-  return {
-    auth: async () => ({ userId: who.id }),
-    clerkClient: async () => ({
-      users: {
-        getUser: async (id: string) => user(id),
-        getUserList: async ({ userId = [] }: { userId?: string[] }) => ({ data: userId.map(user), totalCount: userId.length }),
-        getCount: async () => 2,
-      },
-    }),
-  };
 });
 
 import { GET, HEAD, POST } from "@/app/[code]/route";
@@ -116,6 +98,9 @@ async function exported(link?: string) {
 
 beforeAll(async () => {
   env().ADMIN_EMAILS = `${ADMIN}@site.example`;
+  await db().authUser.createMany({
+    data: [ADMIN, OWNER, OTHER].map((id) => ({ id, name: "", email: `${id}@site.example`, emailVerified: true })),
+  });
   await db().user.createMany({ data: [OWNER, OTHER].map((id) => ({ id })) });
 });
 beforeEach(() => {
@@ -128,6 +113,7 @@ afterAll(async () => {
   await db().blockedDomain.deleteMany({ where: { domain: DOMAIN } });
   await db().adminAction.deleteMany({ where: { adminId: ADMIN } });
   await db().user.deleteMany({ where: { id: { in: [OWNER, OTHER, ADMIN] } } });
+  await db().authUser.deleteMany({ where: { id: { in: [ADMIN, OWNER, OTHER] } } });
   await db().$disconnect();
 });
 

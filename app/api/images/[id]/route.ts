@@ -1,5 +1,5 @@
-import { auth } from "@clerk/nextjs/server";
 import { adminEmail } from "@/lib/admin/access";
+import { currentUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { fetchImage } from "@/lib/images/cloudinary";
@@ -8,7 +8,7 @@ import { isLinkId } from "@/lib/links/queries";
 
 /** For its owner, also while the link is off, and for admins who judge a report. */
 export async function GET(_: Request, { params }: RouteContext<"/api/images/[id]">) {
-  const { userId } = await auth();
+  const userId = await currentUserId();
   if (!userId) return new Response("Sign in first", { status: 401 });
   const { id } = await params;
   const image = isLinkId(id)

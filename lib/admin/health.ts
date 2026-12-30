@@ -1,5 +1,4 @@
 import "server-only";
-import { clerkClient } from "@clerk/nextjs/server";
 import { io } from "next/cache";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -9,8 +8,8 @@ import { imagesOn } from "@/lib/images/limits";
 
 /** Neon's free plan: 1 GB for each project (neon.com/docs/introduction/plans). */
 const NEON_FREE_BYTES = 1e9;
-/** Clerk's default for development instances (clerk.com/docs, managing environments). */
-const CLERK_DEVELOPMENT_USERS = 100;
+/** Better Auth reads the keys of Google's sign-in from here. */
+const GOOGLE = "https://accounts.google.com/.well-known/openid-configuration";
 const TIMEOUT_MS = 5000;
 
 type Usage = { used: number; limit: number | null };
@@ -64,21 +63,22 @@ const cacheServer = () =>
     return used === null ? null : { used, limit: read("max_data_size") };
   });
 
-const accounts = () =>
+/** Nobody can sign in without Google. People who are signed in already don't need it. */
+const google = () =>
   check(async () => {
-    const { users } = await clerkClient();
-    const development = process.env.CLERK_SECRET_KEY?.startsWith("sk_test_") ?? false;
-    return { used: await users.getCount(), limit: development ? CLERK_DEVELOPMENT_USERS : null };
+    const reply = await fetch(GOOGLE, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!reply.ok) throw new Error("Google did not answer");
+    return null;
   });
 
 export async function getHealth() {
   await io();
-  const [postgres, redis, clerk, images, errors] = await Promise.all([
+  const [postgres, redis, signIn, images, errors] = await Promise.all([
     database(),
     cacheServer(),
-    accounts(),
+    google(),
     imagesOn() ? check(imageCredits) : null,
     recentErrors().catch((): ErrorEntry[] | null => null),
   ]);
-  return { postgres, redis, clerk, images, errors };
+  return { postgres, redis, signIn, images, errors };
 }

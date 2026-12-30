@@ -27,7 +27,7 @@ export function ownHosts(appUrl: string, settings: Record<string, string | undef
 export function movedPage(host: string, url: { pathname: string; search: string }, appUrl: string): URL | null {
   const app = new URL(appUrl);
   if (host === app.host || !FORMER_HOSTS.includes(host)) return null;
-  if (/^\/(?:api|__clerk)(?:\/|$)/.test(url.pathname)) return null;
+  if (/^\/api(?:\/|$)/.test(url.pathname)) return null;
   // Set part by part: a path such as "//other.example" would be read as a new host.
   app.pathname = url.pathname;
   app.search = url.search;
