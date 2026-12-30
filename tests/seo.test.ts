@@ -6,6 +6,7 @@ import { PUBLIC } from "@/lib/mcp/oauth";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { imageHtml } from "@/lib/images/page";
+import { hasBlog } from "@/lib/blog/posts";
 import { visitorPage } from "@/lib/links/visitor-page";
 import { absolute, drawnPages, hiddenPage, pageMetadata, pages, pagesOf, readableDate, shareImage, type PublicPage } from "@/lib/pages";
 
@@ -34,6 +35,7 @@ describe("which pages search engines may show", () => {
 
   it.each(routes)("%s is either in the public list or says noindex", (path, file) => {
     const page = all.find((one) => one.path === path);
+    if (path === "/blog/[slug]") return expect(read(file)).toContain("postMetadata(post)"); // tests/blog.test.ts
     if (page) {
       expect(read(file)).toContain("pageMetadata(pages.");
       expect(read(file)).not.toContain("hiddenPage");
@@ -56,6 +58,8 @@ describe("addresses that must never be found by searching", () => {
   /** What may answer without "noindex", and why. */
   const open: Record<string, string> = {
     "/docs/share-image/[page]": "pictures of the public guides",
+    "/blog/share-image/[post]": "pictures of the published posts",
+    "/blog/rss.xml": "the feed of the published posts",
     "/dashboard/start": "only ever leads to another page",
   };
   const answers = [...files("route.ts"), ...files("route.tsx")].map((file) => [pathOf(file), file]);
@@ -92,7 +96,7 @@ describe("addresses that must never be found by searching", () => {
 
   it("leaves the dashboard, admin, sign-in and short links out of the sitemap", () => {
     for (const { url } of sitemap()) {
-      expect(new URL(url).pathname).toMatch(/^\/(?:|report|privacy|terms|docs(?:\/mcp)?(?:\/[a-z0-9-]+)?)$/);
+      expect(new URL(url).pathname).toMatch(/^\/(?:|report|privacy|terms|blog(?:\/[a-z0-9-]+)?|docs(?:\/mcp)?(?:\/[a-z0-9-]+)?)$/);
     }
   });
 });
@@ -100,7 +104,9 @@ describe("addresses that must never be found by searching", () => {
 describe("sitemap and robots", () => {
   it("lists every public page once, on the address from the settings, with a real date", () => {
     const entries = sitemap();
-    expect(entries.map(({ url }) => url)).toEqual(all.map(({ path }) => `https://tap.example${path}`));
+    const open = all.filter(({ kind }) => kind !== "blog" || hasBlog()).map(({ path }) => `https://tap.example${path}`);
+    expect(entries.map(({ url }) => url).slice(0, open.length)).toEqual(open);
+    for (const { url } of entries.slice(open.length)) expect(url).toMatch(/^https:\/\/tap\.example\/blog\/[a-z0-9-]+$/);
     for (const { lastModified } of entries) {
       expect(lastModified).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(Date.parse(String(lastModified))).toBeLessThanOrEqual(Date.now() + 86_400_000);

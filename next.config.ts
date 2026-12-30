@@ -1,3 +1,4 @@
+import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
@@ -31,7 +32,7 @@ const nextConfig: NextConfig = {
   ],
 };
 
-export default withSentryConfig(nextConfig, {
+export default withSentryConfig(createMDX()(nextConfig), {
   org: "me-3wa",
   project: "taptrail",
   // Only set in Vercel. Without it the build works, but uploads no source maps.

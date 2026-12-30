@@ -1,4 +1,5 @@
 import { Wordmark } from "@/components/wordmark";
+import { hasBlog } from "@/lib/blog/posts";
 import { pages, pagesOf } from "@/lib/pages";
 import { site } from "@/lib/site";
 
@@ -7,6 +8,7 @@ const groups = [
     name: "Product",
     links: [
       ["/", "Home"],
+      ...(hasBlog() ? [[pages.blog.path, pages.blog.label]] : []),
       ["/sign-up", "Sign up"],
       ["/sign-in", "Sign in"],
       [site.repo, "GitHub"],

@@ -1,0 +1,60 @@
+MCP is a standard way for an AI assistant to use other services. With it, you can write “shorten this, it’s my portfolio” in a chat and get a working link back.
+
+Making the link was the easy part, because the website could already do it. The harder part was everything around it: a caller that guesses, sends things twice and reads text written by strangers.
+
+## Seven small tools
+
+The assistant can shorten links, find them, list them, read their statistics, get a QR code, and turn a link off or on again. That is all.
+
+It can’t delete a link, set a password or change where a link leads. Turning a link off can be undone with one more sentence. The other changes stay on the website, where you see what you are about to do.
+
+## A chosen name is not a suggested name
+
+People ask for links in two ways. “Name it open-day” is an order. “It’s my portfolio” is a hint.
+
+At first sight one field for the name would do. But if a name is taken, the right answer depends on who chose it. So there are two fields:
+
+- `exact_name` is what the user said. If it is taken, the tool makes nothing. It says so and offers names that are free.
+- `suggested_name` is the assistant’s idea. If it is taken, the server picks a close one that is free, in the same call.
+
+The assistant only has to know whose idea it was. It never needs to ask back because of its own suggestion.
+
+## The same request can arrive twice
+
+An assistant that gets no answer may simply try again. For a tool that makes things, that is a problem.
+
+If you shorten an address again, you get the link you already have, unless you ask for a new one. Our tests also send the same request several times at the same moment, and expect a single link.
+
+Asking for one more link on purpose is different, because then a repeat can be real. Here we treat the same request within two minutes as a retry, and tell the assistant that it was one.
+
+## Instructions have to be short
+
+The server sends the assistant a page of instructions before its first request. Some older apps cut this text after 2,048 characters, so the most important rules come first.
+
+The first one is: only shorten an address that the user gave you. An assistant that fills in a missing address is worse than one that asks.
+
+## Text from strangers
+
+Web addresses, tags, picture titles and the names of websites end up in the answers of our tools. Other people may have written them, and any of them could contain a sentence that looks like an order.
+
+We tell the assistant that these are data and never instructions. That helps, but no sentence can guarantee it. The real protection is the short list of tools: there is nothing to delete, and an app that you only allow to read can’t change anything.
+
+## Keys and sign-ins
+
+There are two ways to connect.
+
+With an **API key**, you make a key on the website and give it to the app. We show it once. The database holds only a hash of it, which can check a key but can’t be turned back into one.
+
+With a **sign-in**, the app sends you to TapTrail and you allow it to read, or to read and change. The app then sends a token with every request. We check that the token was made for this server, and refuse one that was made for another.
+
+An assistant can’t pass the check that the website uses against bots, so it has limits of its own: 60 requests a minute for each key, and 100 new links a day.
+
+## A slow first answer looks like a broken one
+
+One app seemed to give up when its first answer took 2.4 seconds. Our database falls asleep after a few quiet minutes, and waking it takes time.
+
+We wanted to wake it as early as possible, so we did it together with the first request. On a new server that made the first request two seconds slower. Now we answer first and warm up right after, so that the next request finds everything ready.
+
+## What we have not solved
+
+Apps support MCP in different ways, and their settings change often. Each of our [setup guides](/docs/mcp) says if we have tested the app ourselves, and on which day we last checked the instructions.

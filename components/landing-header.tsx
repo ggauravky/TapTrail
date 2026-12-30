@@ -7,11 +7,13 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { Visitor } from "@/components/visitor";
 import { Wordmark } from "@/components/wordmark";
+import { hasBlog } from "@/lib/blog/posts";
 import { pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
 const links = [
   { href: pages.docs.path, label: "Docs" },
+  ...(hasBlog() ? [{ href: pages.blog.path, label: pages.blog.label }] : []),
   { href: site.repo, label: "GitHub" },
 ];
 
@@ -24,6 +26,11 @@ export function LandingHeader() {
           <a href={pages.docs.path} className={buttonVariants({ variant: "ghost" })}>
             Docs
           </a>
+          {hasBlog() ? (
+            <a href={pages.blog.path} className={buttonVariants({ variant: "ghost" })}>
+              {pages.blog.label}
+            </a>
+          ) : null}
           <a href={site.repo} className={buttonVariants({ variant: "ghost" })}>
             <GitHubMark />
             GitHub

@@ -1,6 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { adminEmail } from "@/lib/admin/access";
+import { findPost } from "@/lib/blog/posts";
 import { env } from "@/lib/env";
 import { movedPage } from "@/lib/links/own-hosts";
 import { pages } from "@/lib/pages";
@@ -36,6 +37,9 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
   // Lasting, so search engines carry the old pages over to the new domain. Browsers
   // forget it after an hour, in case the domain has to change back.
   if (moved) return NextResponse.redirect(moved, { status: 308, headers: { "Cache-Control": "private, max-age=3600" } });
+  // Same reason as for admin pages: a post that is unknown or still a draft should be a real 404.
+  const [, slug] = /^\/blog\/([^/.]+)\/?$/.exec(request.nextUrl.pathname) ?? [];
+  if (slug && !findPost(slug)) return NextResponse.rewrite(new URL("/not-found/blog", request.url), { status: 404 });
   if (isPlain(request.nextUrl)) return NextResponse.next();
   // Clerk set a cookie on the way out. Coming back without any means that the browser keeps none.
   const { searchParams } = request.nextUrl;
@@ -58,7 +62,7 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
  */
 const publicPaths = new Set<string>([problemPath, ...Object.values(pages).map(({ path }) => path)]);
 const isPlain = ({ pathname, searchParams }: URL) =>
-  (publicPaths.has(pathname) || pathname.startsWith("/docs/")) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
+  (publicPaths.has(pathname) || /^\/(?:docs|blog)\//.test(pathname)) && ![...searchParams.keys()].some((name) => name.startsWith("__clerk"));
 
 // Only pages that read the session. Short links (/[code]) must never pass
 // through Clerk: it would slow redirects and set cookies on visitors. The daily
@@ -67,6 +71,7 @@ const isPlain = ({ pathname, searchParams }: URL) =>
 export const config = {
   matcher: [
     "/",
+    "/blog/:path*",
     "/admin/:path*",
     "/dashboard/:path*",
     "/docs/:path*",

@@ -5,7 +5,7 @@ import { site } from "@/lib/site";
 export type PublicPage = {
   path: string;
   /** "docs" is the docs home, "app" the guide for one AI app. Only the home page has a share image of its own. */
-  kind: "home" | "docs" | "guide" | "app" | "legal";
+  kind: "home" | "docs" | "guide" | "app" | "blog" | "legal";
   /** The heading of the page, and its title in search results. */
   title: string;
   /** Short name for links, such as the one in the footer. */
@@ -166,6 +166,15 @@ export const pages = {
     label: "Compared with Bitly",
     description: "The free plans of TapTrail and Bitly side by side, with sources and the date we checked. Also where Bitly is the better choice.",
     changed: "2026-12-28",
+  },
+  /** Closed until the first post is public, see hasBlog(). Posts are in lib/blog/posts.ts. */
+  blog: {
+    path: "/blog",
+    kind: "blog",
+    title: "The TapTrail blog",
+    label: "Blog",
+    description: "Notes on building a URL shortener: how clicks are counted, how redirects stay fast, and how AI assistants make short links.",
+    changed: "2026-12-30",
   },
   report: {
     path: "/report",

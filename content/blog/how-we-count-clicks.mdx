@@ -1,0 +1,59 @@
+Counting clicks sounds like adding one to a number. In practice, most of the work is deciding what not to count, and making sure that one visit never becomes two.
+
+This is how TapTrail does it today. All of it is in [our public code](https://github.com/ggauravky/TapTrail), so you can check every step.
+
+## Machines open links too
+
+When you paste a link into a chat, the app opens it to draw a preview. Search engines follow it. Some browsers load a page early because they guess that you will tap it. None of these is a person reading your page.
+
+So each request is sorted into one of five kinds before anything is saved:
+
+- **A person.** Whatever is left after the other four.
+- **A preview.** Apps such as WhatsApp, Slack and Telegram say who they are.
+- **A bot.** The visitor is on a public list of known bots, or sends no browser name at all.
+- **A page loaded early.** The browser says so in a header.
+- **A check.** The request asks only if the link works, without wanting the page. This is called a HEAD request.
+
+Only the first kind is a click. The others are saved as well, but apart from your clicks.
+
+## Pages that load too early
+
+Early loading has a trap. If we answer such a request with the real address, the browser may keep that answer. When the person then taps the link, the browser uses what it kept and never asks us again. The preload is not counted, and now the real visit isn’t either.
+
+So we give a preload an error on purpose. The browser throws it away and asks again when someone really opens the link. A test makes sure that it stays that way.
+
+## One visit, one number
+
+Networks and databases fail now and then. When saving a click fails, we try again after 0.3, 2 and 10 seconds. But an error doesn’t tell us if the first try was saved, so trying again could count a visit twice.
+
+Every visit therefore gets a random ID at the start, and the database accepts each ID only once. In one of our tests the same visit is saved six times at the same moment. The count goes up by one.
+
+A click also changes several places: the total of the link, the numbers of the day and the list of visits. All of them change in a single database statement. Either everything is saved or nothing is.
+
+This matters most for links with a click limit. The statement that adds the click also checks the limit. When a test sends 20 visitors at once to a link that allows five, exactly five get through.
+
+## Unique visitors without keeping the IP address
+
+To see if someone already came today, we make a code from the link, the day, the IP address and the browser name, together with a secret key. We keep the code, not the IP address.
+
+The day is part of the code, so it changes at midnight UTC. The link is part of it too. That means we can’t follow one person from day to day, or from one link to another. It also means that we can’t tell you how many different people came in a month, so we don’t show such a number.
+
+## Floods are cut off, busy places are not
+
+A whole lecture hall can share one network address. If we blocked every busy address, we would lose real people.
+
+One network can therefore add 500 clicks to a link at once. After that we count one a second. Everyone still reaches the page, and the chart says how many visits were left out.
+
+Once a day, another check looks for clicks that arrive like clockwork: 20 pauses in a row that are almost the same length. We mark these as possibly automated, but we leave them in the count. An even rhythm is a hint, not proof.
+
+## Checking our own numbers
+
+The same daily job adds everything up again for the last finished days and compares it with the numbers we show. If two places disagree, it reports the difference and changes nothing. We would rather find a mistake than hide it.
+
+## What we still get wrong
+
+- A bot that pretends to be a normal browser counts as a click. So can a mail filter that tests links.
+- Two people with the same phone model on one Wi-Fi can look like one visitor.
+- One person who switches from Wi-Fi to mobile data looks like two.
+
+No link shortener can fully avoid these. Our guide on [how clicks are counted](/docs/how-clicks-are-counted) explains what this means when you compare tools.

@@ -77,3 +77,9 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 - Search: Ctrl K or Cmd K on every docs page. It loads its index (about 15 KB) when it is first opened.
 - `AppPicker` shows how to connect each AI app, on the docs home and the Assistants page. `Status` says "Tested" in green or "Not tested yet" in grey, never by colour alone.
 - `Command` is for text to copy into a terminal, file or chat. It marks `YOUR_KEY`.
+
+## Blog
+
+- Covers are drawings of 800 by 450 in `lib/blog/covers.ts`: thin squared lines, black and grey, and green for the one thing that matters. The page uses theme colours, and the share image uses the light ones.
+- `PostCard` shows a post. With an odd number of posts the newest one is wide.
+- The `post` class in `app/globals.css` styles text that comes from Markdown. Lines are at most 68 characters long.

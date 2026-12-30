@@ -1,0 +1,53 @@
+Nobody opens a short link to see the short link. Every moment we take is a moment before the page they wanted.
+
+But we also promise to count visits, and to respect passwords, end dates and limits. Here is how these fit together.
+
+## The short way
+
+For a normal link, this is all that happens before you are sent on:
+
+1. We look up the code in Redis, a store that keeps data in memory.
+2. We check the end date, if there is one.
+3. We answer with the address.
+
+If the code is not in Redis, we ask the database, and keep the answer in Redis for ten minutes. A code that doesn’t exist is remembered too, for one minute.
+
+## Counting comes after the answer
+
+Saving a click means writing to a database. You don’t have to wait for that. The answer goes out first, and the click is saved right after it.
+
+That raises a fair question: what if saving fails? We try again up to three times, and each visit has an ID, so it is never counted twice. If every try fails, the click is lost and we get a report. For a normal link we think that is the right choice. A missing click is better than a visitor who waits.
+
+## Signing in has no place here
+
+Our website uses a sign-in service. Short links never go through it. Nobody needs an account to open a link, and sending visitors through that service would take time and set cookies they never asked for.
+
+This is easy to break by accident with one line in a settings file. So a note right beside that line says why short links must stay out of it.
+
+## A cache that must not lie
+
+The hard part of a cache is not reading it. It is making sure that a change shows up at once.
+
+When you edit a link, we save the change and then clear its entry. There is a small gap: a visit that read the old address just before your change could write it back a moment later. So we clear the entry a second time after three seconds.
+
+Turning a link off is stricter. Instead of leaving an empty place, we write down that the link is gone. Visits may only fill empty places, so an old answer can’t bring the link back.
+
+## When the cache is down
+
+Redis can fail, or reach the limit of its free plan. Links then come straight from the database. They open a little slower, but they open.
+
+After a failure we also stop asking Redis for 30 seconds. Otherwise every visitor would first wait for something that we already know is broken.
+
+## Slower on purpose
+
+Some links don’t take the short way.
+
+**Passwords and click limits.** These are checked in the database on every visit, and a visit is counted before we send anyone on. If we counted later, a link with a limit of 100 could let more than 100 people through.
+
+**No permanent redirects.** We could tell browsers to remember where a link leads. The second visit would be instant, but we would never see it. You also couldn’t change where the link leads for people who had already opened it. So every visit asks us again.
+
+## What we don’t claim
+
+You won’t find a number of milliseconds here. Our servers run in Singapore, so the time depends a lot on where you are and on your network. A single number would be true for almost nobody.
+
+What we can say is what is in the way: for a normal link, usually one lookup in memory. You can read [the code that answers every short link](https://github.com/ggauravky/TapTrail/blob/main/app/%5Bcode%5D/route.ts) and see for yourself.

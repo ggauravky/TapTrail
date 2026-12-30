@@ -108,3 +108,14 @@ Facts about each app are in `lib/docs/apps.ts`, and commands and settings are in
 - An app is "Tested" only if it is in `TESTED_APPS`. Add it there after it has made and checked a real link.
 - The apps change often. Every few months, open each address in `source`, compare the steps, and set `APPS_CHECKED` to that day.
 - Never write a settings format from memory.
+
+## Blog posts
+
+Each post is a line in `lib/blog/posts.ts` and a text in `content/blog/<slug>.mdx`. The page, sitemap, RSS feed, share image and structured data are made from these.
+
+- **Draft:** `published: null`. Only `npm run dev` shows it. The live site answers 404. The text is still readable in the public repository once you push it.
+- **Publish:** set `published` to the day, such as `"2027-01-05"`, and deploy. With the first post, "Blog" also appears in the header, footer and sitemap.
+- **Change later:** set `changed` if readers would notice. Never change a `slug` after publishing.
+- Start each part with `## Heading`, in plain text. "On this page" and the reading time come from the file.
+- Write only what the code and tests show. Check every number again before publishing.
+- To see drafts in a real build, set `BLOG_DRAFTS=1` for both `next build` and `next start`. The live site ignores it.
