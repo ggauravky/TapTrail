@@ -8,7 +8,7 @@ import { readKey } from "@/lib/keys/key";
 import { challenge } from "@/lib/mcp/oauth";
 import { needs } from "@/lib/mcp/scopes";
 import { isTool } from "@/lib/mcp/tool-names";
-import { checkToken, readToken } from "@/lib/mcp/token";
+import { readToken } from "@/lib/mcp/read-token";
 import { countUse, readCall } from "@/lib/mcp/usage";
 import { warmUp } from "@/lib/mcp/warm";
 import { allowed } from "@/lib/security/rate-limit";
@@ -76,6 +76,8 @@ const notAllowed = () => refuse(403, "The user did not allow this app to do that
 
 /** The person and app behind a token, or the refusal. */
 async function fromToken(request: Request, token: string): Promise<Caller | Response> {
+  // Loaded only for tokens, so requests with a key do not wait for the sign-in server.
+  const { checkToken } = await import("@/lib/mcp/token");
   const found = await checkToken(token);
   // Tokens run out every day, and many people share the network of an app. So only made-up ones count as guesses.
   if (found === "expired") return signInAgain();
@@ -83,11 +85,8 @@ async function fromToken(request: Request, token: string): Promise<Caller | Resp
     return (await mayGuess(request)) ? signInAgain() : refuse(429, "Too many requests with a wrong token. Wait a minute.", wait);
   }
   if (found.scopes.length === 0) return notAllowed();
-  const caller = await findConnection(found);
-  if (caller === "gone") return signInAgain();
-  if (caller === "disconnected") return refuse(403, `The user disconnected this app from TapTrail. They can allow it again at ${page()}`);
-  if (caller === "full") return refuse(403, `This TapTrail account has too many connected apps. The user can disconnect one at ${page()}`);
-  return caller;
+  // Disconnected, or the account is gone. Signing in again asks the person whether the app may come back.
+  return (await findConnection(found)) ?? signInAgain();
 }
 
 /** Null when the key is wrong or was revoked. */

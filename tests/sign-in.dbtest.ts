@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { jwks, makeToken, PUBLISHABLE_KEY, stranger } from "./token-kit";
+import { jwks, makeToken, stranger } from "./token-kit";
 
 const who = vi.hoisted(() => ({ id: "" }));
 const limits = vi.hoisted(() => ({ blocked: new Set<string>(), asked: [] as [string, string][] }));
 const background = vi.hoisted((): Promise<unknown>[] => []);
 const reported = vi.hoisted((): unknown[] => []);
-const names = vi.hoisted(() => ({ list: [] as { clientId: string; name: string }[], down: false, wait: Promise.resolve() }));
 
 vi.mock("@/lib/admin/people", () => ({ findPeople: async () => new Map() }));
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void background.push(task()) }));
@@ -22,24 +21,14 @@ vi.mock("@/lib/security/rate-limit", () => ({
   },
   leftOf: async () => 100,
 }));
-vi.mock("@clerk/nextjs/server", () => ({
-  clerkClient: async () => ({
-    oauthApplications: {
-      list: async () => {
-        await names.wait;
-        if (names.down) throw new Error("Clerk is down");
-        return { data: names.list };
-      },
-    },
-  }),
-}));
+vi.mock("@/lib/identity", () => ({ identity: () => ({ api: { getJwks: async () => jwks } }) }));
 
 import { appUrl } from "@/lib/app-url";
 import { getAssistantUser } from "@/lib/admin/assistants";
 import { db } from "@/lib/db";
-import { createKey, revokeKey, setConnected } from "@/lib/keys/actions";
+import { createKey, disconnect, revokeKey } from "@/lib/keys/actions";
 import type { Caller } from "@/lib/keys/caller";
-import { hashConnection } from "@/lib/keys/connection";
+import { appName, hashConnection, openConnection } from "@/lib/keys/connection";
 import { CONNECTIONS_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import { listConnections, listKeys } from "@/lib/keys/queries";
 import { withAccount } from "@/lib/mcp/gate";
@@ -57,7 +46,7 @@ const everyone = [OWNER, OTHER, NEW, MANY, BLOCKED, GONE];
 const RESOURCE = `${appUrl()}/api/mcp`;
 const code = (name: string) => `t${run}${name}`;
 
-const token = (sub: string, claims: Record<string, unknown> = {}) => makeToken(RESOURCE, { claims: { sub, client_id: "app_1", ...claims } });
+const token = (sub: string, claims: Record<string, unknown> = {}) => makeToken(RESOURCE, { claims: { sub, azp: "app_1", ...claims } });
 const rpc = (method: string, params: unknown = {}) => ({ jsonrpc: "2.0", id: 1, method, params });
 const post = (bearer: string | null, body: unknown = rpc("tools/list"), headers: Record<string, string> = {}) =>
   new Request(RESOURCE, {
@@ -90,13 +79,6 @@ async function use(bearer: string, name: string, input: unknown): Promise<string
 }
 
 beforeAll(async () => {
-  vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", PUBLISHABLE_KEY);
-  const real = globalThis.fetch;
-  vi.stubGlobal("fetch", (input: string | URL | Request, init?: RequestInit) =>
-    String(input instanceof Request ? input.url : input).endsWith("/.well-known/jwks.json")
-      ? Promise.resolve(Response.json(jwks))
-      : real(input, init),
-  );
   await db().user.createMany({
     data: [
       { id: OWNER },
@@ -112,26 +94,29 @@ beforeAll(async () => {
       { code: code("theirs"), destination: "https://example.com/theirs", ownerId: OTHER },
     ],
   });
+  for (const id of [OWNER, OTHER, BLOCKED]) await openConnection(id, "app_1", "Test app");
+  for (const id of ["app_reader", "app_writer"]) await openConnection(OWNER, id, id);
 });
 beforeEach(() => {
   who.id = OWNER;
   limits.blocked.clear();
   limits.asked.length = 0;
-  names.list = [{ clientId: "app_1", name: "  Test   app " }];
-  names.down = false;
   reported.length = 0;
 });
 afterAll(async () => {
   await Promise.all(background);
   await db().user.deleteMany({ where: { id: { in: everyone } } });
+  await db().authUser.deleteMany({ where: { id: { in: everyone } } });
+  await db().oauthClient.deleteMany({ where: { clientId: { startsWith: `many_${run}` } } });
 });
 
 describe("signing in from an app", () => {
-  it("connects an app once, also when its first requests come together", async () => {
-    const all = await Promise.all(Array.from({ length: 6 }, () => enter(post(token(NEW)))));
-    const ids = new Set(all.map((found) => (found instanceof Response ? found.status : found.keyId)));
-    expect(ids.size).toBe(1);
-    expect(all[0]).toMatchObject({ userId: NEW, blocked: false, scopes: ["links:read", "links:write"] });
+  it("lets in only apps that the person allowed, and makes one connection, also when asked many times at once", async () => {
+    expect(await status(post(token(NEW)))).toBe(401);
+    expect(await db().apiKey.count({ where: { ownerId: NEW } })).toBe(0);
+    const opened = await Promise.all(Array.from({ length: 6 }, () => openConnection(NEW, "app_1", "Test app")));
+    expect(new Set(opened)).toEqual(new Set(["open"]));
+    expect(await enter(post(token(NEW)))).toMatchObject({ userId: NEW, blocked: false, scopes: ["links:read", "links:write"] });
     const rows = await db().apiKey.findMany({ where: { ownerId: NEW } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ name: "Test app", clientId: "app_1", hash: hashConnection({ userId: NEW, clientId: "app_1" }) });
@@ -148,27 +133,11 @@ describe("signing in from an app", () => {
     expect(listed).not.toMatch(/hash|clientId|app_1/);
   });
 
-  it("answers a new app before its name is known, and saves the name afterwards", async () => {
-    let answer = () => {};
-    names.wait = new Promise<void>((done) => (answer = done));
-    names.list = [{ clientId: "app_slow", name: "Slow name" }];
-    const before = background.length;
-    expect(await enter(post(token(OTHER, { client_id: "app_slow" })))).toMatchObject({ userId: OTHER });
-    const find = () => db().apiKey.findFirst({ where: { ownerId: OTHER, clientId: "app_slow" }, select: { name: true } });
-    expect(await find()).toEqual({ name: "App without a name" });
-    names.wait = Promise.resolve();
-    answer();
-    await Promise.all(background.slice(before));
-    expect(await find()).toEqual({ name: "Slow name" });
-  });
-
-  it("names an app that has an address by its host, and works when its name cannot be read", async () => {
-    await enter(post(token(OWNER, { client_id: "https://app.example.com/client.json" })));
-    names.down = true;
-    expect(await status(post(token(OWNER, { client_id: "app_silent" })))).toBe(200);
-    expect(reported).toHaveLength(1);
-    const found = (await listConnections(OWNER)).map(({ name }) => name);
-    expect(found).toEqual(expect.arrayContaining(["app.example.com", "App without a name"]));
+  it("names an app that has an address by its host, and cleans the names that others choose", () => {
+    expect(appName("https://app.example.com/client.json", "Claude")).toBe("app.example.com");
+    expect(appName("app_1", "  Test \n \u202e app ")).toBe("Test app");
+    expect(appName("app_1", " ")).toBe("App without a name");
+    expect(appName("app_1", "x".repeat(500))).toHaveLength(40);
   });
 
   it("counts requests against the connection, like a key", async () => {
@@ -193,7 +162,7 @@ describe("refusals", () => {
       token(OWNER, { aud: "https://other.test/api/mcp" }),
       token(OWNER, { aud: undefined }),
       token(OWNER, { iss: "https://evil.test" }),
-      makeToken(RESOURCE, { claims: { sub: OWNER, client_id: "app_1" }, key: stranger }),
+      makeToken(RESOURCE, { claims: { sub: OWNER, azp: "app_1" }, key: stranger }),
     ];
     for (const bearer of bad) {
       const reply = (await enter(post(bearer))) as Response;
@@ -222,7 +191,7 @@ describe("refusals", () => {
   });
 
   it("does not let in a token without our permissions", async () => {
-    const reply = (await enter(post(token(OWNER, { scope: "openid email", client_id: "app_none" })))) as Response;
+    const reply = (await enter(post(token(OWNER, { scope: "openid email", azp: "app_none" })))) as Response;
     expect(reply.status).toBe(403);
     expect(reply.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
     expect(await db().apiKey.count({ where: { clientId: "app_none" } })).toBe(0);
@@ -257,14 +226,14 @@ describe("one account never reaches another", () => {
     const [a, b] = [await enter(post(token(OWNER))), await enter(post(token(OTHER)))] as Caller[];
     expect(a?.keyId).not.toBe(b?.keyId);
     who.id = OTHER;
-    await setConnected(a?.keyId ?? "", false);
+    await disconnect(a?.keyId ?? "");
     expect(await status(post(token(OWNER)))).toBe(200);
   });
 });
 
 describe("permissions", () => {
-  const reader = () => token(OWNER, { scope: "links:read", client_id: "app_reader" });
-  const writer = () => token(OWNER, { scope: "links:write", client_id: "app_writer" });
+  const reader = () => token(OWNER, { scope: "links:read", azp: "app_reader" });
+  const writer = () => token(OWNER, { scope: "links:write", azp: "app_writer" });
 
   it("lets a reading app read, and refuses every change", async () => {
     expect(await use(reader(), "list_links", {})).toContain(code("mine"));
@@ -284,30 +253,45 @@ describe("permissions", () => {
 });
 
 describe("disconnecting", () => {
-  it("works at once, survives a new token, and can be undone", async () => {
+  it("works at once, survives a new token, and ends when the person allows the app again", async () => {
     const found = (await enter(post(token(OWNER)))) as Caller;
-    expect(await setConnected(found.keyId, false)).toMatchObject({ ok: true });
-    for (const bearer of [token(OWNER), token(OWNER, { jti: "oat_new", iat: Math.floor(Date.now() / 1000) })]) {
+    expect(await disconnect(found.keyId)).toMatchObject({ ok: true });
+    for (const bearer of [token(OWNER), token(OWNER, { jti: "new", iat: Math.floor(Date.now() / 1000) })]) {
       const reply = (await enter(post(bearer))) as Response;
-      expect(reply.status).toBe(403);
-      expect(await reply.text()).toContain("disconnected this app");
+      expect(reply.status).toBe(401);
+      expect(reply.headers.get("www-authenticate")).toContain("resource_metadata=");
     }
-    expect((await listConnections(OWNER)).find(({ id }) => id === found.keyId)).toMatchObject({ connected: false });
-    expect(await setConnected(found.keyId, true)).toMatchObject({ ok: true });
+    expect((await listConnections(OWNER)).find(({ id }) => id === found.keyId)).toMatchObject({ state: "off" });
+    expect(await openConnection(OWNER, "app_1", "Test app")).toBe("open");
     expect(await enter(post(token(OWNER)))).toMatchObject({ keyId: found.keyId });
   });
 
-  it("has a limit of connected apps, also when many come at once", async () => {
-    const row = (i: number) => ({ ownerId: MANY, name: "x", ending: "abcd", clientId: `many_${i}`, hash: hashConnection({ userId: MANY, clientId: `many_${i}` }) });
-    await db().apiKey.createMany({ data: Array.from({ length: CONNECTIONS_MAX - 1 }, (_, i) => row(i)) });
-    const replies = await Promise.all(["new_1", "new_2", "new_3"].map((client_id) => status(post(token(MANY, { client_id })))));
-    expect(replies.sort()).toEqual([200, 403, 403]);
+  it("has a limit of connected apps, and old ones from before the new sign-in take no place", async () => {
+    const name = (i: number | string) => `many_${run}_${i}`;
+    const now = new Date();
+    const ids = Array.from({ length: CONNECTIONS_MAX - 1 }, (_, i) => name(i));
+    await db().authUser.create({ data: { id: MANY, name: "Many", email: `${MANY}@test.example`, emailVerified: true } });
+    await db().oauthClient.createMany({ data: [...ids, ...["a", "b", "c"].map(name)].map((clientId) => ({ id: clientId, clientId, redirectUris: [] })) });
+    const consent = (clientId: string) => ({ id: `c_${clientId}`, clientId, userId: MANY, scopes: ["links:read"], createdAt: now, updatedAt: now });
+    await db().oauthConsent.createMany({ data: ids.map(consent) });
+    const row = (clientId: string) => ({ ownerId: MANY, name: "x", ending: "abcd", clientId, hash: hashConnection({ userId: MANY, clientId }) });
+    await db().apiKey.createMany({ data: [...ids, "old_1", "old_2", "old_3"].map(row) });
+    expect((await listConnections(MANY)).filter(({ state }) => state === "waiting")).toHaveLength(3);
 
+    expect(await openConnection(MANY, name("a"), "A")).toBe("open");
+    await db().oauthConsent.create({ data: consent(name("a")) });
+    expect(await openConnection(MANY, name("a"), "A")).toBe("open"); // The same app again is no new one.
+    expect(await openConnection(MANY, name("b"), "B")).toBe("full");
     who.id = MANY;
-    const first = await db().apiKey.findFirstOrThrow({ where: { ownerId: MANY, clientId: "many_0" } });
-    await setConnected(first.id, false);
-    expect(await status(post(token(MANY, { client_id: "new_4" })))).toBe(200);
-    expect(await setConnected(first.id, true)).toMatchObject({ message: expect.stringContaining(`${CONNECTIONS_MAX}`) });
+    const first = await db().apiKey.findFirstOrThrow({ where: { ownerId: MANY, clientId: name(0) } });
+    await disconnect(first.id);
+    expect((await db().oauthConsent.findFirstOrThrow({ where: { userId: MANY, clientId: name(0) } })).scopes).toEqual([]);
+    expect(await openConnection(MANY, name("b"), "B")).toBe("open");
+  });
+
+  it("does not open anything for a deleted account", async () => {
+    expect(await openConnection(GONE, "app_1", "Test app")).toBe("gone");
+    expect(await db().apiKey.count({ where: { ownerId: GONE } })).toBe(0);
   });
 });
 
@@ -323,7 +307,7 @@ describe("beside API keys", () => {
     expect(await enter(post(key ?? ""))).toMatchObject({ userId: MANY, scopes: ["links:read", "links:write"] });
 
     const [item] = await listKeys(MANY);
-    expect(await setConnected(item?.id ?? "", false)).toMatchObject({ ok: true });
+    expect(await disconnect(item?.id ?? "")).toMatchObject({ ok: true });
     expect(await status(post(key ?? ""))).toBe(200); // Not an app, so nothing happened to it.
     await revokeKey(item?.id ?? "");
     const reply = (await enter(post(key ?? ""))) as Response;

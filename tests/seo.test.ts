@@ -66,7 +66,7 @@ describe("addresses that must never be found by searching", () => {
 
   it.each(answers)("%s is closed in robots.txt or answers noindex", (path, file) => {
     if (path.startsWith("/api/") || path in open) return;
-    if (/^export \{ GET, OPTIONS \} from "\.\/api\/mcp\/route";$/m.test(read(file))) return; // The same page twice.
+    if (/^export \{ GET, OPTIONS \} from "\.\/api\/(?:mcp|auth)\/route";$/m.test(read(file))) return; // The same page twice.
     // Each reply carries the header, or takes it from the one shared place.
     const source = read(file).replace(/^const COMMON = .*"X-Robots-Tag": "noindex.*$/m, "");
     const replies = source.match(/new Response\(/g)?.length ?? 0;

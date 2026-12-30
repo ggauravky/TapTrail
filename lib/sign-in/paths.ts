@@ -10,6 +10,9 @@ export const isSessionCookie = (name: string): boolean => /^(?:__Secure-)?taptra
 export const HINT_COOKIE = "taptrail_signed_in";
 export const saysSignedIn = (cookies: string): boolean => new RegExp(`(?:^|;\\s*)${HINT_COOKIE}=1(?:;|$)`).test(cookies);
 
+/** Where people decide whether an AI app may use their links. */
+export const ALLOW_PAGE = "/sign-in/allow";
+
 /** Where people land after signing in, unless they were on their way to a page. */
 export const START = "/dashboard/start";
 

@@ -14,3 +14,17 @@ export function signInError(code: string | null | undefined): string | null {
   if (/^(?:state_|please_restart)/.test(code)) return EXPIRED;
   return Object.hasOwn(messages, code) ? messages[code] : OTHER;
 }
+
+/** Why an app could not start connecting. The first one is what an app from before Better Auth runs into. */
+export function appProblem(code: string | null | undefined): { title: string; text: string } {
+  if (code === "expired") {
+    return { title: "This request is too old", text: "Go back to your app and connect it again. A request is good for ten minutes." };
+  }
+  if (code === "invalid_client" || code === "client_disabled") {
+    return {
+      title: "Add TapTrail to your app again",
+      text: "The app uses an old connection that TapTrail does not know any more. Remove TapTrail from the app, add it again, and then connect.",
+    };
+  }
+  return { title: "The app could not connect", text: "Its request to TapTrail was not complete. Start again from the app." };
+}

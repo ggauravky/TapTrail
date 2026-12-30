@@ -9,7 +9,8 @@ import { reportError } from "@/lib/errors";
 import { identity } from "@/lib/identity";
 import { allowed } from "@/lib/security/rate-limit";
 import { clientIp, visitorHash } from "@/lib/security/visitor";
-import { HINT_COOKIE, safeNext, signInPath, START } from "@/lib/sign-in/paths";
+import { appQuery } from "@/lib/sign-in/app-query";
+import { ALLOW_PAGE, HINT_COOKIE, safeNext, signInPath, START } from "@/lib/sign-in/paths";
 
 /** The key lives only in Redis, for ten minutes. Without Redis people can still sign in: Google has limits of its own. */
 async function tooMany(from: Headers): Promise<boolean> {
@@ -22,10 +23,12 @@ async function tooMany(from: Headers): Promise<boolean> {
   }
 }
 
-/** Goes to Google. Signing up is the same: Better Auth makes an account when there is none yet. */
+/** Goes to Google. Signing up is the same: Better Auth makes an account when there is none yet. For an app, it then goes on to the app's question. */
 export async function startSignIn(data: FormData): Promise<void> {
   const next = safeNext(data.get("next"));
-  const back = signInPath(next);
+  const asked = data.get("app");
+  const app = typeof asked === "string" && asked.length <= 8000 ? appQuery(new URLSearchParams(asked)) : null;
+  const back = app ? `/sign-in?${app}` : signInPath(next);
   const failed = (code: string) => `${back}${back.includes("?") ? "&" : "?"}error=${code}`;
   const from = await headers();
   if (await tooMany(from)) redirect(failed("too_many"));
@@ -33,11 +36,12 @@ export async function startSignIn(data: FormData): Promise<void> {
   let google: string | undefined;
   try {
     const reply = await identity().api.signInSocial({
-      body: { provider: "google", callbackURL: next ?? START, errorCallbackURL: back },
+      body: { provider: "google", callbackURL: next ?? START, errorCallbackURL: back, ...(app && { oauth_query: app }) },
       headers: from,
     });
     google = reply.url;
   } catch (error) {
+    if (isAPIError(error) && error.body?.error === "invalid_signature") redirect(`${ALLOW_PAGE}?error=expired`);
     await reportError("Start sign-in", error);
   }
   redirect(google ?? failed("unavailable"));

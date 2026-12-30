@@ -1,5 +1,5 @@
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cookiesOf, fakeGoogle, type Profile } from "./google-kit";
 
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
 
@@ -16,33 +16,7 @@ const SITE = "http://localhost:3000";
 const tag = Math.random().toString(36).slice(2, 10);
 const mail = (name: string) => `${name}-${tag}@google.example`;
 
-/** Google's answer for the next visit. */
-type Profile = { sub: string; email: string; email_verified?: boolean; name?: string };
-let profile: Profile;
-const real = globalThis.fetch;
-let key: Awaited<ReturnType<typeof generateKeyPair>>;
-
-beforeAll(async () => {
-  vi.stubEnv("NEXT_PUBLIC_APP_URL", SITE);
-  vi.stubEnv("BETTER_AUTH_SECRET", "a-secret-for-this-test-only-0123456789");
-  vi.stubEnv("GOOGLE_CLIENT_ID", "client.example");
-  vi.stubEnv("GOOGLE_CLIENT_SECRET", "not-a-secret");
-  key = await generateKeyPair("RS256");
-  const jwk = { ...(await exportJWK(key.publicKey)), kid: "k", alg: "RS256", use: "sig" };
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input instanceof Request ? input.url : input);
-    if (url.startsWith("https://www.googleapis.com/oauth2/v3/certs")) return Response.json({ keys: [jwk] });
-    if (!url.startsWith("https://oauth2.googleapis.com/token")) return real(input, init);
-    const idToken = await new SignJWT({ email_verified: true, name: "Test Person", picture: "https://x.example/p.png", ...profile })
-      .setProtectedHeader({ alg: "RS256", kid: "k" })
-      .setIssuer("https://accounts.google.com")
-      .setAudience("client.example")
-      .setIssuedAt()
-      .setExpirationTime("1h")
-      .sign(key.privateKey);
-    return Response.json({ access_token: "google-access", refresh_token: "google-refresh", id_token: idToken, token_type: "Bearer", expires_in: 3600, scope: "openid email profile" });
-  });
-});
+const google = fakeGoogle(SITE);
 afterAll(async () => {
   const people = await db().authUser.findMany({ where: { email: { endsWith: `-${tag}@google.example` } }, select: { id: true } });
   const ids = [...people.map(({ id }) => id), ...made];
@@ -52,9 +26,6 @@ afterAll(async () => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-
-const cookiesOf = (reply: Response) =>
-  reply.headers.getSetCookie().filter((cookie) => !/max-age=0\b/i.test(cookie)).map((cookie) => cookie.split(";")[0]).join("; ");
 
 async function start(callbackURL = START) {
   const reply = await identity().api.signInSocial({
@@ -69,7 +40,7 @@ const back = (state: string, cookie: string, more = "code=ok") =>
   callback(new NextRequest(`${SITE}/api/auth/callback/google?${more}&state=${state}`, { headers: { cookie, "x-forwarded-for": "203.0.113.9", "user-agent": "test-agent" } }));
 
 async function signIn(who: Profile, to?: string) {
-  profile = who;
+  google.profile = who;
   const { url, cookie } = await start(to);
   const reply = await back(url.searchParams.get("state")!, cookie);
   const session = cookiesOf(reply);
@@ -88,7 +59,7 @@ async function imported(name: string, { verified = true, google = "" } = {}) {
   return { id, code: link.code };
 }
 
-beforeEach(() => void (profile = { sub: "", email: "" }));
+beforeEach(() => void (google.profile = { sub: "", email: "" }));
 
 describe("signing in with Google", () => {
   it("asks which account, for the name and email only, with PKCE and our address", async () => {
@@ -156,7 +127,7 @@ describe("signing in with Google", () => {
   });
 
   it("refuses an answer from another browser, a used one, and one that Google did not give", async () => {
-    profile = { sub: `g-thief-${tag}`, email: mail("thief") };
+    google.profile = { sub: `g-thief-${tag}`, email: mail("thief") };
     const { url, cookie } = await start();
     const state = url.searchParams.get("state")!;
     const wrong = [await back(state, ""), await back("made-up", cookie), await back(state, cookie, "error=access_denied")];

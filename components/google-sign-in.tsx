@@ -7,6 +7,7 @@ import { useFormStatus } from "react-dom";
 import { GoogleMark } from "@/components/google-mark";
 import { Button } from "@/components/ui/button";
 import { startSignIn } from "@/lib/sign-in/actions";
+import { appQuery } from "@/lib/sign-in/app-query";
 import { signInError } from "@/lib/sign-in/errors";
 import { cn } from "cn";
 
@@ -33,7 +34,7 @@ export function GoogleButton({ label = "Continue with Google", className }: { la
   );
 }
 
-export function GoogleSignInForm({ next, error }: { next?: string | null; error?: string | null }) {
+export function GoogleSignInForm({ next, app, error }: { next?: string | null; app?: string | null; error?: string | null }) {
   return (
     <form action={startSignIn} className="mt-8">
       {error ? (
@@ -42,6 +43,7 @@ export function GoogleSignInForm({ next, error }: { next?: string | null; error?
         </p>
       ) : null}
       {next ? <input type="hidden" name="next" value={next} /> : null}
+      {app ? <input type="hidden" name="app" value={app} /> : null}
       <GoogleButton className="h-12 w-full text-base sm:h-12" />
     </form>
   );
@@ -49,5 +51,5 @@ export function GoogleSignInForm({ next, error }: { next?: string | null; error?
 
 export function GoogleSignIn() {
   const search = useSearchParams();
-  return <GoogleSignInForm next={search.get("next")} error={signInError(search.get("error"))} />;
+  return <GoogleSignInForm next={search.get("next")} app={appQuery(new URLSearchParams(search))} error={signInError(search.get("error"))} />;
 }

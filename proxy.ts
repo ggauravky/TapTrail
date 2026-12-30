@@ -31,7 +31,8 @@ export default async function proxy(request: NextRequest) {
     return reply;
   }
   // Only a session that the dashboard accepts too leads back there, so the two never pass someone to and fro.
-  if (reading && holdsSession && /^\/sign-(?:in|up)\/?$/.test(pathname) && !searchParams.has("error")) {
+  // An app that sent someone here ("sig") wants them to sign in, even when they already are.
+  if (reading && holdsSession && /^\/sign-(?:in|up)\/?$/.test(pathname) && !searchParams.has("error") && !searchParams.has("sig")) {
     if (await isSignedIn(request.headers)) return away(request, safeNext(searchParams.get("next")) ?? START);
   }
   return NextResponse.next();
