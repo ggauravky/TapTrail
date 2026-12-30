@@ -62,7 +62,7 @@ True once this version is live and the Cloudinary keys are set. What has to be a
 
 Not built yet. Add each point when its phase goes live, not before.
 
-- **Phase 2:** the time of each sign-in, and the browser and device if Clerk sends them. From which date they are collected. Admins see them together with your links, clicks and reports on one page, and can download a list of users.
+- **Phase 2:** the time of each sign-in. Browser and device are not stored any more. From which date they are collected. Admins see them together with your links, clicks and reports on one page, and can download a list of users.
 - **Phase 3:** messages sent with the feedback button, and who sent them. Logs with a request number.
 
 Google Safe Browsing is already on the page.

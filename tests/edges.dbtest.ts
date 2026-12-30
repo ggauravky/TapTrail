@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const who = vi.hoisted(() => ({ id: "" }));
@@ -48,7 +48,7 @@ vi.mock("@/lib/redis", async (load) => {
 });
 
 import { GET } from "@/app/[code]/route";
-import { POST as clerkWebhook } from "@/app/api/webhooks/clerk/route";
+import { stopAccount } from "@/lib/accounts/delete";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { createLink, updateLink, type FormState } from "@/lib/links/actions";
@@ -203,32 +203,6 @@ describe("without Redis", () => {
 });
 
 describe("a deleted account", () => {
-  const SECRET = `whsec_${Buffer.from("test-signing-secret-0123456789ab").toString("base64")}`;
-  function send(event: object, { secret = SECRET, at = Date.now() } = {}) {
-    const [id, time, body] = [`msg_${randomUUID()}`, String(Math.floor(at / 1000)), JSON.stringify(event)];
-    const signature = createHmac("sha256", Buffer.from(secret.slice(6), "base64")).update(`${id}.${time}.${body}`).digest("base64");
-    return clerkWebhook(
-      new Request("https://taptrail.example/api/webhooks/clerk", {
-        method: "POST",
-        headers: { "svix-id": id, "svix-timestamp": time, "svix-signature": `v1,${signature}`, "content-type": "application/json" },
-        body,
-      }) as never,
-    );
-  }
-  const deleted = (id: string) => ({ type: "user.deleted", object: "event", data: { id, object: "user", deleted: true } });
-
-  it("keeps its links unless the message is really from Clerk", async () => {
-    const link = await make({ ownerId: GONE });
-    vi.stubEnv("CLERK_WEBHOOK_SIGNING_SECRET", "");
-    expect((await send(deleted(GONE))).status).toBe(503);
-    vi.stubEnv("CLERK_WEBHOOK_SIGNING_SECRET", SECRET);
-    const wrong = `whsec_${Buffer.from("another-secret-0123456789abcdefg").toString("base64")}`;
-    expect((await send(deleted(GONE), { secret: wrong })).status).toBe(400);
-    expect((await send(deleted(GONE), { at: Date.now() - 3_600_000 })).status).toBe(400);
-    expect((await send({ type: "user.updated", object: "event", data: { id: GONE } })).status).toBe(204);
-    expect(await open(link.code)).toBe(302);
-  });
-
   it("stops cached, limited and new links, and leaves other people's alone", async () => {
     const [cached, limited, other] = [
       await make({ ownerId: GONE }),
@@ -236,8 +210,8 @@ describe("a deleted account", () => {
       await make(),
     ];
     for (const link of [cached, limited, other]) expect(await open(link.code)).toBe(302);
-    expect((await send(deleted(GONE))).status).toBe(204);
-    expect((await send(deleted(GONE))).status).toBe(204);
+    await stopAccount(GONE);
+    await stopAccount(GONE);
     expect(await open(cached.code)).toBe(404);
     expect(await open(limited.code)).toBe(404);
     expect(await open(other.code)).toBe(302);
@@ -252,9 +226,9 @@ describe("a deleted account", () => {
     await db().user.create({ data: { id } });
     const link = await make({ ownerId: id });
     redisState.down = true;
-    expect((await send(deleted(id))).status).toBe(500);
+    await expect(stopAccount(id)).rejects.toThrow("cache");
     redisState.down = false;
-    expect((await send(deleted(id))).status).toBe(204);
+    await stopAccount(id);
     expect(await open(link.code)).toBe(404);
   });
 });

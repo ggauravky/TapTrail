@@ -6,6 +6,7 @@
  *   node scripts/import-clerk-users.ts --database MIGRATION_TEST_DATABASE_URL --apply --confirm <host>
  *
  * The first line changes nothing and prints the host that the second one asks for.
+ * It also works before the new tables exist, and then only shows the plan.
  * Safe to run twice: people who are already there are left as they are. It reads
  * from Clerk and never changes anything there.
  */
@@ -54,7 +55,7 @@ export type Plan = {
   google: { userId: string; accountId: string }[];
   /** Already there, with nothing left to do. */
   done: string[];
-  /** Copied, but known only by a verified email. The first sign-in with that address at Google connects them. */
+  /** Known only by a verified email, now or since an earlier run. The first sign-in with that address at Google connects them. */
   byEmail: { id: string; email: string }[];
   /** Not copied. A person has to look at each of them. */
   skipped: Skipped[];
@@ -85,6 +86,7 @@ export function makePlan(users: ClerkUser[], existing: Existing): Plan {
   const plan: Plan = { people: [], google: [], done: [], byEmail: [], skipped: [] };
   const known = new Map(existing.people.map((person) => [person.id, clean(person.email)]));
   const emailOwner = new Map(existing.people.map((person) => [clean(person.email), person.id]));
+  const connected = new Set(existing.google.map((item) => item.userId));
   const googleOwner = new Map(existing.google.map((item) => [item.accountId, item.userId]));
   const deleted = new Set(existing.deleted);
 
@@ -133,6 +135,7 @@ export function makePlan(users: ClerkUser[], existing: Existing): Plan {
     }
     if (known.has(id)) {
       if (missing.length === 0) plan.done.push(id);
+      if (google.length === 0 && !connected.has(id)) plan.byEmail.push({ id, email: known.get(id)! });
       continue;
     }
     const name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
@@ -170,18 +173,30 @@ async function fingerprints(client: PoolClient): Promise<Map<string, Print>> {
   return found;
 }
 
-async function readExisting(client: PoolClient): Promise<Existing & { owners: Map<string, number> }> {
-  const people = await client.query<Existing["people"][number]>(`SELECT "id", "email" FROM "AuthUser"`);
-  const google = await client.query<Existing["google"][number]>(
-    `SELECT "accountId", "userId" FROM "AuthAccount" WHERE "providerId" = 'google'`,
+async function hasTables(client: PoolClient): Promise<boolean> {
+  const { rows } = await client.query(
+    `SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)`,
+    [NEW_TABLES],
   );
+  return rows.length === NEW_TABLES.length;
+}
+
+async function readExisting(client: PoolClient, ready: boolean): Promise<Existing & { owners: Map<string, number> }> {
+  const people = ready ? (await client.query<Existing["people"][number]>(`SELECT "id", "email" FROM "AuthUser"`)).rows : [];
+  const google = ready
+    ? (
+        await client.query<Existing["google"][number]>(
+          `SELECT "accountId", "userId" FROM "AuthAccount" WHERE "providerId" = 'google'`,
+        )
+      ).rows
+    : [];
   const users = await client.query<{ id: string; deleted: boolean; links: number }>(
     `SELECT u."id", u."deletedAt" IS NOT NULL AS deleted, count(l."id")::int AS links
      FROM "User" u LEFT JOIN "Link" l ON l."ownerId" = u."id" GROUP BY u."id"`,
   );
   return {
-    people: people.rows,
-    google: google.rows,
+    people,
+    google,
     deleted: users.rows.filter((user) => user.deleted).map((user) => user.id),
     owners: new Map(users.rows.map((user) => [user.id, user.links])),
   };
@@ -248,7 +263,9 @@ async function main(): Promise<void> {
   try {
     // One view of the database from start to end. New clicks of visitors do not show up in it as a change.
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
-    const existing = await readExisting(client);
+    const ready = await hasTables(client);
+    if (values.apply && !ready) throw new Error("The new tables are not there yet. Run the migration first.");
+    const existing = await readExisting(client, ready);
     const plan = makePlan(users, existing);
     const before = await fingerprints(client);
 
@@ -258,7 +275,7 @@ async function main(): Promise<void> {
     say(`  already done               ${plan.done.length}`);
     say(`  not copied                 ${plan.skipped.length}`);
     if (plan.byEmail.length > 0) {
-      say("\nCopied without a Google account. They must choose this address at Google the first time:");
+      say("\nWithout a Google account so far. They must choose this address at Google the first time:");
       for (const { id, email } of plan.byEmail) say(`  ${id}  ${mask(email)}  links: ${existing.owners.get(id) ?? 0}`);
     }
     if (plan.skipped.length > 0) {
@@ -274,9 +291,15 @@ async function main(): Promise<void> {
     for (const [id, links] of lost.slice(0, 20)) say(`  ${id}  links: ${links}`);
     if (lost.length > 20) say(`  and ${lost.length - 20} more`);
 
+    if (!ready) {
+      await client.query("ROLLBACK");
+      say("\nDry run: nothing was saved. The new tables are not there yet, so this only shows the plan.");
+      return;
+    }
+
     await save(client, plan);
     const after = await fingerprints(client);
-    const now = await readExisting(client);
+    const now = await readExisting(client, ready);
     say("\nTable                   before   after");
     const line = (name: string, a: number, b: number) => say(`${name.padEnd(22)} ${String(a).padStart(7)} ${String(b).padStart(7)}`);
     line("AuthUser", existing.people.length, now.people.length);

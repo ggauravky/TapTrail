@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Command } from "@/components/command";
 import { buttonVariants } from "@/components/ui/button";
-import { antigravityCommand, codexCommand, commandFor, TESTED_APPS } from "@/lib/keys/connect";
+import { antigravityCommand, codexCommand, commandFor, GUIDE_APPS } from "@/lib/keys/connect";
 
-type App = (typeof TESTED_APPS)[number];
+type App = (typeof GUIDE_APPS)[number];
 type Way = {
   id: string;
   /** Written out, because Tailwind reads class names from the source. */
@@ -71,7 +71,7 @@ export function LandingConnect({ endpoint }: { endpoint: string }) {
     <div className="group/connect mt-10 sm:mt-12">
       <fieldset className="mx-auto grid max-w-md grid-cols-2 gap-1 rounded-[1.75rem] bg-muted p-1 sm:flex sm:w-fit sm:max-w-none sm:rounded-full">
         <legend className="sr-only">Your app</legend>
-        {TESTED_APPS.map((app, index) => (
+        {GUIDE_APPS.map((app, index) => (
           <label
             key={app}
             className="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-5 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent"
@@ -81,7 +81,7 @@ export function LandingConnect({ endpoint }: { endpoint: string }) {
           </label>
         ))}
       </fieldset>
-      {TESTED_APPS.map((app) => {
+      {GUIDE_APPS.map((app) => {
         const { id, shown, steps, command, label, what } = ways[app];
         return (
           <div key={app} className={`mt-10 hidden ${shown}`}>

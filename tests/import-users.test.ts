@@ -95,7 +95,9 @@ describe("importing people from Clerk", () => {
     const users = [person("a", { google: "111" }), person("b")];
     const first = makePlan(users, nothing);
     const again = makePlan(users, { people: first.people, google: first.google, deleted: [] });
-    expect(again).toEqual({ people: [], google: [], done: ["user_a", "user_b"], byEmail: [], skipped: [] });
+    expect(again).toEqual({ people: [], google: [], done: ["user_a", "user_b"], byEmail: first.byEmail, skipped: [] });
+    const connected = [...first.google, { userId: "user_b", accountId: "222" }];
+    expect(makePlan(users, { people: first.people, google: connected, deleted: [] }).byEmail).toEqual([]);
   });
 
   it("adds a Google account that was connected after the first run", () => {

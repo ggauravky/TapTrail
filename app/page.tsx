@@ -12,7 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Visitor } from "@/components/visitor";
 import { siteUrl } from "@/lib/app-url";
 import { IMAGES_PER_USER, imagesOn } from "@/lib/images/limits";
-import { TESTED_APPS } from "@/lib/keys/connect";
+import { GUIDE_APPS, TESTED_APPS } from "@/lib/keys/connect";
 import { absolute, pageMetadata, pages } from "@/lib/pages";
 import { templates, type Template } from "@/lib/posters/content";
 import { posterRatio } from "@/lib/posters/scene";
@@ -115,6 +115,7 @@ function Rules({ title, items, yes = false }: { title: string; items: string[]; 
 
 const link =
   "rounded-sm font-medium text-trail underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60";
+const list = (names: readonly string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(names);
 const questions: [string, React.ReactNode][] = [
   ["What does it cost?", "Nothing. TapTrail is free, and there is no paid plan."],
   [
@@ -124,8 +125,8 @@ const questions: [string, React.ReactNode][] = [
   [
     "Which assistants work with TapTrail?",
     <>
-      We have tested {TESTED_APPS.slice(0, -1).join(", ")} and the {TESTED_APPS[TESTED_APPS.length - 1]}. TapTrail uses the open standard
-      MCP, so another app can work too if it lets you add a remote server. Read{" "}
+      TapTrail uses the open standard MCP, so an app can work if it lets you add a remote server. There are guides for{" "}
+      {list(GUIDE_APPS)}. {TESTED_APPS.length > 0 ? `We have tested ${list(TESTED_APPS)} ourselves. ` : null}Read{" "}
       <Link href={pages.mcp.path} prefetch={false} className={link}>how to connect an assistant</Link>.
     </>,
   ],
@@ -204,11 +205,11 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-label="Tested apps" className="border-y">
+        <section aria-label="Apps with a guide" className="border-y">
           <div className={cn(wrap, "flex flex-col items-center gap-x-12 gap-y-4 py-8 text-center md:flex-row md:justify-center")}>
-            <p className="text-muted-foreground">Tested with</p>
+            <p className="text-muted-foreground">With guides for</p>
             <ul className="grid grid-cols-2 gap-x-10 gap-y-3 text-lg font-semibold tracking-tight sm:flex">
-              {TESTED_APPS.map((app) => (
+              {GUIDE_APPS.map((app) => (
                 <li key={app}>{app}</li>
               ))}
             </ul>

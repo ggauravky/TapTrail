@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { commandFor, PLACEHOLDER, TESTED_APPS } from "@/lib/keys/connect";
+import { commandFor, GUIDE_APPS, PLACEHOLDER, TESTED_APPS } from "@/lib/keys/connect";
 import { isTool } from "@/lib/mcp/tool-names";
 
 const read = (file: string) => readFileSync(file, "utf8");
@@ -14,8 +14,11 @@ describe("what public pages say about assistants", () => {
     for (const text of Object.values(pages)) expect(text).not.toMatch(/tt_[0-9A-Za-z]{8}/);
   });
 
-  it("names only apps that were tested", () => {
-    expect(TESTED_APPS).toEqual(["Claude Code", "Codex", "Antigravity", "Gemini app"]);
+  it("names only apps with a guide, and calls none tested before it was", () => {
+    expect(GUIDE_APPS).toEqual(["Claude Code", "Codex", "Antigravity", "Gemini app"]);
+    // Change this together with the note in docs/assistant-sign-in.md that says when and how it was tested.
+    expect(TESTED_APPS).toEqual([]);
+    expect(pages.landing).not.toContain("Tested with");
     expect(pages.landing).not.toMatch(/ChatGPT|OpenAI|\bCursor\b|Gemini CLI|Copilot|Grok/);
     // In general text the landing page says "your AI assistant".
     expect(pages.landing.replaceAll(/Claude Code|claude-code/g, "")).not.toMatch(/claude/i);

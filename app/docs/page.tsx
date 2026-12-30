@@ -49,7 +49,7 @@ export default function DocsHome() {
       <section className="mt-16">
         <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Connect your AI assistant</h2>
         <p className="mt-2 mb-6 max-w-[62ch] text-lg text-pretty text-muted-foreground">
-          Choose your app. “Tested” means that we have made and checked links with it. For the others we follow the official
+          Choose your app. “Tested” means that we have signed in from the app, then made and checked links. For the others we follow the official
           instructions.
         </p>
         <AppPicker endpoint={endpoint} />

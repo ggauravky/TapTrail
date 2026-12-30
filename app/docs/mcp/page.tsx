@@ -36,7 +36,7 @@ export default function McpPage() {
 
       <Section title="Choose your app">
         <p>
-          “Tested” means that we have made and checked links with the app. For the others we follow the official instructions.
+          “Tested” means that we have signed in from the app, then made and checked links. For the others we follow the official instructions.
         </p>
         <div className="mt-5 divide-y rounded-xl border">
           {apps.map(({ id, name, tested, key, limit }) => (

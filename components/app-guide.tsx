@@ -144,7 +144,7 @@ export function AppGuide({ page, app, lead, needs, children, prompt, selfService
       </dl>
       {app.tested ? null : (
         <p className="mt-4 text-base text-muted-foreground">
-          We wrote these steps from the official instructions, but have not connected {app.name} ourselves yet.
+          We wrote these steps from the official instructions, but have not tested {app.name} with the current sign-in yet.
         </p>
       )}
 
