@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LinksSkeleton, NoLinks } from "@/components/links-states";
 import { LinksBrowser } from "@/components/links-browser";
+import { PageHead } from "@/components/page-head";
 import { requireUserId } from "@/lib/auth";
 import { LIST_LIMIT, linkItems } from "@/lib/links/queries";
 
@@ -19,7 +20,7 @@ async function AllLinks() {
 export default function LinksPage() {
   return (
     <>
-      <h1 className="mb-6 text-3xl font-semibold tracking-tight">Links</h1>
+      <PageHead title="Links" />
       <Suspense fallback={<LinksSkeleton />}>
         <AllLinks />
       </Suspense>

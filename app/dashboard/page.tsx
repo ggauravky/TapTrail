@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { DashboardSkeleton, NoLinks } from "@/components/links-states";
 import { LinksBrowser } from "@/components/links-browser";
+import { PageHead } from "@/components/page-head";
 import { Breakdown, ChartPanel, counts, StatStrip } from "@/components/stats";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUserId } from "@/lib/auth";
@@ -71,10 +72,7 @@ async function Overview() {
 export default function DashboardPage() {
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-baseline gap-x-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground">Last 30 days</p>
-      </div>
+      <PageHead title="Dashboard" text="Last 30 days" />
       <Suspense fallback={<DashboardSkeleton />}>
         <Overview />
       </Suspense>

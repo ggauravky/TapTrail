@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
 import { NoLinks, StatsSkeleton } from "@/components/links-states";
+import { PageHead } from "@/components/page-head";
 import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
 import { requireUserId } from "@/lib/auth";
 import { linkItems } from "@/lib/links/queries";
@@ -43,7 +44,7 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
         }}
       />
       <h2 className="sr-only">What was clicked, and by whom</h2>
-      <div className="grid gap-4 sm:gap-6 md:grid-cols-2 md:[&>:first-child]:col-span-2">
+      <div className="grid gap-4 sm:gap-6 md:grid-cols-2 md:[&>:first-child]:col-span-2 md:[&>:last-child]:col-span-2">
         <Breakdown title="Top links" shares={top} total={stats.clicks} />
         <Breakdown title="Where from" shares={stats.referrers} total={stats.clicks} />
         <Breakdown title="Sources" shares={stats.sources} total={stats.clicks} />
@@ -61,15 +62,12 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
 export default function AnalyticsPage({ searchParams }: Props) {
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Analytics</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Suspense fallback={<RangePicker path="/dashboard/analytics" />}>
-            <Period searchParams={searchParams} />
-          </Suspense>
-          <ExportButton name="All links" />
-        </div>
-      </div>
+      <PageHead title="Analytics">
+        <Suspense fallback={<RangePicker path="/dashboard/analytics" />}>
+          <Period searchParams={searchParams} />
+        </Suspense>
+        <ExportButton name="All links" />
+      </PageHead>
       <Suspense fallback={<StatsSkeleton />}>
         <Analytics searchParams={searchParams} />
       </Suspense>

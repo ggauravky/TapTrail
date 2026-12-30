@@ -23,7 +23,7 @@ export function EditorHeader({
     { key: "designs", href: `/dashboard/links/${id}/qr/designs`, label: "Templates" },
   ] as const;
   return (
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-6">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:mb-8">
       <div className="flex min-w-0 items-start gap-3">
         <Link
           href={back.href as never}
@@ -34,7 +34,7 @@ export function EditorHeader({
           <ArrowLeft aria-hidden="true" />
         </Link>
         <div className="min-w-0">
-          <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">{title}</h1>
+          <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h1>
           <p className="truncate text-muted-foreground">
             {appHost()}/<strong className="font-semibold text-foreground">{code}</strong>
           </p>

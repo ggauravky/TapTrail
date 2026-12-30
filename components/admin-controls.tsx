@@ -47,7 +47,7 @@ function ConfirmButton({
   const [pending, go] = useAction(run);
   return (
     <>
-      <Button variant="destructive" aria-label={`${label}: ${about}`} onClick={() => setOpen(true)}>
+      <Button variant="danger" aria-label={`${label}: ${about}`} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -121,7 +121,7 @@ function ReasonButton({
   }, { reason: "" });
   return (
     <>
-      <Button variant="destructive" aria-label={`${label}: ${about}`} onClick={() => setOpen(true)}>
+      <Button variant="danger" aria-label={`${label}: ${about}`} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

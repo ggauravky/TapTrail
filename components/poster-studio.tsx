@@ -373,7 +373,7 @@ function Studio({ link, template, saved, styles, kit, onCreated }: Props & { onC
                 {(["pdf", "png"] as const).map((value) => (
                   <label
                     key={value}
-                    className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+                    className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-checked:ring-1 has-checked:ring-trail has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
                   >
                     <input type="radio" name={formatName} checked={value === format} onChange={() => setFormat(value)} className="sr-only" />
                     {value === "pdf" ? "PDF for print" : "PNG"}

@@ -28,7 +28,7 @@ The pages for visitors of a link (`lib/links/visitor-page.ts`, `lib/images/page.
 
 ## Type
 
-Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and 1 differ, which matters in short links. Headings are 600 and buttons 500; nothing is bolder. `text-display` and `text-title` scale with the window and are for public pages and single messages. The app uses 3xl for page titles, 2xl for sections, lg for panel titles, and base for text. Labels use sentence case. Numbers in columns use `tabular-nums`.
+Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and 1 differ, which matters in short links. Headings are 600 and buttons 500; nothing is bolder. `text-display` and `text-title` scale with the window and are for public pages and single messages. The app uses 3xl for page titles (4xl from `sm`), 2xl for sections, lg for panel titles, and base for text. Labels use sentence case. Numbers in columns use `tabular-nums`.
 
 ## Space, corners and depth
 
@@ -41,7 +41,11 @@ Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and
 
 - `HeaderFrame`: the bar on every page. Flat at the top, a floating rounded bar after scrolling. Only its background changes.
 - `MessagePage`: one message on an empty page, such as 404. `MessagePanel`: the same inside the dashboard, for empty, missing and failed.
+- `PageHead`: the title of every dashboard and admin page, with its controls beside it.
 - `components/links-states.tsx`: placeholders for pages that are loading.
+
+- Buttons that lead to a deletion or a block: `danger` (red text, thin border) opens the question, `destructive` (red ground) is the answer. A list never shows rows of red ground.
+- A chosen option has a green edge on `trail-tint`. Solid green is not used for choices.
 
 ## Icons
 
@@ -68,6 +72,12 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 - The page is the same for everyone and does not wait for Clerk. `components/visitor.tsx` only changes the buttons for people who are signed in.
 - Image links and the safe-link check are mentioned only if their keys are set when the site is built.
 - Share images are white with thin squared lines. Those of the guides are drawn from their titles in `app/docs/share-image`.
+
+## Sign in and sign up
+
+- `AuthShell`: the form on one side, a note with one small example (`components/auth-examples.tsx`) on the other. Below `lg` only the form is shown.
+- `authForm` styles Clerk's form. This needs `cssLayerName` in `AuthProvider`; without it Clerk's own styles win.
+- `AuthFormSkeleton` has the measured size of the form. Measure again after changing `authForm`, the sign-in methods or the Clerk version.
 
 ## Docs
 

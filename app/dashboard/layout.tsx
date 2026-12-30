@@ -10,7 +10,7 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
   return (
     <AuthProvider>
       <AppHeader />
-      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-16 sm:px-6 sm:pt-12 sm:pb-24 lg:px-8">
         {children}
       </main>
       <Toaster />

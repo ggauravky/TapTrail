@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { DeleteLink, EraseImage, LinkSwitch, UndeleteLink } from "@/components/admin-controls";
 import { LocalTime } from "@/components/local-time";
+import { PageHead } from "@/components/page-head";
 import { panel } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,14 +19,9 @@ export const one = (value: string | string[] | undefined) => (typeof value === "
 export const count = (amount: number, word: string) =>
   `${number.format(amount)} ${amount === 1 ? word : `${word}s`}`;
 
-export function PageTitle({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-6">
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-      {children ? <p className="mt-1 max-w-[70ch] text-pretty text-muted-foreground">{children}</p> : null}
-    </div>
-  );
-}
+export const PageTitle = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+  <PageHead title={title} text={children} />
+);
 
 /** Works as a plain GET form, so a search can be bookmarked and shared. */
 export function SearchBar({

@@ -16,6 +16,9 @@ const variants = cva(
           "text-foreground hover:bg-accent aria-expanded:bg-accent",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+        /* Opens the question before something is stopped or deleted. The answer is `destructive`. */
+        danger:
+          "border-border bg-card text-destructive hover:border-destructive/30 hover:bg-destructive/10 aria-expanded:bg-destructive/10",
         link: "text-trail underline-offset-4 hover:underline",
       },
       size: {

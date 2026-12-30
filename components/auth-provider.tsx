@@ -8,7 +8,7 @@ import { shadcn } from "@clerk/ui/themes";
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider
-      appearance={{ theme: shadcn, variables: { colorInput: "var(--background)" } }}
+      appearance={{ cssLayerName: "components", theme: shadcn, variables: { colorInput: "var(--background)" } }}
       signInUrl="/sign-in"
       signUpUrl="/sign-up"
       signInFallbackRedirectUrl="/dashboard/start"

@@ -169,7 +169,7 @@ async function LinkDetail({ params, searchParams }: Props) {
       )}
 
       <section aria-labelledby="trail" className="space-y-4 sm:space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 sm:pt-4">
           <h2 id="trail" className="text-2xl font-semibold tracking-tight">
             The trail
           </h2>
@@ -198,7 +198,7 @@ async function LinkDetail({ params, searchParams }: Props) {
                 }
           }
         />
-        <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-2 md:[&>:last-child:nth-child(odd)]:col-span-2">
           {designs.length > 0 ? (
             <Breakdown
               title="Scans per design"

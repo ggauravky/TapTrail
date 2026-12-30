@@ -103,8 +103,8 @@ export function PosterPicture({
   return (
     <canvas
       ref={ref}
-      role="img"
-      aria-label={label}
+      // Without a label the picture only repeats the words beside it.
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
       width={pixels}
       height={Math.round(pixels / ratio)}
       style={{ aspectRatio: ratio }}

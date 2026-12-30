@@ -30,12 +30,12 @@ async function Use({ params, searchParams }: PageProps<"/admin/assistants/[user]
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl font-semibold tracking-tight">
+          <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
             <span className="min-w-0 break-all">{person?.email ?? id}</span>
             {blocked ? <Badge alert>Blocked</Badge> : null}
             {deleted ? <Badge>Deleted</Badge> : null}
           </h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-2 text-muted-foreground">
             <Link href={`/admin/links?owner=${encodeURIComponent(id)}`} className={cn(textLink, "underline")}>
               Show this person’s links
             </Link>

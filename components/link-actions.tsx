@@ -296,7 +296,7 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
           </Button>
         </>
       )}
-      <Button variant="destructive" onClick={() => setOpen("delete")}>
+      <Button variant="danger" onClick={() => setOpen("delete")}>
         <Trash2 aria-hidden="true" />
         Delete
       </Button>
