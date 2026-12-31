@@ -17,7 +17,7 @@ TapTrail is a free URL shortener with QR codes and click analytics. Shorten an a
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
-- **Tags and search** to find links by name, address or tag. Turn off or delete many at once.
+- **Tags and search** over all your links by name, address or tag, 20 per page. The address of the page keeps the search, filters and order. Turn off or delete every match at once: deleting more than one page asks you to type the number.
 - **CSV export** of one link or all of them, for any period: every click, or totals per day. Without IP addresses or visitor hashes.
 - **Click stats.** Clicks and unique visitors by day, with country, region, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.

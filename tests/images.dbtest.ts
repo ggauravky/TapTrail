@@ -70,7 +70,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { ImageState } from "@/lib/images/create";
 import { deleteLinks, setLinkActive, updateLink } from "@/lib/links/actions";
-import { linkItems } from "@/lib/links/queries";
+import { newestLinks } from "@/lib/links/queries";
 import { jpg, png } from "./image-kit";
 
 const ADMIN = `test_img_admin_${tag}`;
@@ -146,7 +146,7 @@ describe("making an image link", () => {
     const opened = await openCode(at(`/${link.code}`), { params: Promise.resolve({ code: link.code }) });
     expect([opened.status, opened.headers.get("location")]).toEqual([302, link.destination]);
     expect(await seen(link.image.id)).toEqual([200, 200]);
-    expect((await linkItems(OWNER)).find((item) => item.id === link.id)?.image).toEqual({ id: link.image.id, title: "Menu" });
+    expect((await newestLinks(OWNER, 500)).find((item) => item.id === link.id)?.image).toEqual({ id: link.image.id, title: "Menu" });
   });
 
   it("needs someone signed in, from TapTrail's own page", async () => {

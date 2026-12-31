@@ -5,7 +5,7 @@ import { NoLinks, StatsSkeleton } from "@/components/links-states";
 import { PageHead } from "@/components/page-head";
 import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
 import { requireUserId } from "@/lib/auth";
-import { linkItems } from "@/lib/links/queries";
+import { countLinks } from "@/lib/links/queries";
 import { getAllStats, getTopLinks } from "@/lib/stats/queries";
 import { parseRange } from "@/lib/stats/series";
 
@@ -22,18 +22,18 @@ async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
   const userId = await requireUserId();
   const range = parseRange((await searchParams).days);
   const [links, stats, top] = await Promise.all([
-    linkItems(userId),
+    countLinks(userId),
     getAllStats(userId, range),
     getTopLinks(userId, range),
   ]);
-  if (links.length === 0) return <NoLinks />;
+  if (links === 0) return <NoLinks />;
 
   return (
     <div className="space-y-4 sm:space-y-6">
       <StatStrip
         stats={[
           ...counts(stats, range, true),
-          { label: "Links clicked", value: number.format(stats.linksClicked), note: `of ${number.format(links.length)}` },
+          { label: "Links clicked", value: number.format(stats.linksClicked), note: `of ${number.format(links)}` },
         ]}
       />
       <ChartPanel

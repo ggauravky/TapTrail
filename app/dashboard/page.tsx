@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
+import { Search } from "lucide-react";
+import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DashboardSkeleton, NoLinks } from "@/components/links-states";
-import { LinksBrowser } from "@/components/links-browser";
+import { RecentLinks } from "@/components/link-rows";
 import { PageHead } from "@/components/page-head";
 import { Breakdown, ChartPanel, counts, StatStrip } from "@/components/stats";
 import { buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { requireUserId } from "@/lib/auth";
-import { linkItems } from "@/lib/links/queries";
+import { countLinks, newestLinks } from "@/lib/links/queries";
 import { getAllStats, getTopLinks } from "@/lib/stats/queries";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -17,12 +20,13 @@ const number = new Intl.NumberFormat("en");
 
 async function Overview() {
   const userId = await requireUserId();
-  const [links, stats, top] = await Promise.all([
-    linkItems(userId),
+  const [links, count, stats, top] = await Promise.all([
+    newestLinks(userId, RECENT),
+    countLinks(userId),
     getAllStats(userId, 30),
     getTopLinks(userId, 30),
   ]);
-  if (links.length === 0) return <NoLinks />;
+  if (count === 0) return <NoLinks />;
 
   const best = top[0];
   return (
@@ -57,13 +61,28 @@ async function Overview() {
           <h2 id="recent" className="text-2xl font-semibold tracking-tight">
             Newest links
           </h2>
-          {links.length > RECENT ? (
+          {count > RECENT ? (
             <Link href="/dashboard/links" className={buttonVariants({ variant: "ghost" })}>
-              All {number.format(links.length)} links
+              All {number.format(count)} links
             </Link>
           ) : null}
         </div>
-        <LinksBrowser links={links} limit={RECENT} />
+        <Form action="/dashboard/links" role="search" className="relative mb-3">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            name="q"
+            required
+            maxLength={100}
+            aria-label="Search all links"
+            placeholder="Search all links, then press Enter"
+            className="h-11 bg-card pl-10 text-base md:text-base dark:bg-card"
+          />
+        </Form>
+        <RecentLinks links={links} />
       </section>
     </div>
   );

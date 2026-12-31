@@ -23,10 +23,12 @@ import {
   TOO_FAST,
   touchUser,
 } from "@/lib/links/create";
-import { BULK_LIMIT, markDeleted } from "@/lib/links/delete";
+import { markDeleted, markOff } from "@/lib/links/delete";
 import { hostOf } from "@/lib/links/host";
+import { BULK_LIMIT, deletePhrase, isDeletePhrase, PAGE_SIZE, readView, type ListView } from "@/lib/links/list";
 import { hasErrors, readOptions, type OptionErrors } from "@/lib/links/options";
-import { getOwnLink, isLinkId } from "@/lib/links/queries";
+import { getOwnLink, isLinkId, matchingCodes, matchingIds } from "@/lib/links/queries";
+import { shortUrl } from "@/lib/links/short-url";
 import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
 import type { Threat } from "@/lib/security/threats";
@@ -175,41 +177,65 @@ export async function setLinkActive(id: string, active: boolean): Promise<FormSt
   );
 }
 
+/** Single links by id, or every link that a view of the list shows, on all its pages. */
+export type Chosen = string[] | ListView;
+
 /** Ids from the browser, each once, or null when the list makes no sense. */
-function readIds(ids: unknown): string[] | null {
-  if (!Array.isArray(ids) || ids.length === 0 || ids.length > BULK_LIMIT) return null;
+function readIds(ids: unknown[]): string[] | null {
+  if (ids.length === 0 || ids.length > BULK_LIMIT) return null;
   return ids.every((id) => typeof id === "string" && isLinkId(id)) ? [...new Set(ids as string[])] : null;
 }
 
-const links = (count: number) => (count === 1 ? "1 link" : `${count} links`);
+const links = (count: number) => `${count.toLocaleString("en")} ${count === 1 ? "link" : "links"}`;
+const now = <Reply extends FormState>(reply: Reply) => ({ ...reply, at: Date.now() });
 
-/** Several links count as one change. `run` returns the names it closed. */
+/**
+ * Several links count as one change. `run` returns the names it closed. For "all
+ * matching", the server looks for the links itself, and `count` is the number the
+ * person saw: with any other number nothing happens.
+ */
 async function closeLinks(
-  ids: unknown,
+  chosen: Chosen,
+  count: number | undefined,
   run: (userId: string, wanted: string[]) => Promise<string[] | FormState>,
   done: (closed: number, wanted: number) => string,
 ): Promise<FormState> {
   const userId = await requireUserId();
-  const wanted = readIds(ids);
-  if (!wanted) return { message: `Choose between 1 and ${BULK_LIMIT} links.`, at: Date.now() };
   try {
-    if (!(await allowed("change", userId))) return { message: TOO_FAST, at: Date.now() };
+    if (!(await allowed("change", userId))) return now({ message: TOO_FAST });
+    let wanted: string[] | null = null;
+    if (Array.isArray(chosen)) wanted = readIds(chosen);
+    else if (chosen && typeof chosen === "object") {
+      wanted = await matchingIds(userId, readView(chosen));
+      if (wanted.length !== count) {
+        revalidatePath("/dashboard", "layout");
+        return now({ message: `Your list changed: it has ${links(wanted.length)} now. Nothing was done. Look at it, then try again.` });
+      }
+    }
+    if (!wanted || wanted.length === 0) return now({ message: `Choose between 1 and ${BULK_LIMIT} links.` });
     const codes = await run(userId, wanted);
-    if (!Array.isArray(codes)) return { ...codes, at: Date.now() };
+    if (!Array.isArray(codes)) return now(codes);
     const closed = await updateCache(codes, true);
     revalidatePath("/dashboard", "layout");
-    return { ok: true, message: closed ? done(codes.length, wanted.length) : SLOW_CACHE, at: Date.now() };
+    return now({ ok: true, message: closed ? done(codes.length, wanted.length) : SLOW_CACHE });
   } catch (error) {
     await reportError("Close links", error);
-    return { message: OFFLINE, at: Date.now() };
+    return now({ message: OFFLINE });
   }
 }
 
-/** Blocked links and accounts may be deleted too: that opens nothing, and admins still see them. */
-export async function deleteLinks(ids: string[]): Promise<FormState> {
+/**
+ * Blocked links and accounts may be deleted too: that opens nothing, and admins still see them.
+ * More links than one page shows need the typed words, checked here and not only in the browser.
+ */
+export async function deleteLinks(chosen: Chosen, count?: number, typed?: string): Promise<FormState> {
   return closeLinks(
-    ids,
-    (userId, wanted) => markDeleted(db(), wanted, userId, userId),
+    chosen,
+    count,
+    async (userId, wanted) =>
+      wanted.length > PAGE_SIZE && !isDeletePhrase(typed, wanted.length)
+        ? { message: `To delete ${links(wanted.length)}, type “${deletePhrase(wanted.length)}”.` }
+        : markDeleted(db(), wanted, userId, userId),
     // One that is already gone was deleted in another tab, which is what they wanted.
     (_, wanted) => (wanted === 1 ? "Link deleted." : `${links(wanted)} deleted.`),
   );
@@ -222,18 +248,13 @@ export async function deleteAndLeave(id: string): Promise<FormState> {
   return reply;
 }
 
-export async function turnOffLinks(ids: string[]): Promise<FormState> {
+export async function turnOffLinks(chosen: Chosen, count?: number): Promise<FormState> {
   return closeLinks(
-    ids,
+    chosen,
+    count,
     async (userId, wanted) => {
       const owner = await db().user.findUnique({ where: { id: userId }, select: { blockedAt: true } });
-      if (owner?.blockedAt) return { message: BLOCKED_USER };
-      const rows = await db().link.updateManyAndReturn({
-        where: { id: { in: wanted }, ownerId: userId, deletedAt: null, blockedAt: null, disabledAt: null },
-        data: { disabledAt: new Date() },
-        select: { code: true },
-      });
-      return rows.map((row) => row.code);
+      return owner?.blockedAt ? { message: BLOCKED_USER } : markOff(db(), wanted, userId);
     },
     (closed, wanted) => {
       if (closed === 0) return "These links were already off.";
@@ -241,4 +262,17 @@ export async function turnOffLinks(ids: string[]): Promise<FormState> {
       return `${links(closed)} turned off.${rest > 0 ? ` ${links(rest)} did not work before either.` : ""}`;
     },
   );
+}
+
+/** Names and addresses of all matching links, for a file with their QR codes. */
+export async function linksForCodes(view: ListView): Promise<FormState & { links?: { code: string; url: string }[] }> {
+  const userId = await requireUserId();
+  try {
+    if (!(await allowed("change", userId))) return now({ message: TOO_FAST });
+    const codes = await matchingCodes(userId, readView({ ...view }), BULK_LIMIT);
+    return now({ ok: true, links: codes.map((code) => ({ code, url: shortUrl(code) })) });
+  } catch (error) {
+    await reportError("Links for codes", error);
+    return now({ message: OFFLINE });
+  }
 }
