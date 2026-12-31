@@ -52,13 +52,11 @@ describe("drafts", () => {
 
   it("are a real 404 on the live site, and so is a post that never was", async () => {
     vi.resetModules();
-    vi.doMock("@clerk/nextjs/server", () => ({ clerkMiddleware: () => () => undefined }));
-    vi.doMock("@/lib/admin/access", () => ({ adminEmail: () => null }));
     vi.doMock("@/lib/env", () => ({ env: () => ({ NEXT_PUBLIC_APP_URL: "https://tap.example" }) }));
     const { default: proxy } = await import("@/proxy");
     const { NextRequest } = await import("next/server");
     const status = async (path: string) =>
-      (await proxy(new NextRequest(`https://tap.example${path}`, { headers: { host: "tap.example" } }), {} as Parameters<typeof proxy>[1]))?.status;
+      (await proxy(new NextRequest(`https://tap.example${path}`, { headers: { host: "tap.example" } })))?.status;
     for (const slug of ["never-was", ...drafts.map((draft) => draft.slug)]) expect(await status(`/blog/${slug}`)).toBe(404);
     for (const path of ["/blog", "/blog/rss.xml", "/blog/share-image/x.png"]) expect(await status(path)).toBe(200);
   });

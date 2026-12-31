@@ -8,8 +8,8 @@ vi.mock("@/lib/auth", () => ({
     if (!who.id) throw new Error("sign in");
     return who.id;
   },
+  currentUserId: async () => who.id,
 }));
-vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ userId: who.id }) }));
 vi.mock("@/lib/security/rate-limit", () => ({ allowed: async () => true }));
 
 import { GET as getStyles } from "@/app/api/qr/styles/route";

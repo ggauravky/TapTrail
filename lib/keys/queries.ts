@@ -20,20 +20,25 @@ export async function listKeys(ownerId: string) {
 
 export type KeyItem = Awaited<ReturnType<typeof listKeys>>[number];
 
-/** Apps that signed in. Disconnected ones stay on the list, so they can be allowed again. */
+/**
+ * Apps that signed in. Those from before Better Auth are "waiting": nobody took their
+ * access away, but they have to sign in once more.
+ */
 export async function listConnections(ownerId: string) {
   await io();
   const apps = await db().apiKey.findMany({
     where: { ownerId, clientId: { not: null } },
     orderBy: [{ revokedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
     take: CONNECTIONS_MAX + 10,
-    select: { id: true, name: true, createdAt: true, lastUsedAt: true, revokedAt: true },
+    select: { id: true, name: true, clientId: true, createdAt: true, lastUsedAt: true, revokedAt: true },
   });
-  return apps.map(({ revokedAt, ...app }) => ({
+  const allowed = await db().oauthConsent.findMany({ where: { userId: ownerId }, select: { clientId: true } });
+  const known = new Set(allowed.map(({ clientId }) => clientId));
+  return apps.map(({ revokedAt, clientId, ...app }) => ({
     ...app,
     createdAt: app.createdAt.toISOString(),
     lastUsedAt: app.lastUsedAt?.toISOString() ?? null,
-    connected: revokedAt === null,
+    state: revokedAt ? ("off" as const) : known.has(clientId ?? "") ? ("on" as const) : ("waiting" as const),
   }));
 }
 

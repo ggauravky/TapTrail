@@ -21,7 +21,6 @@ vi.mock("@/lib/redis", () => ({
   redisKey: (name: string) => name,
 }));
 vi.mock("@/lib/env", () => ({ env: () => ({ NEXT_PUBLIC_APP_URL: "https://taptrail.test", ADMIN_EMAILS: "" }) }));
-vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn(), clerkClient: vi.fn() }));
 
 const ID = "01900000-0000-7000-8000-000000000000";
 const OWNER = "user_test";

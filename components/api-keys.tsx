@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
-import { createKey, revokeKey, setConnected, type KeyState } from "@/lib/keys/actions";
+import { createKey, disconnect, revokeKey, type KeyState } from "@/lib/keys/actions";
 import { antigravityCommand, commandFor } from "@/lib/keys/connect";
 import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import type { ConnectionItem, KeyItem } from "@/lib/keys/queries";
@@ -194,10 +194,10 @@ function KeyList({ keys }: { keys: KeyItem[] }) {
 
 function DisconnectDialog({ item, close }: { item: ConnectionItem | null; close: () => void }) {
   const [pending, start] = useTransition();
-  const disconnect = () =>
+  const leave = () =>
     start(async () => {
       if (!item) return;
-      const reply = await answer(setConnected(item.id, false));
+      const reply = await answer(disconnect(item.id));
       if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
       if (reply.ok) close();
     });
@@ -205,32 +205,18 @@ function DisconnectDialog({ item, close }: { item: ConnectionItem | null; close:
     <Dialog open={item !== null} onOpenChange={(next) => (next || pending ? undefined : close())}>
       <DialogContent title={`Disconnect “${item?.name ?? ""}”?`} description="It loses access to your links at once">
         <p className="text-pretty">
-          Links it made keep working. The app stays off, even if it signs in again, until you allow it here.
+          Links it made keep working. To use the app again, connect it from the app, and TapTrail asks you first.
         </p>
         <div className="mt-6 grid grid-cols-2 gap-2">
           <Button variant="outline" size="lg" disabled={pending} onClick={close}>
             Cancel
           </Button>
-          <Button variant="destructive" size="lg" disabled={pending} onClick={disconnect}>
+          <Button variant="destructive" size="lg" disabled={pending} onClick={leave}>
             {pending ? "Disconnecting…" : "Disconnect"}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function AllowButton({ item }: { item: ConnectionItem }) {
-  const [pending, start] = useTransition();
-  const allow = () =>
-    start(async () => {
-      const reply = await answer(setConnected(item.id, true));
-      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
-    });
-  return (
-    <Button variant="outline" disabled={pending} onClick={allow} aria-label={`Allow ${item.name} again`}>
-      {pending ? "Allowing…" : "Allow again"}
-    </Button>
   );
 }
 
@@ -251,8 +237,10 @@ function ConnectionList({ connections }: { connections: ConnectionItem[] }) {
             <div className="min-w-0 flex-1">
               <p className="font-semibold break-words">{item.name}</p>
               <p className="text-sm text-muted-foreground">
-                {!item.connected ? (
-                  "Disconnected"
+                {item.state === "off" ? (
+                  "Disconnected. To use it again, connect it from the app."
+                ) : item.state === "waiting" ? (
+                  "TapTrail has a new sign-in. Connect it from the app once more."
                 ) : item.lastUsedAt ? (
                   <>
                     Last used <LocalTime iso={item.lastUsedAt} />
@@ -264,12 +252,10 @@ function ConnectionList({ connections }: { connections: ConnectionItem[] }) {
                 )}
               </p>
             </div>
-            {item.connected ? (
+            {item.state === "off" ? null : (
               <Button variant="outline" onClick={() => setLeaving(item)} aria-label={`Disconnect ${item.name}`}>
                 Disconnect
               </Button>
-            ) : (
-              <AllowButton item={item} />
             )}
           </li>
         ))}

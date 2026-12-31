@@ -21,6 +21,14 @@ export default function TermsPage() {
         under <Link href="/privacy" className={inlineLink}>Privacy</Link>.
       </p>
 
+      <Section title="Your account">
+        <p>
+          You sign in with a Google account, so whoever can use that Google account can use your links here. An AI assistant
+          that you connect acts for you: you are responsible for the links it makes. You can disconnect it at any time on the
+          Assistants page.
+        </p>
+      </Section>
+
       <Section title="What you may not link to">
         <p>You are responsible for your links and the pages they lead to. Do not use TapTrail for:</p>
         <ul>
@@ -70,7 +78,7 @@ export default function TermsPage() {
           broken link would cause harm. Click counts are careful, but not exact.
         </p>
         <p>
-          You can stop using TapTrail at any time. How to download your clicks or have your account deleted is explained
+          You can stop using TapTrail at any time. How to download your clicks and delete your account is explained
           under <Link href="/privacy" className={inlineLink}>Privacy</Link>.
         </p>
       </Section>

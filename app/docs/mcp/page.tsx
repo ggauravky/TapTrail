@@ -36,7 +36,7 @@ export default function McpPage() {
 
       <Section title="Choose your app">
         <p>
-          “Tested” means that we have made and checked links with the app. For the others we follow the official instructions.
+          “Tested” means that we have signed in from the app, then made and checked links. For the others we follow the official instructions.
         </p>
         <div className="mt-5 divide-y rounded-xl border">
           {apps.map(({ id, name, tested, key, limit }) => (
@@ -142,7 +142,8 @@ export default function McpPage() {
           head={["You see", "What to do"]}
           rows={[
             ["The API key is wrong or was revoked", <>Make a new key under <Assistants />, then add the server again.</>],
-            ["The user disconnected this app", <>Open <Assistants /> and select “Allow again” beside the app.</>],
+            ["Your sign-in is not valid any more", "The app was disconnected, or its sign-in is too old. Connect it from the app again, and select “Allow” when TapTrail asks."],
+            ["Add TapTrail to your app again", "The app still uses a connection from before our new sign-in. Remove TapTrail from the app and add it again."],
             ["A problem in one app", "Look at the end of the guide for that app."],
             ["Too many requests", "Wait a minute, then ask again."],
             ["The assistant does not use TapTrail", "Name it in your request: “shorten this with TapTrail”."],

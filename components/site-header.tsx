@@ -1,7 +1,6 @@
-import { auth } from "@clerk/nextjs/server";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Account } from "@/components/account";
+import { Account, AccountSpace } from "@/components/account";
 import { AppNav, MobileNav, Tabs } from "@/components/app-nav";
 import { HeaderFrame } from "@/components/header-frame";
 import { NewLinkButton, NewLinkPlaceholder } from "@/components/new-link";
@@ -9,13 +8,13 @@ import { ThemeSwitch } from "@/components/theme-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
 import { adminEmail } from "@/lib/admin/access";
+import { currentUserId } from "@/lib/auth";
 import { imagesOn } from "@/lib/images/limits";
 import { appHost } from "@/lib/links/short-url";
 
 /** Only admins get this link; /admin checks everyone again. */
 async function AdminLink({ className }: { className?: string }) {
-  const { userId } = await auth();
-  if (!(await adminEmail(userId))) return null;
+  if (!(await adminEmail(await currentUserId()))) return null;
   return (
     <Link href="/admin" className={buttonVariants({ variant: "ghost", className })}>
       Admin
@@ -40,7 +39,9 @@ export function AppHeader() {
             <NewLinkButton host={appHost()} images={imagesOn()} className="mr-1" />
           </Suspense>
           <ThemeSwitch />
-          <Account />
+          <Suspense fallback={<AccountSpace />}>
+            <Account />
+          </Suspense>
           <Suspense fallback={<span className="size-11 md:hidden" />}>
             <MobileNav>
               <Suspense>
@@ -71,7 +72,9 @@ export function AdminHeader() {
             My links
           </Link>
           <ThemeSwitch />
-          <Account />
+          <Suspense fallback={<AccountSpace />}>
+            <Account />
+          </Suspense>
           <Suspense fallback={<span className="size-11 lg:hidden" />}>
             <MobileNav admin>
               <Link

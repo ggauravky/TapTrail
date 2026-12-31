@@ -16,9 +16,9 @@
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",
-    "@clerk/backend": "3.41.0",
-    "@clerk/nextjs": "7.15.3",
-    "@clerk/ui": "1.48.0",
+    "@better-auth/cimd": "1.7.32",
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
     "@marsidev/react-turnstile": "1.7.0",
     "@mdx-js/loader": "3.1.1",
     "@mdx-js/react": "3.1.1",
@@ -29,6 +29,7 @@
     "@sentry/nextjs": "^11.29.0",
     "@upstash/ratelimit": "2.2.4",
     "@upstash/redis": "1.41.1",
+    "better-auth": "1.7.32",
     "bowser": "2.15.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -47,6 +48,7 @@
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.2.1",
+    "@neondatabase/serverless": "1.2.2",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/mdx": "2.0.14",
     "@types/node": "^24",

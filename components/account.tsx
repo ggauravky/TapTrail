@@ -1,16 +1,10 @@
-"use client";
+import { AccountMenu } from "@/components/account-menu";
+import { currentUser } from "@/lib/auth";
 
-import { UserButton } from "@clerk/nextjs";
-import { useSyncExternalStore } from "react";
-
-const never = () => () => {};
-
-/** Clerk draws its button only in the browser, so the server leaves an empty space for it. */
-export function Account() {
-  const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  return (
-    <div className="flex size-11 shrink-0 items-center justify-center">
-      {inBrowser ? <UserButton /> : null}
-    </div>
-  );
+/** In a Suspense boundary with AccountSpace, which is as big, so the header does not move. */
+export async function Account() {
+  const user = await currentUser();
+  return user ? <AccountMenu name={user.name} email={user.email} /> : <AccountSpace />;
 }
+
+export const AccountSpace = () => <span className="size-11 shrink-0" />;

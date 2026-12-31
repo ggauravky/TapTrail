@@ -3,33 +3,24 @@ import { listedEmail } from "@/lib/admin/emails";
 import { cleanDomain, domainsAbove, hostOf } from "@/lib/links/host";
 import { codeFrom } from "@/lib/reports/reasons";
 
-const address = (emailAddress: string, status = "verified") => ({ emailAddress, verification: { status } });
+const address = (email: string, emailVerified = true) => ({ email, emailVerified });
 
 describe("who is an admin", () => {
   it("lets nobody in when the list is empty", () => {
     for (const list of ["", " ", ",", " , ,"]) {
-      expect(listedEmail(list, [address("a@site.example"), address("")])).toBeNull();
+      for (const email of ["a@site.example", ""]) expect(listedEmail(list, address(email))).toBeNull();
     }
   });
   it("needs a verified address", () => {
-    const list = "a@site.example";
-    expect(listedEmail(list, [address("a@site.example", "unverified")])).toBeNull();
-    expect(listedEmail(list, [address("a@site.example", "expired")])).toBeNull();
-    expect(listedEmail(list, [{ emailAddress: "a@site.example", verification: null }])).toBeNull();
-    expect(listedEmail(list, [])).toBeNull();
-    expect(listedEmail(list, [address("a@site.example")])).toBe("a@site.example");
+    expect(listedEmail("a@site.example", address("a@site.example", false))).toBeNull();
+    expect(listedEmail("a@site.example", address("a@site.example"))).toBe("a@site.example");
   });
   it("compares whole addresses, without upper and lower case", () => {
     const list = " Boss@Site.example , second@site.example ";
-    expect(listedEmail(list, [address("BOSS@site.example")])).toBe("boss@site.example");
+    expect(listedEmail(list, address("BOSS@site.example"))).toBe("boss@site.example");
     for (const other of ["oss@site.example", "boss@site.example.evil.example", "boss+x@site.example", "boss@site"]) {
-      expect(listedEmail(list, [address(other)])).toBeNull();
+      expect(listedEmail(list, address(other))).toBeNull();
     }
-  });
-  it("never trusts Clerk's test addresses, whose code is public, on a live site", () => {
-    const list = "boss+clerk_test@site.example";
-    expect(listedEmail(list, [address(list)])).toBeNull();
-    expect(listedEmail(list, [address(list)], { allowTestAddresses: true })).toBe(list);
   });
 });
 

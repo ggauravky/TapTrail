@@ -144,7 +144,7 @@ export function AppGuide({ page, app, lead, needs, children, prompt, selfService
       </dl>
       {app.tested ? null : (
         <p className="mt-4 text-base text-muted-foreground">
-          We wrote these steps from the official instructions, but have not connected {app.name} ourselves yet.
+          We wrote these steps from the official instructions, but have not tested {app.name} with the current sign-in yet.
         </p>
       )}
 
@@ -190,7 +190,7 @@ export function AppGuide({ page, app, lead, needs, children, prompt, selfService
             ...(app.key
               ? [["The API key is wrong or was revoked", <span key="k">Make a new key under <Assistants />, and put it in the place of the old one.</span>]]
               : []),
-            ["The user disconnected this app", <span key="d">Open <Assistants /> and select “Allow again” beside the app.</span>],
+            ["Your sign-in is not valid any more", "The app was disconnected, or its sign-in is too old. Connect it from the app again, and select “Allow” when TapTrail asks."],
             ["It answers without using TapTrail", "Name it in your request: “shorten this with TapTrail”."],
           ]}
         />

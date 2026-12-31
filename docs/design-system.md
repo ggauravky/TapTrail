@@ -69,15 +69,15 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 - General text says "your AI assistant". Apps are named only from `TESTED_APPS` in `lib/keys/connect.ts`.
 - Example links are short names such as `/open-day`, and example addresses end in `.example`.
 - Posters are drawn by the studio's own code (`components/landing-art.tsx`), loaded when they are nearly on screen. Their boxes have the right shape from the start.
-- The page is the same for everyone and does not wait for Clerk. `components/visitor.tsx` only changes the buttons for people who are signed in.
+- The page is the same for everyone and does not wait for the sign-in check. `components/visitor.tsx` only changes the buttons for people who are signed in.
 - Image links and the safe-link check are mentioned only if their keys are set when the site is built.
 - Share images are white with thin squared lines. Those of the guides are drawn from their titles in `app/docs/share-image`.
 
 ## Sign in and sign up
 
 - `AuthShell`: the form on one side, a note with one small example (`components/auth-examples.tsx`) on the other. Below `lg` only the form is shown.
-- `authForm` styles Clerk's form. This needs `cssLayerName` in `AuthProvider`; without it Clerk's own styles win.
-- `AuthFormSkeleton` has the measured size of the form. Measure again after changing `authForm`, the sign-in methods or the Clerk version.
+- `GoogleButton` (`components/google-sign-in.tsx`) is the only way in. It keeps its size while it waits.
+- `AppQuestion` (`components/app-question.tsx`) asks before an AI app is connected. It names the app, what it may do, the account and where the app goes next. **Cancel** and **Allow** have the same size.
 
 ## Docs
 

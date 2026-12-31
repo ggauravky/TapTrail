@@ -1,0 +1,53 @@
+# Accounts and sign-in
+
+People sign up and sign in with Google, and with nothing else. [Better Auth](https://www.better-auth.com) does the work
+inside the app and keeps its records in our own Postgres database. There is no code of ours for passwords, sessions or
+tokens. AI apps that sign in use the same system: see [assistant-sign-in.md](assistant-sign-in.md).
+
+| Part | Place |
+| --- | --- |
+| Settings of Better Auth | `lib/identity.ts` |
+| Who is signed in | `lib/auth.ts`: `requireUserId()` next to every read or write of a person's data |
+| Who is an admin | `lib/admin/access.ts` |
+| Starting, ending and deleting | `lib/sign-in/actions.ts` |
+| Where people may be sent afterwards | `lib/sign-in/paths.ts` |
+| Tables | `AuthUser`, `AuthAccount`, `AuthSession`, `AuthVerification`, `AuthKey` and the ones that start with `Oauth` |
+
+## Set up Google
+
+1. In [Google Cloud](https://console.cloud.google.com), open **Google Auth Platform** and fill in the consent screen. Only the basic permissions are needed: email and profile.
+2. Create a client of the type **Web application**. Add these redirect addresses:
+   - `http://localhost:3000/api/auth/callback/google`
+   - `https://<your address>/api/auth/callback/google`
+3. Put its ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, in `.env.local` and in Vercel.
+4. Set the publishing status to **In production**. In **Testing**, only people you list can sign in.
+
+Previews on Vercel have changing addresses, which Google does not accept. Signing in there does not work.
+
+## The secret
+
+`BETTER_AUTH_SECRET` signs cookies and encrypts the key in `AuthKey`, which signs the tokens of AI apps.
+
+- Use a different one for the live site and for your computer.
+- Two places that share a database need the **same** secret. Otherwise one of them cannot read the key, and AI apps get an error when they connect.
+- If you change it, everyone is signed out, and AI apps cannot connect until the row in `AuthKey` is gone. Better Auth then makes a new key. Plan this, and do it only if the secret may have leaked.
+
+## Rules to keep
+
+- **An email address must be verified.** An account from Clerk is connected to a Google account only if both Google and our record say so. Do not add `trustedProviders` to the settings: it skips half of that check.
+- **Accounts are never joined by themselves.** Someone with an unknown address gets a new, empty account. The empty dashboard shows which address they used and how to ask for help.
+- **A session lasts a fixed time** and is looked up in the database, so signing out counts at once.
+- **Short links and public pages never ask who is signed in.** A cookie without any rights, `taptrail_signed_in`, only chooses the buttons.
+- **Blocked people stay blocked.** `User` holds this, not Better Auth.
+
+## Deleting an account
+
+Only possible within a day of signing in. `stopAccount()` first closes every link and marks the row in `User`. Then Better
+Auth erases the person, their Google account, sessions and app permissions. Links, clicks and key records stay, and nobody
+can take over the names. The same person can sign up again and gets a new, empty account.
+
+## People who came from Clerk
+
+Until the end of 2026 Clerk handled accounts. `scripts/import-clerk-users.ts` copies its people with the **same ID**, so
+nothing else in the database has to change. It only reads from Clerk, does a dry run by default and can run many times.
+[go-live.md](go-live.md) explains when to run it and how to go back.

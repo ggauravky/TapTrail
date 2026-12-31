@@ -12,7 +12,7 @@ export const sentryOptions = {
   // Without an address, as in tests or a fork, nothing is sent.
   enabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN),
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1 : 0.1,
-  // Requests to Clerk, Upstash and other sites carry no trace headers.
+  // Requests to Google, Upstash and other sites carry no trace headers.
   tracePropagationTargets: [/^\/(?!\/)/],
   dataCollection: {
     userInfo: false,

@@ -1,7 +1,6 @@
 import "server-only";
-import { clerkClient } from "@clerk/nextjs/server";
 import { io } from "next/cache";
-import { findPeople, toPerson, type Person } from "@/lib/admin/people";
+import { findPeople, matching, personFields, toPerson, type Person } from "@/lib/admin/people";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -70,9 +69,8 @@ export async function searchLinks(query: string, only: "all" | "blocked" | "dele
   const text = searchText(query);
   const where: Prisma.LinkWhereInput[] = [];
   if (text.includes("@")) {
-    const { users } = await clerkClient();
-    const { data } = await users.getUserList({ query: text, limit: 100 });
-    where.push({ ownerId: { in: data.map((user) => user.id) } });
+    const found = await db().authUser.findMany({ where: matching(text), take: 100, select: { id: true } });
+    where.push({ ownerId: { in: found.map((user) => user.id) } });
   } else if (text) {
     const contains = { contains: text, mode: "insensitive" as const };
     where.push({ OR: [{ code: contains }, { destination: contains }] });
@@ -105,10 +103,10 @@ export type AdminUser = Person & {
 };
 
 export async function searchUsers(query: string, only: "all" | "blocked", page: number) {
-  const { users } = await clerkClient();
+  await io();
   const text = query.trim().slice(0, 200);
   const offset = (page - 1) * PAGE;
-  let blockedIds: string[] | undefined;
+  const where: Prisma.AuthUserWhereInput[] = text ? [matching(text)] : [];
   if (only === "blocked") {
     const blocked = await db().user.findMany({
       where: { blockedAt: { not: null } },
@@ -117,15 +115,18 @@ export async function searchUsers(query: string, only: "all" | "blocked", page: 
       select: { id: true },
     });
     if (blocked.length === 0) return { users: [], total: 0 };
-    blockedIds = blocked.map((row) => row.id);
+    where.push({ id: { in: blocked.map((row) => row.id) } });
   }
-  const { data, totalCount } = await users.getUserList({
-    ...(text && { query: text }),
-    ...(blockedIds && { userId: blockedIds }),
-    orderBy: "-created_at",
-    limit: PAGE,
-    offset,
-  });
+  const [data, total] = await Promise.all([
+    db().authUser.findMany({
+      where: { AND: where },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: PAGE,
+      skip: offset,
+      select: personFields,
+    }),
+    db().authUser.count({ where: { AND: where } }),
+  ]);
 
   const ids = data.map((user) => user.id);
   const [rows, sums] = await Promise.all([
@@ -141,7 +142,7 @@ export async function searchUsers(query: string, only: "all" | "blocked", page: 
   const byId = new Map(rows.map((row) => [row.id, row]));
   const sumOf = new Map(sums.map((row) => [row.ownerId, row]));
   return {
-    total: totalCount,
+    total,
     users: data.map((user): AdminUser => ({
       ...toPerson(user),
       blocked: Boolean(byId.get(user.id)?.blockedAt),

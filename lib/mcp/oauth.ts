@@ -3,8 +3,8 @@ import { appUrl } from "@/lib/app-url";
 import { SCOPES } from "@/lib/mcp/scopes";
 
 /**
- * The addresses that sign-in depends on. All of them come from the two settings
- * that change with a new domain: NEXT_PUBLIC_APP_URL and Clerk's publishable key.
+ * The addresses that signing in from an app depends on. All of them come from
+ * NEXT_PUBLIC_APP_URL, so a new domain needs one change, and every app signs in again.
  */
 
 const site = () => {
@@ -16,12 +16,8 @@ const site = () => {
 /** The one address that a token must be made for. */
 export const resourceUrl = () => `${site()}/api/mcp`;
 
-/** Clerk, who signs people in and signs the tokens. Its address is inside the publishable key. */
-export function issuer(key = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY): string {
-  const [, host] = /^(.+)\$$/.exec(atob(key?.split("_")[2] ?? "")) ?? [];
-  if (!host) throw new Error("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY is missing or wrong");
-  return `https://${host}`;
-}
+/** Who signs the tokens: Better Auth, on this site. */
+export const issuer = () => `${site()}/api/auth`;
 
 /** Tells an app where to send people to sign in (RFC 9728). */
 export const resourceMetadata = () => ({
@@ -44,6 +40,16 @@ export function challenge(problem?: Problem): string {
   ];
   return `Bearer realm="TapTrail", ${parts.join(", ")}`;
 }
+
+/** For the addresses that apps in a browser call themselves. They never read cookies. */
+export const OPEN = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, content-type, mcp-protocol-version",
+  "Access-Control-Max-Age": "3600",
+  "X-Robots-Tag": "noindex",
+  "Cache-Control": "no-store",
+};
 
 /** Pages for programs: any website may read them, and they rarely change. */
 export const PUBLIC = {

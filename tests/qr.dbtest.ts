@@ -11,8 +11,8 @@ vi.mock("@/lib/auth", () => ({
     if (!who.id) throw new Error("sign in");
     return who.id;
   },
+  currentUserId: async () => who.id,
 }));
-vi.mock("@clerk/nextjs/server", () => ({ auth: async () => ({ userId: who.id }) }));
 vi.mock("@/lib/security/rate-limit", () => ({ allowed: async () => !limit.blocked }));
 
 import { GET as getLogo } from "@/app/api/qr/logos/[id]/route";

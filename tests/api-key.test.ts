@@ -37,12 +37,7 @@ describe("API keys", () => {
 });
 
 describe("the proxy", () => {
-  // Next.js turns these paths into expressions in the same way.
-  const api = config.matcher.find((path) => typeof path === "string" && path.startsWith("/api/")) as string;
-  const matches = (path: string) => new RegExp(`^${api}$`).test(path);
-
-  it("keeps Clerk away from the MCP address only", () => {
-    expect(matches("/api/mcp")).toBe(false);
-    for (const path of ["/api/mcp2", "/api/mcp/x", "/api/links/1/qr", "/api/export"]) expect(matches(path)).toBe(true);
+  it("stays away from all addresses for programs", () => {
+    for (const path of config.matcher) expect(path).not.toMatch(/^\/api|^\/:|^\/\(/);
   });
 });

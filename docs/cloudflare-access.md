@@ -55,7 +55,7 @@ Access adds a signed token to each request, in the `Cf-Access-Jwt-Assertion` hea
    }
    ```
 
-4. In `requireAdmin()` in `lib/admin/access.ts`, call `notFound()` unless `accessEmail(await headers())` equals the admin's Clerk address. In production this must fail closed: if the two variables are missing, nobody gets in.
+4. In `requireAdmin()` in `lib/admin/access.ts`, call `notFound()` unless `accessEmail(await headers())` equals the address the admin signs in with. In production this must fail closed: if the two variables are missing, nobody gets in.
 5. Do the same in `proxy.ts`, so the answer is a real 404.
 
 The check has to be in `requireAdmin()`, not only in `proxy.ts`. Server actions can be sent to any address of the app, also to ones outside `/admin`, and every admin action calls `requireAdmin()` first.

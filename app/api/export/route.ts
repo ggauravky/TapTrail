@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { currentUserId } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { clickRows, dayRows } from "@/lib/export/clicks";
 import { parsePeriod } from "@/lib/export/csv";
@@ -9,7 +9,7 @@ const refuse = (status: number, text: string) =>
   new Response(text, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function GET(request: Request) {
-  const { userId } = await auth();
+  const userId = await currentUserId();
   if (!userId) return refuse(401, "Sign in first.");
 
   const query = new URL(request.url).searchParams;

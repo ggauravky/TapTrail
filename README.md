@@ -52,7 +52,7 @@ All screenshots use sample data.
 | Tailwind CSS 4, Base UI | Interface ([design system](docs/design-system.md)) |
 | Neon Postgres, Prisma 7 | Links and click counts |
 | Upstash Redis | Link cache and rate limits |
-| Clerk | Accounts |
+| Better Auth | Accounts, sign-in with Google, and [sign-in for AI apps](docs/assistant-sign-in.md) |
 | Cloudinary | Pictures of image links |
 | Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
 | Sentry | Errors, traces and logs, without personal data |
@@ -60,7 +60,7 @@ All screenshots use sample data.
 
 ## Set it up
 
-You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Cloudflare.
+You need Node.js 24 or newer and free accounts with Google Cloud, Neon, Upstash and Cloudflare.
 
 1. Install the packages.
 
@@ -77,8 +77,9 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
    | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` on your computer |
    | `DATABASE_URL`, `DATABASE_URL_UNPOOLED` | Neon: the pooled and direct connection strings |
    | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Upstash: your Redis database, REST API |
-   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk: API keys, or `npx clerk env pull` |
-   | `CLERK_WEBHOOK_SIGNING_SECRET` | Optional. Stops the links of deleted accounts, see [Deleted accounts](#deleted-accounts) |
+   | `BETTER_AUTH_SECRET` | Any random text of 32 characters or more. Read [the note](docs/sign-in.md#the-secret) before you change it |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud: a web client, see [Set up Google](docs/sign-in.md#set-up-google) |
+   | `CONTACT_EMAIL` | Optional. Shown to signed-in people who miss their links. Without it they see the GitHub page |
    | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile. Its [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) work locally |
    | `SAFE_BROWSING_API_KEY` | Optional. Google Cloud: a key for the Safe Browsing API, see [Unsafe addresses](#unsafe-addresses) |
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
@@ -110,7 +111,9 @@ You need Node.js 24 or newer and free accounts with Clerk, Neon, Upstash and Clo
 
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
 
-To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md). It also explains why many users need it.
+The move from Clerk to Google sign-in has its own steps, tests and way back: [docs/go-live.md](docs/go-live.md).
+
+To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md).
 
 To add or update a public page, or to set up Google and Bing, follow [docs/seo.md](docs/seo.md).
 
@@ -159,14 +162,11 @@ A deleted link is also turned off, with the same time stamp in `disabledAt` and 
 
 [PRIVACY_TODO.md](PRIVACY_TODO.md) lists what the privacy page still has to say about this.
 
-## Deleted accounts
+## Accounts
 
-When someone deletes their account, Clerk tells TapTrail and all their links stop working. The names stay taken, so nobody else can reuse a printed link. To turn this on:
+People sign up and sign in with Google only. [docs/sign-in.md](docs/sign-in.md) explains the setup and the rules.
 
-1. In the Clerk dashboard, open Webhooks and add the endpoint `https://<your address>/api/webhooks/clerk` with the event `user.deleted`.
-2. Copy its signing secret to `CLERK_WEBHOOK_SIGNING_SECRET` in Vercel, for Production, and deploy again.
-
-TapTrail checks the signature of every message. If something fails, Clerk sends the message again later. Accounts deleted before the endpoint existed are not covered.
+When someone deletes their account, all their links stop working first. Then their name, address, sessions and app permissions are erased. The links and their click counts stay in the database, and the names stay taken, so nobody else can reuse a printed link.
 
 ## Daily check
 
@@ -182,14 +182,13 @@ To turn it on, add `CRON_SECRET` in Vercel for Production and deploy again. With
 
 Put your address in `ADMIN_EMAILS`, in `.env.local` and in Vercel, and deploy again. Never commit it. Sign in with that address at `/sign-in` and you land on `/admin`. Everyone else, signed in or not, gets a 404 there.
 
-- An address only counts once Clerk has verified it. Every admin page and action asks Clerk again on the server, so removing someone from the list works from the next deployment on.
-- Addresses with `+clerk_test` never count in production. On a Clerk development instance anyone can verify those.
+- An address only counts if Google has verified it. Every admin page and action reads it from the database again on the server. Removing someone from the list works from the next deployment on.
 - Disabling a link or blocking a user takes effect at once, also for links kept in Redis. Blocking a user keeps each link's own state, so unblocking brings back only the links that were on.
 - A blocked domain covers its subdomains. It stops new links and edits. Links that already lead there keep working until you disable them.
 - Deleting a link asks for a reason, which goes into the log. See [Deleted links](#deleted-links).
 - Every change is written to the log in the same transaction: who, what, target and time.
 - The panel never shows IP addresses, visitor hashes or link passwords. The [privacy page](https://usetaptrail.vercel.app/privacy) tells users what admins can see.
-- Usage is shown for Postgres, Redis and Clerk, which report it to the app. For Vercel and for computing time, use the dashboards of those services.
+- Usage is shown for Postgres and Redis, which report it to the app. For Vercel and for computing time, use the dashboards of those services.
 
 [Add Cloudflare Access later](docs/cloudflare-access.md) explains how to put a second login in front of the panel once there is an own domain.
 

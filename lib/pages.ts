@@ -22,14 +22,14 @@ export type PublicPage = {
  * docs/seo.md says how to add one.
  */
 export const pages = {
-  home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2026-12-29" },
+  home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2026-12-31" },
   docs: {
     path: "/docs",
     kind: "docs",
     title: "TapTrail docs",
     label: "Docs",
     description: "Guides for TapTrail: connect your AI assistant, change printed QR codes, set passwords and end dates, and understand your click counts.",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
   },
   mcp: {
     path: "/docs/mcp",
@@ -37,7 +37,7 @@ export const pages = {
     title: "Make short links with your AI assistant: MCP setup",
     label: "Connect an AI assistant",
     description: "Connect your AI assistant to TapTrail, then ask it to shorten links, make QR codes and count clicks. Setup for each app, all tools, limits and fixes.",
-    changed: "2026-12-30",
+    changed: "2026-12-31",
   },
   prompts: {
     path: "/docs/prompts",
@@ -190,7 +190,7 @@ export const pages = {
     label: "Privacy",
     title: "Privacy",
     description: "What TapTrail stores when someone opens a short link, who can see it, and what it never keeps.",
-    changed: "2026-12-29",
+    changed: "2026-12-31",
   },
   terms: {
     path: "/terms",
@@ -198,7 +198,7 @@ export const pages = {
     label: "Terms of use",
     title: "Terms of use",
     description: "What TapTrail links may be used for, what happens to harmful links, and how to report one.",
-    changed: "2026-12-26",
+    changed: "2026-12-31",
   },
 } satisfies Record<string, PublicPage>;
 

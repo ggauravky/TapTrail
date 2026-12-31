@@ -8,7 +8,7 @@ import { absolute } from "@/lib/pages";
  */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/__clerk/"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/"] },
     sitemap: absolute("/sitemap.xml"),
   };
 }

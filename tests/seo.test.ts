@@ -66,7 +66,7 @@ describe("addresses that must never be found by searching", () => {
 
   it.each(answers)("%s is closed in robots.txt or answers noindex", (path, file) => {
     if (path.startsWith("/api/") || path in open) return;
-    if (/^export \{ GET, OPTIONS \} from "\.\/api\/mcp\/route";$/m.test(read(file))) return; // The same page twice.
+    if (/^export \{ GET, OPTIONS \} from "\.\/api\/(?:mcp|auth)\/route";$/m.test(read(file))) return; // The same page twice.
     // Each reply carries the header, or takes it from the one shared place.
     const source = read(file).replace(/^const COMMON = .*"X-Robots-Tag": "noindex.*$/m, "");
     const replies = source.match(/new Response\(/g)?.length ?? 0;
@@ -120,7 +120,7 @@ describe("sitemap and robots", () => {
 
   it("closes only addresses for programs, so that noindex can be read everywhere else", () => {
     expect(robots()).toEqual({
-      rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/__clerk/"] },
+      rules: { userAgent: "*", allow: "/", disallow: ["/api/"] },
       sitemap: "https://tap.example/sitemap.xml",
     });
   });
@@ -195,35 +195,13 @@ describe("previews", () => {
   });
 });
 
-describe("the sign-in service", () => {
-  it("is skipped by public pages, so a first visit is not sent to it and back", async () => {
-    const clerk = vi.fn();
-    vi.doMock("@clerk/nextjs/server", () => ({ clerkMiddleware: () => clerk }));
-    vi.doMock("@/lib/admin/access", () => ({ adminEmail: () => null }));
-    vi.doMock("@/lib/env", () => ({ env: () => ({ NEXT_PUBLIC_APP_URL: "https://tap.example" }) }));
-    const { default: proxy } = await import("@/proxy");
-    const { NextRequest: Request } = await import("next/server");
-    const visit = (path: string) => {
-      clerk.mockClear();
-      const request: NextRequest = new Request(`https://tap.example${path}`, { headers: { host: "tap.example" } });
-      void proxy(request, {} as Parameters<typeof proxy>[1]);
-      return clerk.mock.calls.length > 0;
-    };
-    for (const { path } of Object.values(pages)) expect([path, visit(path)]).toEqual([path, false]);
-    for (const path of ["/dashboard", "/admin", "/sign-in", "/api/links", "/privacy?__clerk_db_jwt=x"])
-      expect([path, visit(path)]).toEqual([path, true]);
-  });
-});
-
 describe("a former address", () => {
   it("passes pages on for good, but lets browsers forget it after an hour", async () => {
-    vi.doMock("@clerk/nextjs/server", () => ({ clerkMiddleware: () => () => undefined }));
-    vi.doMock("@/lib/admin/access", () => ({ adminEmail: () => null }));
     vi.doMock("@/lib/env", () => ({ env: () => ({ NEXT_PUBLIC_APP_URL: "https://tap.example" }) }));
     const { default: proxy } = await import("@/proxy");
     const { NextRequest: Request } = await import("next/server");
     const request: NextRequest = new Request("https://usetaptrail.vercel.app/privacy?a=1", { headers: { host: "usetaptrail.vercel.app" } });
-    const reply = await proxy(request, {} as Parameters<typeof proxy>[1]);
+    const reply = await proxy(request);
     expect(reply?.status).toBe(308);
     expect(reply?.headers.get("location")).toBe("https://tap.example/privacy?a=1");
     expect(reply?.headers.get("cache-control")).toBe("private, max-age=3600");

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const who = vi.hoisted(() => ({ id: null as string | null, verified: true }));
+const who = vi.hoisted(() => ({ id: null as string | null }));
 const tag = vi.hoisted(() => Math.random().toString(36).slice(2, 10));
 const limit = vi.hoisted(() => ({ blocked: "" }));
 const background = vi.hoisted((): Promise<unknown>[] => []);
@@ -16,33 +16,13 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect ${to}`);
   },
 }));
-vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id }));
+vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id, currentUserId: async () => who.id }));
 vi.mock("@/lib/security/turnstile", () => ({ verifyTurnstile: async () => true }));
 vi.mock("@/lib/security/rate-limit", () => ({
   allowed: async (rule: string) => rule !== limit.blocked,
   takeAll: async (rules: string[]) => rules.find((rule) => rule === limit.blocked) ?? null,
   forget: async () => {},
 }));
-vi.mock("@clerk/nextjs/server", () => {
-  const user = (id: string) => ({
-    id,
-    createdAt: Date.now(),
-    primaryEmailAddress: { emailAddress: `${id}@site.example` },
-    emailAddresses: [
-      { emailAddress: `${id}@site.example`, verification: { status: who.verified ? "verified" : "unverified" } },
-    ],
-  });
-  return {
-    auth: async () => ({ userId: who.id }),
-    clerkClient: async () => ({
-      users: {
-        getUser: async (id: string) => user(id),
-        getUserList: async ({ userId = [] }: { userId?: string[] }) => ({ data: userId.map(user), totalCount: userId.length }),
-        getCount: async () => 2,
-      },
-    }),
-  };
-});
 
 import { GET } from "@/app/[code]/route";
 import { blockDomain, dismissReports, setLinkBlocked, setUserBlocked, unblockDomain } from "@/lib/admin/actions";
@@ -82,11 +62,13 @@ async function open(code: string) {
 beforeAll(async () => {
   // adminEmail() reads the list on each call; env() is one object, so the test can set it.
   env().ADMIN_EMAILS = `${ADMIN}@site.example`;
+  await db().authUser.createMany({
+    data: [ADMIN, OWNER].map((id) => ({ id, name: "", email: `${id}@site.example`, emailVerified: true })),
+  });
   await db().user.create({ data: { id: OWNER } });
 });
 beforeEach(() => {
   as(ADMIN);
-  who.verified = true;
   limit.blocked = "";
 });
 afterAll(async () => {
@@ -94,6 +76,7 @@ afterAll(async () => {
   await db().blockedDomain.deleteMany({ where: { domain: DOMAIN } });
   await db().adminAction.deleteMany({ where: { adminId: ADMIN } });
   await db().user.deleteMany({ where: { id: { in: [OWNER, ADMIN] } } });
+  await db().authUser.deleteMany({ where: { id: { in: [ADMIN, OWNER] } } });
   await db().$disconnect();
 });
 
@@ -112,8 +95,10 @@ describe("access", () => {
       for (const run of actions) await expect(run()).rejects.toThrow("404");
     }
     as(ADMIN);
-    who.verified = false;
+    const verify = (emailVerified: boolean) => db().authUser.update({ where: { id: ADMIN }, data: { emailVerified } });
+    await verify(false);
     for (const run of actions) await expect(run()).rejects.toThrow("404");
+    await verify(true);
     expect(await open(link.code)).toBe(302);
     expect(await db().blockedDomain.count({ where: { domain: DOMAIN } })).toBe(0);
   });

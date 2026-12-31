@@ -1,5 +1,4 @@
 import "server-only";
-import { clerkClient } from "@clerk/nextjs/server";
 import { io } from "next/cache";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
@@ -23,14 +22,12 @@ type LinkCounts = {
   clicks: number;
 };
 
-/** Accounts live in Clerk. Null when Clerk cannot be asked, never a guess. */
+/** Everyone who can sign in. Null when the count fails, never a guess. */
 async function accounts(now: Date) {
   try {
-    const { users } = await clerkClient();
-    // The count takes the same filters as the list, only its type leaves them out.
     const since = (days: number) =>
-      users.getCount({ createdAtAfter: now.getTime() - days * DAY } as Parameters<typeof users.getCount>[0]);
-    const [total, new7, new30] = await Promise.all([users.getCount(), since(7), since(30)]);
+      db().authUser.count({ where: { createdAt: { gt: new Date(now.getTime() - days * DAY) } } });
+    const [total, new7, new30] = await Promise.all([db().authUser.count(), since(7), since(30)]);
     return { total, new7, new30 };
   } catch (error) {
     await reportError("Account count", error);

@@ -5,8 +5,9 @@ import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
+import { closeConnection } from "@/lib/keys/connection";
 import { hashKey, newKey } from "@/lib/keys/key";
-import { CONNECTIONS_MAX, KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
+import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 
@@ -82,29 +83,16 @@ export async function revokeKey(id: string): Promise<KeyState> {
   }
 }
 
-/** Stops an app that signs in, or lets it in again. The database is asked for every request, so both work at once. */
-export async function setConnected(id: string, on: boolean): Promise<KeyState> {
+/** Stops an app that signs in. It comes back only when the person connects it from the app again. */
+export async function disconnect(id: string): Promise<KeyState> {
   const userId = await requireUserId();
   if (!z.uuid().safeParse(id).success) return { message: "This app was not found.", at: Date.now() };
   try {
-    const problem = await db().$transaction(async (tx) => {
-      if (on) {
-        // Holds the account, so two tabs at once cannot both take the last place.
-        await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
-        const active = await tx.apiKey.count({ where: { ownerId: userId, clientId: { not: null }, revokedAt: null } });
-        if (active >= CONNECTIONS_MAX) return `You can have ${CONNECTIONS_MAX} connected apps. Disconnect one first.`;
-      }
-      await tx.apiKey.updateMany({
-        where: { id, ownerId: userId, clientId: { not: null }, revokedAt: on ? { not: null } : null },
-        data: { revokedAt: on ? null : new Date() },
-      });
-      return null;
-    });
-    if (problem) return { message: problem, at: Date.now() };
+    await closeConnection(userId, id);
     revalidatePath("/dashboard/assistants");
-    return { ok: true, message: on ? "App allowed again." : "App disconnected.", at: Date.now() };
+    return { ok: true, message: "App disconnected.", at: Date.now() };
   } catch (error) {
-    await reportError("Change connection", error);
-    return { message: "TapTrail could not change this app. Try again in a moment.", at: Date.now() };
+    await reportError("Disconnect app", error);
+    return { message: "TapTrail could not disconnect this app. Try again in a moment.", at: Date.now() };
   }
 }

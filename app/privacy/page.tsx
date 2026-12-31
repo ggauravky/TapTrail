@@ -37,9 +37,23 @@ export default function PrivacyPage() {
 
       <Section title="When you have an account">
         <p>
-          Clerk handles sign-in and keeps your email address, your name if you gave one, and your sign-in details.
-          TapTrail stores your account ID, your links and their settings, and the last time you used them. Link
+          You sign in with your Google account. Google tells TapTrail your name, your email address, whether that address
+          is confirmed, the address of your profile picture, and the ID of your Google account. TapTrail stores these. It
+          never gets your Google password, asks for nothing else, and does not keep the passes Google sends with them.
+        </p>
+        <p>
+          While you are signed in, a cookie holds a random code that says which session is yours. TapTrail stores that
+          code and when it ends, but not your IP address or browser. A second cookie only says that someone is signed in, so
+          that public pages show the right buttons. While you are at Google, a short-lived cookie makes sure that nobody
+          else can finish your sign-in.
+        </p>
+        <p>
+          TapTrail also stores your account ID, your links and their settings, and the last time you used them. Link
           passwords are stored as salted hashes, which nobody can read back.
+        </p>
+        <p>
+          Before Google, another service named Clerk handled sign-in. If you had an account then, your account ID, name, email
+          address and Google account ID were copied from there. Clerk still has its copy, and gets nothing new.
         </p>
         <p>
           When you make or change a link, TapTrail checks if its address looks like a copy of a well-known site. If you
@@ -61,10 +75,11 @@ export default function PrivacyPage() {
           exchanged, how many links were made and which app asked. It does not keep the text itself.
         </p>
         <p>
-          Some apps let you sign in instead. Clerk then asks whether you allow the app, and shows its name, what it may do
+          Some apps let you sign in instead. TapTrail then asks whether you allow the app, and shows its name, what it may do
           and where it sends you. The app gets no password, email address or name from this, only a pass for your links.
-          TapTrail checks the pass and does not store it. It stores the app’s name and ID, and when you connected it, last
-          used it and disconnected it, and counts its use in the same way. Clerk keeps its own record of the apps you allowed.
+          The pass ends after an hour, and TapTrail does not store it. To stay connected, the app also gets a code to ask for a
+          new one, which TapTrail stores only hashed or encrypted. It stores the app’s name, ID and return address, what you
+          allowed, and when you connected it, last used it and disconnected it, and counts its use in the same way.
           You can disconnect an app at any time on the Assistants page. This record of it is kept.
         </p>
         <p>
@@ -108,7 +123,7 @@ export default function PrivacyPage() {
           <li>Vercel runs the site and handles every request</li>
           <li>Neon stores links and click counts, in Singapore</li>
           <li>Upstash speeds up links and counts requests, in Singapore</li>
-          <li>Clerk handles accounts</li>
+          <li>Google confirms who you are when you sign in. It then knows that you use TapTrail</li>
           <li>
             Sentry, in the United States, receives errors and timings so problems can be fixed. TapTrail removes IP
             addresses, cookies, form contents and email addresses before sending them
@@ -121,8 +136,13 @@ export default function PrivacyPage() {
 
       <Section title="Your choices">
         <p>
-          You can download the clicks of your links as a CSV file and turn a link off at any time. To have your account and links
-          deleted, or to ask a question, open an issue on <a href={`${site.repo}/issues`} className={inlineLink}>GitHub</a>.
+          You can download the clicks of your links as a CSV file and turn a link off at any time.
+        </p>
+        <p>
+          You can delete your account on the Account page. This erases your name, email address, Google account ID, sessions and
+          app permissions here. Your links stop working, and nobody else can take their names. The links, their click counts
+          and the records of your API keys stay stored under an account ID without a name. To have those erased too, or to ask
+          a question, open an issue on <a href={`${site.repo}/issues`} className={inlineLink}>GitHub</a>.
           Issues are public, so don’t write your email address there.
         </p>
       </Section>
