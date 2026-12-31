@@ -2,5 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["sin1"],
   "buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npx prisma migrate deploy; fi && next build",
-  "crons": [{ "path": "/api/cron/daily", "schedule": "30 1 * * *" }]
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "30 1 * * *" },
+    { "path": "/api/cron/links", "schedule": "30 3 * * *" }
+  ]
 }

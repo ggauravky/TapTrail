@@ -41,6 +41,7 @@ const queries: Record<string, () => Promise<unknown>> = {
   listConnections: () => keys.listConnections(OWNER),
   newestLinks: () => links.newestLinks(OWNER, 6),
   countLinks: () => links.countLinks(OWNER),
+  countBroken: () => links.countBroken(OWNER),
   linksPage: () => links.linksPage(OWNER, everything),
   getOwnLink: () => links.getOwnLink(OWNER, ID),
   listPosters: () => posters.listPosters(OWNER, 30, ID),

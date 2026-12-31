@@ -318,7 +318,7 @@ export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }
           />
         ) : (
           <div className="rounded-xl border border-dashed border-input px-5 py-12 text-center">
-            <p className="text-lg font-semibold">{filtered ? "No links match" : "No links here"}</p>
+            <p className="text-lg font-semibold">{view.show === "broken" && !view.q && !view.tag ? "No broken links" : filtered ? "No links match" : "No links here"}</p>
             {filtered ? (
               <>
                 <p className="mt-1 break-words text-muted-foreground">
@@ -326,7 +326,9 @@ export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }
                     ? `Nothing here contains “${view.q}”.`
                     : view.tag
                       ? `No link tagged “${view.tag}”${view.show === "all" ? "" : ` is ${view.show} right now`}.`
-                      : `No link is ${view.show} right now.`}
+                      : view.show === "broken"
+                        ? "TapTrail looks at the pages behind your links and lists the ones here that failed on three days."
+                        : `No link is ${view.show} right now.`}
                 </p>
                 <Button variant="outline" onClick={reset} className="mt-4">
                   Show all links

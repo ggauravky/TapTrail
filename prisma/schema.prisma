@@ -130,6 +130,7 @@ model Link {
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
   image    LinkImage?
+  check    LinkCheck?
   owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   clicks   Click[]
   days     DailyStat[]
@@ -285,6 +286,27 @@ model QrPoster {
 }
 
 /// The picture behind an image link. The file is in Cloudinary, see lib/images/cloudinary.ts.
+/// What the broken link check found last, see lib/checks.
+model LinkCheck {
+  linkId      String    @id @db.Uuid
+  /// The address that was checked. Once the link leads elsewhere, the result says nothing.
+  destination String    @db.VarChar(2048)
+  /// The owner switched the check off.
+  paused      Boolean   @default(false)
+  checkedAt   DateTime? @db.Timestamptz(3)
+  /// "ok", "failed" or "unknown", see lib/checks/result.ts.
+  result      String?   @db.VarChar(10)
+  reason      String?   @db.VarChar(20)
+  /// HTTP status of the last answer.
+  status      Int?      @db.SmallInt
+  /// Days with a failed check since the last good answer. Three make a link broken.
+  failedDays  Int       @default(0) @db.SmallInt
+  /// The last of these days (UTC), so one day counts once.
+  failedOn    DateTime? @db.Date
+
+  link Link @relation(fields: [linkId], references: [id], onDelete: Cascade)
+}
+
 model LinkImage {
   /// Random and part of the page's address, so it cannot be guessed from other ids.
   id        String    @id @default(uuid(4)) @db.Uuid

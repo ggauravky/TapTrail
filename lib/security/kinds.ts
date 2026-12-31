@@ -33,6 +33,8 @@ export const kinds = {
   mcpDay: { name: "Assistant links", text: "An account reached 100 links a day through assistants.", level: "busy" },
   keyDay: { name: "New API keys", text: "An account made 20 keys in one day.", level: "busy" },
   uncheckedKeyDay: { name: "Unchecked API keys", text: "Keys without a browser check, over two a day.", level: "busy" },
+  check: { name: "Link checks", text: "An account pressed “Check now” more than 20 times in ten minutes.", level: "busy" },
+  checkSite: { name: "Checks of one site", text: "Everyone together checked one website more than 30 times in ten minutes.", level: "busy" },
   passkeyChange: { name: "Passkey changes", text: "An account changed its passkeys more than 30 times an hour.", level: "busy" },
   admin: { name: "Admin changes", text: "An admin made more than 30 changes a minute.", level: "busy" },
 } as const satisfies Record<Rule | "flood" | "wrongPassword" | "signInFailed" | "passkeyFailed" | "badAddress" | "browserCheck" | "adminPage", { name: string; text: string; level: "attack" | "busy" }>;

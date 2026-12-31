@@ -1,5 +1,6 @@
 import "server-only";
 import { io } from "next/cache";
+import { checkTotals } from "@/lib/checks/store";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { recentErrors, type ErrorEntry } from "@/lib/errors";
@@ -73,12 +74,13 @@ const google = () =>
 
 export async function getHealth() {
   await io();
-  const [postgres, redis, signIn, images, errors] = await Promise.all([
+  const [postgres, redis, signIn, images, errors, checks] = await Promise.all([
     database(),
     cacheServer(),
     google(),
     imagesOn() ? check(imageCredits) : null,
     recentErrors().catch((): ErrorEntry[] | null => null),
+    checkTotals().catch(() => null),
   ]);
-  return { postgres, redis, signIn, images, errors };
+  return { postgres, redis, signIn, images, errors, checks };
 }

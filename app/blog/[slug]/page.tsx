@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { MDXContent } from "mdx/types";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Cover, PostCard, PostFacts } from "@/components/blog-parts";
+import { PostFacts, PostRow } from "@/components/blog-parts";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CopyButton } from "@/components/copy-button";
 import { DocsToc } from "@/components/docs-toc";
@@ -32,27 +32,26 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
     .filter(({ slug }) => slug !== post.slug)
     .slice(0, 2);
   return (
-    <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pt-3 pb-20 sm:px-6 sm:pt-6 sm:pb-28">
+    <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 pt-3 pb-20 sm:px-6 sm:pt-6 sm:pb-28">
       <Breadcrumbs page={{ path: postPath(post), label: post.title }} within={[pages.blog]} />
-      <header className="mx-auto mt-8 max-w-3xl text-center sm:mt-12">
-        <h1 className="text-title font-semibold text-balance sm:text-5xl sm:leading-[1.08]">{post.title}</h1>
-        <p className="mx-auto mt-4 max-w-[56ch] text-lg text-pretty text-muted-foreground sm:text-xl">{post.description}</p>
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
-          <a href={author.url} rel="author" className={`${inlineLink} inline-flex min-h-11 items-center`}>
-            {author.name}
-          </a>
-          <PostFacts post={post} />
-        </div>
-      </header>
-      <Cover cover={post.cover} className="mt-8 max-h-[26rem] rounded-2xl border sm:mt-12" />
-      <div className="mt-10 grid gap-x-14 sm:mt-14 lg:grid-cols-[minmax(0,1fr)_14rem]">
-        <aside className="hidden lg:order-last lg:block">
+      <div className="mt-8 grid gap-x-14 sm:mt-12 lg:grid-cols-[minmax(0,1fr)_14rem]">
+        <header className="max-w-[46rem] lg:col-span-2">
+          <h1 className="text-title font-semibold text-balance sm:text-5xl sm:leading-[1.08]">{post.title}</h1>
+          <p className="mt-4 max-w-[56ch] text-lg text-pretty text-muted-foreground sm:text-xl">{post.description}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1">
+            <a href={author.url} rel="author" className={`${inlineLink} inline-flex min-h-11 items-center`}>
+              {author.name}
+            </a>
+            <PostFacts post={post} />
+          </div>
+        </header>
+        <aside className="mt-10 hidden border-t pt-10 lg:order-last lg:block">
           <nav aria-label="On this page" className="sticky top-24">
             <h2 className="mb-3 font-medium">On this page</h2>
             <DocsToc items={headings} />
           </nav>
         </aside>
-        <div className="min-w-0 lg:justify-self-end lg:pr-4">
+        <div className="mt-8 min-w-0 border-t pt-8 sm:mt-10 sm:pt-10">
           <details className="group mb-8 rounded-xl border lg:hidden">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between rounded-xl px-4 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
               On this page
@@ -87,9 +86,9 @@ export default async function PostPage({ params }: PageProps<"/blog/[slug]">) {
           <h2 id="more" className="text-title font-semibold">
             More posts
           </h2>
-          <div className="mt-8 grid gap-5 md:grid-cols-2 md:gap-6">
+          <div className="mt-2 max-w-4xl divide-y">
             {others.map((other) => (
-              <PostCard key={other.slug} post={other} heading="h3" />
+              <PostRow key={other.slug} post={other} heading="h3" />
             ))}
           </div>
         </section>

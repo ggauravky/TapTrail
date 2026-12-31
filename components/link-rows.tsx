@@ -24,8 +24,12 @@ function after({ links, found }: Shown, { to, ids }: Change, show: ListView["sho
     to === "gone"
       ? links.filter((link) => ids !== null && !ids.has(link.id))
       : links
-          .map((link) => (ids === null || ids.has(link.id) ? { ...link, state: stateAfter(link, to === "on") } : link))
-          .filter((link) => show === "all" || (link.state === "on") === (show === "on"));
+          .map((link) => {
+            if (ids !== null && !ids.has(link.id)) return link;
+            const state = stateAfter(link, to === "on");
+            return { ...link, state, broken: link.broken && state === "on" };
+          })
+          .filter((link) => show === "all" || (show === "broken" ? link.broken : (link.state === "on") === (show === "on")));
   return { links: next, found: ids === null && next.length === 0 ? 0 : found - (links.length - next.length) };
 }
 
@@ -103,6 +107,9 @@ function Row({ link, select, onToggle, onDelete }: Pick<Changes, "onToggle" | "o
               {stateNames[link.state]}
             </span>
           )}
+          {link.broken ? (
+            <span className="shrink-0 rounded-md bg-destructive/10 px-1.5 text-sm font-semibold text-destructive">Broken</span>
+          ) : null}
         </p>
         <p className="truncate text-muted-foreground">{leadsTo(link)}</p>
         {/* On a phone the number stands here, so the name keeps its room. */}

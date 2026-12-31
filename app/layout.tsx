@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
 import { Suspense } from "react";
+import { CookieNotice } from "@/components/cookie-notice";
 import { RouteProgress } from "@/components/route-progress";
 import { ThemeProvider } from "@/components/theme-provider";
 import { siteUrl } from "@/lib/app-url";
@@ -44,6 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <RouteProgress />
         </Suspense>
         <ThemeProvider>{children}</ThemeProvider>
+        <Suspense>
+          <CookieNotice />
+        </Suspense>
       </body>
     </html>
   );

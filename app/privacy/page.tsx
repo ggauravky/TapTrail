@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { inlineLink, Section, TextPage } from "@/components/text-page";
+import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
+import { SESSION_DAYS } from "@/lib/sign-in/paths";
 import { pageMetadata, pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
@@ -70,6 +71,11 @@ export default function PrivacyPage() {
           codes and sends Google only the first few characters of each, which many addresses share. Google does not get
           the address, your name, your email address or your IP address.
         </p>
+        <p>
+          TapTrail opens the pages behind your links now and then to see if they still exist. The site then gets a request
+          for that address from TapTrail&apos;s server, with nothing about you or your visitors. TapTrail keeps the last
+          result and its time with the link. You can turn this off for each link.
+        </p>
       </Section>
 
       <Section title="When you connect an AI assistant">
@@ -138,6 +144,30 @@ export default function PrivacyPage() {
           <li>Google Safe Browsing checks new addresses, as described above. It gets nothing about people who open links</li>
         </ul>
         <p>These companies process data for TapTrail and may keep their own technical logs. TapTrail shows no ads and sells no data.</p>
+      </Section>
+
+      <Section title="Cookies and browser storage">
+        <p>
+          TapTrail needs each of these to work, so there is nothing to accept or decline. None are for ads or follow you to
+          other sites. If you only read the public pages, you get no cookie.
+        </p>
+        <Table
+          caption="What TapTrail saves in your browser"
+          head={["What for", "When", "How long"]}
+          rows={[
+            ["Your session", "When you sign in", `${SESSION_DAYS} days`],
+            ["That someone is signed in, for the right buttons", "When you sign in", `${SESSION_DAYS} days`],
+            ["Protecting the way to Google and back", "When you continue with Google", "Up to 10 minutes"],
+            ["One try with a passkey", "When you use or add a passkey", "Up to 5 minutes"],
+            ["Showing a locked picture", "When you pass its check", "5 minutes"],
+            ["Light or dark", "When you choose one", "Until you clear it"],
+            ["That you closed the cookie note", "When you press “Got it”", "Until you clear it"],
+          ]}
+        />
+        <p>
+          The last two are kept in your browser’s storage and are not sent to TapTrail. Signing out removes the first two.
+          Google and the browser check by Cloudflare can set cookies of their own on their own addresses.
+        </p>
       </Section>
 
       <Section title="Your choices">

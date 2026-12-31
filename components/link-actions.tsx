@@ -25,6 +25,8 @@ export type LinkItem = {
   /** Set when the link shows a picture on TapTrail instead of leading away. */
   image: { id: string; title: string | null } | null;
   state: LinkState;
+  /** It opens, but the page behind it failed on three days, see lib/checks. */
+  broken: boolean;
   expiresAt: string | null;
   clickLimit: number | null;
   locked: boolean;

@@ -1,16 +1,8 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { findMismatches, forgetNetworks, markAutomated, type Mismatch } from "@/lib/clicks/daily";
-import { env } from "@/lib/env";
+import { mayRun, part } from "@/lib/cron";
 import { reportError } from "@/lib/errors";
 
 const SHOWN = 5;
-const digest = (text: string) => createHash("sha256").update(text).digest();
-
-/** Vercel sends the secret with every run. Without one set, nobody gets in. */
-function mayRun(request: Request): boolean {
-  const secret = env().CRON_SECRET;
-  return secret !== "" && timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(`Bearer ${secret}`));
-}
 
 /** Link IDs and numbers only: this goes to Sentry. */
 function asError(found: Mismatch[]): Error {
@@ -20,16 +12,6 @@ function asError(found: Mismatch[]): Error {
   const error = new Error(`${found.length} click counts do not match. ${lines.join("; ")}`);
   error.name = "ClickCountMismatch";
   return error;
-}
-
-/** Runs each part even when another fails, and says so in Sentry. */
-async function part<T>(where: string, work: Promise<T>): Promise<T | null> {
-  try {
-    return await work;
-  } catch (error) {
-    await reportError(where, error);
-    return null;
-  }
 }
 
 /** Once a day, see vercel.json. Running it again changes nothing more. */

@@ -13,6 +13,9 @@ const rules = {
   uncheckedDay: [30, "1 d"],
   /** Edits, and turning links on or off, per user. */
   change: [60, "1 m"],
+  /** "Check now" for broken links: per user, and per website from everyone together. */
+  check: [20, "10 m"],
+  checkSite: [30, "10 m"],
   /** Addresses that lead nowhere, per network: slows down code guessing. */
   miss: [60, "1 m"],
   /** Password tries per visitor and link. The right password starts the count again. */

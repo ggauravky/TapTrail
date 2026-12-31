@@ -6,7 +6,7 @@ export const BULK_LIMIT = 500;
 const SEARCH_MAX = 100;
 const WORDS_MAX = 8;
 
-export const shows = { all: "All", on: "On", off: "Off" } as const;
+export const shows = { all: "All", on: "On", off: "Off", broken: "Broken" } as const;
 export const orders = { newest: "Newest first", clicks: "Most clicks" } as const;
 
 export type ListView = { q: string; show: keyof typeof shows; tag: string; sort: keyof typeof orders; page: number };

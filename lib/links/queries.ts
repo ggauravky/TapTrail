@@ -3,6 +3,8 @@ import { io } from "next/cache";
 import { cache } from "react";
 import { z } from "zod";
 import type { LinkItem } from "@/components/link-actions";
+import { isBroken, toCheck, type CheckRow } from "@/lib/checks/result";
+import { broken, working } from "@/lib/checks/store";
 import { db } from "@/lib/db";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { everything, PAGE_SIZE, wordsOf, type ListView } from "@/lib/links/list";
@@ -20,6 +22,7 @@ export const getOwnLink = cache(async (ownerId: string, id: string) => {
     include: {
       owner: { select: { blockedAt: true, deletedAt: true } },
       image: { select: { id: true, title: true } },
+      check: true,
     },
   });
 });
@@ -32,6 +35,7 @@ type Row = LinkRules & {
   tags: string[];
   createdAt: Date;
   image: { id: string; title: string | null } | null;
+  check: CheckRow | null;
 };
 
 /** What the browser needs to show and change a link. The password hash stays here. */
@@ -42,6 +46,8 @@ export const toItem = (row: Row, now: Date): LinkItem => ({
   destination: row.destination,
   image: row.image,
   state: linkState(row, now),
+  // A link that is off or expired leads nowhere anyway.
+  broken: linkState(row, now) === "on" && isBroken(toCheck(row.check, row.destination)),
   expiresAt: row.expiresAt?.toISOString() ?? null,
   clickLimit: row.clickLimit,
   locked: row.passwordHash !== null,
@@ -59,9 +65,11 @@ const target = Prisma.sql`CASE WHEN i."id" IS NULL THEN regexp_replace(l."destin
  * "On" follows linkState() in lib/links/state.ts.
  */
 function matching(ownerId: string, view: ListView, now: Date): Prisma.Sql {
-  const on = Prisma.sql`(l."blockedAt" IS NULL AND l."disabledAt" IS NULL AND (l."expiresAt" IS NULL OR l."expiresAt" > ${now}::timestamptz) AND (l."clickLimit" IS NULL OR l."totalClicks" < l."clickLimit"))`;
+  const on = working(now);
   const parts = [Prisma.sql`l."ownerId" = ${ownerId} AND l."deletedAt" IS NULL`];
-  if (view.show !== "all") parts.push(view.show === "on" ? on : Prisma.sql`NOT ${on}`);
+  if (view.show === "on") parts.push(on);
+  if (view.show === "off") parts.push(Prisma.sql`NOT ${on}`);
+  if (view.show === "broken") parts.push(on, broken);
   if (view.tag) parts.push(Prisma.sql`${view.tag} = ANY(l."tags")`);
   // One line for each text, and a word has no line break, so it is never found across two of them.
   for (const word of wordsOf(view.q)) {
@@ -69,19 +77,20 @@ function matching(ownerId: string, view: ListView, now: Date): Prisma.Sql {
   }
   return Prisma.join(parts, " AND ");
 }
-const from = Prisma.sql`FROM "Link" l LEFT JOIN "LinkImage" i ON i."linkId" = l."id"`;
+const from = Prisma.sql`FROM "Link" l LEFT JOIN "LinkImage" i ON i."linkId" = l."id" LEFT JOIN "LinkCheck" c ON c."linkId" = l."id"`;
 
-type RawRow = Omit<Row, "owner" | "image"> & { imageId: string | null; imageTitle: string | null };
+type RawRow = Omit<Row, "owner" | "image" | "check"> & { check: Omit<CheckRow, "checkedAt"> & { checkedAt: string | null } | null; imageId: string | null; imageTitle: string | null };
 
 /** `owner` is left out: blocked people never get here, see lib/auth.ts. */
 async function rowsOf(ownerId: string, view: ListView, now: Date, take: number, skip: number): Promise<LinkItem[]> {
   const order = view.sort === "clicks" ? Prisma.sql`l."totalClicks" DESC, l."createdAt" DESC, l."id" DESC` : Prisma.sql`l."createdAt" DESC, l."id" DESC`;
   const rows = await db().$queryRaw<RawRow[]>`
     SELECT l."id", l."code", l."destination", l."disabledAt", l."blockedAt", l."expiresAt", l."clickLimit", l."passwordHash",
-      l."tags", l."totalClicks", l."createdAt", i."id" AS "imageId", i."title" AS "imageTitle"
+      l."tags", l."totalClicks", l."createdAt", i."id" AS "imageId", i."title" AS "imageTitle",
+      CASE WHEN c."linkId" IS NULL THEN NULL ELSE to_jsonb(c) END AS "check"
     ${from} WHERE ${matching(ownerId, view, now)} ORDER BY ${order} LIMIT ${take} OFFSET ${skip}`;
-  return rows.map(({ imageId, imageTitle, ...row }) =>
-    toItem({ ...row, owner: { blockedAt: null, deletedAt: null }, image: imageId ? { id: imageId, title: imageTitle } : null }, now),
+  return rows.map(({ imageId, imageTitle, check, ...row }) =>
+    toItem({ ...row, check: check && { ...check, checkedAt: check.checkedAt === null ? null : new Date(check.checkedAt) }, owner: { blockedAt: null, deletedAt: null }, image: imageId ? { id: imageId, title: imageTitle } : null }, now),
   );
 }
 
@@ -94,6 +103,12 @@ async function countMatching(ownerId: string, view: ListView, now: Date): Promis
 export async function countLinks(ownerId: string): Promise<number> {
   await io();
   return db().link.count({ where: { ownerId, deletedAt: null } });
+}
+
+/** Links that work but lead to a page that has failed on three days. For the notice on the dashboard. */
+export async function countBroken(ownerId: string): Promise<number> {
+  await io();
+  return countMatching(ownerId, { ...everything, show: "broken" }, new Date());
 }
 
 export type LinksPage = {

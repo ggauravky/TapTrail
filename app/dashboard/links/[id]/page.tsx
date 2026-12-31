@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExportButton } from "@/components/export-button";
+import { LinkCheck } from "@/components/link-check";
 import { LinkToolbar } from "@/components/link-actions";
 import { LinkSkeleton } from "@/components/links-states";
 import { LocalDate, LocalTime } from "@/components/local-time";
@@ -11,6 +12,7 @@ import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } f
 import { TrailMarker } from "@/components/trail-marker";
 import { markActive } from "@/lib/activity";
 import { requireUserId } from "@/lib/auth";
+import { toCheck } from "@/lib/checks/result";
 import { getOwnLink, toItem } from "@/lib/links/queries";
 import { appHost } from "@/lib/links/short-url";
 import { listPosters } from "@/lib/posters/queries";
@@ -166,6 +168,10 @@ async function LinkDetail({ params, searchParams }: Props) {
         <p className="rounded-xl border border-dashed border-input px-4 py-3">
           <strong>{notices[link.state].title}</strong> {notices[link.state].text}
         </p>
+      )}
+
+      {link.image || link.state === "blocked" ? null : (
+        <LinkCheck id={link.id} check={toCheck(row.check, row.destination)} on={link.state === "on"} />
       )}
 
       <section aria-labelledby="trail" className="space-y-4 sm:space-y-6">

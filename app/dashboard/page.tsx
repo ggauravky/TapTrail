@@ -10,7 +10,7 @@ import { Breakdown, ChartPanel, counts, StatStrip } from "@/components/stats";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireUserId } from "@/lib/auth";
-import { countLinks, newestLinks } from "@/lib/links/queries";
+import { countBroken, countLinks, newestLinks } from "@/lib/links/queries";
 import { getAllStats, getTopLinks } from "@/lib/stats/queries";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -20,9 +20,10 @@ const number = new Intl.NumberFormat("en");
 
 async function Overview() {
   const userId = await requireUserId();
-  const [links, count, stats, top] = await Promise.all([
+  const [links, count, broken, stats, top] = await Promise.all([
     newestLinks(userId, RECENT),
     countLinks(userId),
+    countBroken(userId),
     getAllStats(userId, 30),
     getTopLinks(userId, 30),
   ]);
@@ -31,6 +32,19 @@ async function Overview() {
   const best = top[0];
   return (
     <div className="space-y-6">
+      {broken > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-destructive/50 bg-card px-4 py-3 sm:px-5">
+          <p className="min-w-0 flex-1 basis-64 text-pretty">
+            <strong className="text-destructive">
+              {broken === 1 ? "1 link looks broken." : `${number.format(broken)} links look broken.`}
+            </strong>{" "}
+            {broken === 1 ? "The page behind it" : "The pages behind them"} failed on three different days.
+          </p>
+          <Link href="/dashboard/links?show=broken" className={buttonVariants({ variant: "outline" })}>
+            See {broken === 1 ? "the link" : "these links"}
+          </Link>
+        </div>
+      ) : null}
       <StatStrip
         stats={[
           ...counts(stats, 30, true),

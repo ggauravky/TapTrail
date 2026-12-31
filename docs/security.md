@@ -20,6 +20,17 @@ Good to know:
 - Scripts inside a page stay allowed, because pages built ahead of time need them. So text from people must never be put into a page as HTML.
 - A new page of our own needs its first word in the reserved names in [code.ts](../lib/links/code.ts). A test checks this.
 
+## Visits to other websites
+
+The broken link check is the only part where our server opens addresses that people typed in. Someone could try to reach machines inside a data centre that way, so [visit.ts](../lib/checks/visit.ts) follows these rules:
+
+- Only http and https, only the ports 80, 443, 8080 and 8443, no user names in the address, and never TapTrail itself.
+- The name is looked up once. If one of its IP addresses is private, local or reserved, nothing is opened. The connection then goes to exactly the address that was checked, so DNS cannot answer differently a moment later.
+- Every redirect goes through the same checks again, five at most.
+- 6 seconds for one request, 12 for one link, 16 KB of headers. The page itself is never read.
+- No cookies, no keys and nothing about people is sent. What the site sends back is not kept, only the kind of result and the status code.
+- "Check now": 20 in ten minutes for each account, 30 in ten minutes for each website from everyone together.
+
 ## What admins see
 
 **Admin, Security** shows refused requests as totals for each hour. No addresses and no visitor codes are saved, only the account when a limit belongs to one. The totals can miss a few seconds when a server stops.

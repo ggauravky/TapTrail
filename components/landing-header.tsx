@@ -48,7 +48,7 @@ export function LandingHeader() {
                 >
                   Sign in
                 </Link>
-                <Link href="/sign-up" prefetch={false} className={buttonVariants({ className: "ml-1 hidden min-[23rem]:inline-flex" })}>
+                <Link href="/sign-up" prefetch={false} className={buttonVariants({ className: "ml-1 hidden min-[22rem]:inline-flex" })}>
                   Sign up
                 </Link>
               </>
