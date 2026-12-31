@@ -38,7 +38,7 @@ The Assistants page lists every app that signed in.
 
 - **Disconnect** stops it on the next request, revokes its refresh tokens and takes back what was allowed. The record stays.
 - To use it again, people connect it from the app, and TapTrail asks them again.
-- **Connections from the time of Clerk** are listed with a note to connect once more. They do not work any longer and take no
+- **Connections from before Better Auth** (December 2026) are listed with a note to connect once more. They do not work any longer and take no
   place in the limit. An app that still has its old ID leads to a page that explains what to do.
 
 ## Limits
@@ -66,9 +66,24 @@ On 31 December 2026, on a local production build with a test account and a stand
   tokens of disconnected apps, blocked people and deleted accounts.
 
 **No AI app has been tested with this sign-in yet.** Claude Code, Codex, Antigravity and the Gemini app worked in December
-2026 with API keys or with the old sign-in at Clerk, which says nothing about this one. The site calls an app "Tested" only if
-it is in `TESTED_APPS` in `lib/keys/connect.ts`. Add it there after the test in [go-live.md](go-live.md#6-test-at-once-and-decide),
-and write the date here:
+2026 with API keys or with the sign-in before this one, which says nothing about this one. The site calls an app "Tested" only if
+it is in `TESTED_APPS` in `lib/keys/connect.ts`. Add it there after this test, and
+write the date into the table. For Claude Code:
+
+1. Connect it, and choose **Allow** in the browser:
+
+   ```powershell
+   claude mcp add --transport http --scope user taptrail-signin https://usetaptrail.vercel.app/api/mcp
+   ```
+
+   ```powershell
+   claude mcp login taptrail-signin
+   ```
+
+2. Ask it to list your links and to make one. Open the new link.
+3. Disconnect it under **Assistants**. Its next request has to be refused.
+4. Remove it with `claude mcp remove --scope user taptrail-signin`.
+
 
 | App | Signed in | Made and checked a link | Date |
 | --- | --- | --- | --- |

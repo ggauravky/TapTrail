@@ -48,7 +48,7 @@ describe("checking a token", () => {
     ["without an audience", { claims: { aud: undefined } }],
     ["with an empty audience", { claims: { aud: "" } }],
     ["with an empty list of audiences", { claims: { aud: [] } }],
-    ["from another issuer", { claims: { iss: "https://clerk.accounts.dev" } }],
+    ["from another issuer", { claims: { iss: "https://accounts.example.com" } }],
     ["without an issuer", { claims: { iss: undefined } }],
     ["not valid yet", { claims: { nbf: now + hour, iat: now + hour, exp: now + 2 * hour } }],
     ["without an end", { claims: { exp: undefined } }],

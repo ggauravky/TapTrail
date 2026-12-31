@@ -34,7 +34,7 @@ Previews on Vercel have changing addresses, which Google does not accept. Signin
 
 ## Rules to keep
 
-- **An email address must be verified.** An account from Clerk is connected to a Google account only if both Google and our record say so. Do not add `trustedProviders` to the settings: it skips half of that check.
+- **An email address must be verified.** An account from before Google sign-in is connected to a Google account only if both Google and our record say so. Do not add `trustedProviders` to the settings: it skips half of that check.
 - **Accounts are never joined by themselves.** Someone with an unknown address gets a new, empty account. The empty dashboard shows which address they used and how to ask for help.
 - **A session lasts a fixed time** and is looked up in the database, so signing out counts at once.
 - **Short links and public pages never ask who is signed in.** A cookie without any rights, `taptrail_signed_in`, only chooses the buttons.
@@ -46,8 +46,23 @@ Only possible within a day of signing in. `stopAccount()` first closes every lin
 Auth erases the person, their Google account, sessions and app permissions. Links, clicks and key records stay, and nobody
 can take over the names. The same person can sign up again and gets a new, empty account.
 
-## People who came from Clerk
+## Many people at once
 
-Until the end of 2026 Clerk handled accounts. `scripts/import-clerk-users.ts` copies its people with the **same ID**, so
-nothing else in the database has to change. It only reads from Clerk, does a dry run by default and can run many times.
-[go-live.md](go-live.md) explains when to run it and how to go back.
+- **There is no queue of our own, on purpose.** Signing in takes a few short queries, and each person waits in their browser for
+  the answer. In a rush, requests wait up to 15 seconds for a free database connection (`lib/db.ts`). `DATABASE_URL` has to be
+  Neon's **pooled** address, the one with `-pooler`, because every server opens connections of its own.
+- **The same first sign-in twice makes one account.** The database allows each email address and each Google account once. The
+  later request takes the account that the first one made, only for the same Google account (`lib/sign-in/once.ts`).
+- **An answer from Google works once.** A reload or the back button takes people who are signed in to their dashboard.
+- **Limits are per network**, and a whole school can share one: 300 starts in 10 minutes, and 300 returns from Google in
+  10 seconds for each server. Raise `signIn` in `lib/security/rate-limit.ts` for a larger event.
+
+`tests/sign-in-load.dbtest.ts` signs up 100 people at once, signs them in again, and repeats first sign-ins in 6 tabs.
+
+## When signing in fails
+
+The page only says that it did not work. The reason is in the logs of Vercel, on `/api/auth/callback/google`:
+
+- `invalid_client`: `GOOGLE_CLIENT_SECRET` is wrong. Correct it in Vercel and **make a new build**. A build keeps the values
+  it was made with.
+- `invalid_grant`: the answer from Google was used before or is too old. Normal now and then.

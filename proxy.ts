@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { findPost } from "@/lib/blog/posts";
 import { env } from "@/lib/env";
 import { movedPage } from "@/lib/links/own-hosts";
+import { usedAlready } from "@/lib/sign-in/errors";
 import { HINT_COOKIE, isSessionCookie, safeNext, signInPath, START } from "@/lib/sign-in/paths";
 
 // Access is checked beside each resource with requireUserId() or requireAdmin().
@@ -32,7 +33,8 @@ export default async function proxy(request: NextRequest) {
   }
   // Only a session that the dashboard accepts too leads back there, so the two never pass someone to and fro.
   // An app that sent someone here ("sig") wants them to sign in, even when they already are.
-  if (reading && holdsSession && /^\/sign-(?:in|up)\/?$/.test(pathname) && !searchParams.has("error") && !searchParams.has("sig")) {
+  const error = searchParams.get("error");
+  if (reading && holdsSession && (error === null || usedAlready(error)) && /^\/sign-(?:in|up)\/?$/.test(pathname) && !searchParams.has("sig")) {
     if (await isSignedIn(request.headers)) return away(request, safeNext(searchParams.get("next")) ?? START);
   }
   return NextResponse.next();

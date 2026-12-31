@@ -15,6 +15,7 @@ import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { resourceUrl } from "@/lib/mcp/oauth";
 import { GRANTS } from "@/lib/mcp/scopes";
+import { signUpOnce } from "@/lib/sign-in/once";
 import { ALLOW_PAGE, COOKIE_PREFIX, SESSION_DAYS } from "@/lib/sign-in/paths";
 
 /**
@@ -72,7 +73,7 @@ function create() {
     account: {
       modelName: "authAccount",
       updateAccountOnSignIn: false,
-      // An account that came from Clerk is connected the first time, only when both
+      // An account from before Google sign-in is connected the first time, only when both
       // Google and our own record say that its email is verified. Do not add
       // `trustedProviders` here: it would skip the first half of that check.
       accountLinking: { enabled: true, requireLocalEmailVerified: true, updateUserInfoOnLink: true },
@@ -92,6 +93,8 @@ function create() {
       // The same form as the IDs that people already have.
       database: { generateId: ({ model }) => (model === "user" || model === "authUser" ? `user_${generateId(27)}` : generateId(32)) },
     },
+    // Per server and network, for the way back from Google. As generous as the "signIn" limit, for the same reason.
+    rateLimit: { customRules: { "/callback/google": { window: 10, max: 300 } } },
     onAPIError: {
       errorURL: "/sign-in",
       // Refusals are normal. Everything else is a fault of ours.
@@ -126,5 +129,12 @@ function create() {
   });
 }
 
+function start() {
+  const auth = create();
+  // Runs before the first request, which waits for the same promise. That request also reports it if this fails.
+  auth.$context.then(({ adapter, internalAdapter }) => signUpOnce(adapter, internalAdapter)).catch(() => {});
+  return auth;
+}
+
 let store: ReturnType<typeof create> | undefined;
-export const identity = () => (store ??= create());
+export const identity = () => (store ??= start());
