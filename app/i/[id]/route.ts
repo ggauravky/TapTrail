@@ -2,6 +2,7 @@ import { reportError } from "@/lib/errors";
 import { imageHtml } from "@/lib/images/page";
 import { openImage } from "@/lib/images/view";
 import { visitorPage } from "@/lib/links/visitor-page";
+import { flooding, slowDown } from "@/lib/security/flood";
 
 const html = (status: number, body: string) =>
   new Response(body, {
@@ -15,6 +16,7 @@ const html = (status: number, body: string) =>
 
 /** Where an image link leads. The visit was counted by the short link. */
 export async function GET({ headers }: Request, { params }: RouteContext<"/i/[id]">) {
+  if (flooding("links", headers)) return slowDown();
   const { id } = await params;
   try {
     const image = await openImage(id, headers);

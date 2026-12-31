@@ -13,8 +13,12 @@ import { findLink } from "@/lib/links/find-link";
 import { SOURCE_PARAM, toSource } from "@/lib/links/source";
 import { linkState } from "@/lib/links/state";
 import { visitorPage, type VisitorForm } from "@/lib/links/visitor-page";
+import { readForm } from "@/lib/security/body";
+import { note } from "@/lib/security/events";
+import { flooding, slowDown } from "@/lib/security/flood";
+import { clientNetwork, networkOf } from "@/lib/security/network";
 import { passwordMatches } from "@/lib/security/password";
-import { allowed, forget } from "@/lib/security/rate-limit";
+import { allowed, forget, usedUp } from "@/lib/security/rate-limit";
 import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 
 /**
@@ -24,6 +28,8 @@ import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
 const COMMON = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 /** Pressing a button twice within this time is one visit. */
 const SAME_VISIT_MS = 60_000;
+/** The form holds a password and two short values. */
+const FORM_BYTES = 16 * 1024;
 
 function page(status: number, title: string, text: string, form?: VisitorForm): Response {
   return new Response(visitorPage(title, text, form), {
@@ -104,7 +110,7 @@ async function lookUp(request: Request, code: string, at: Date) {
     visitorHash(env().VISITOR_HASH_SECRET, {
       scope: "miss",
       day: utcDay(at),
-      ip: clientIp(request.headers),
+      ip: clientNetwork(request.headers),
       agent: "",
     }),
   );
@@ -183,7 +189,8 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
   const rules = await readRules(link.id, at, { evenFull: true });
   if (rules instanceof Response) return rules;
 
-  const form = await request.formData().catch(() => new FormData());
+  const form = await readForm(request, FORM_BYTES);
+  if (!form) return page(413, "That was too much", "Go back and enter only the password.");
   const text = (name: string) => {
     const value = form.get(name);
     return typeof value === "string" ? value : "";
@@ -197,12 +204,13 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
     const key = visitorHash(env().VISITOR_HASH_SECRET, {
       scope: `password:${link.id}`,
       day: "",
-      ip: click.ip,
+      ip: networkOf(click.ip),
       agent: "",
     });
     try {
       // Counted before checking, so tries sent at the same time all count.
-      if (!(await allowed("password", key))) {
+      const [mayTry, shut] = await Promise.all([allowed("password", key), usedUp("passwordLink", link.id)]);
+      if (!mayTry || shut) {
         return askPassword(click, "Too many wrong tries. Wait ten minutes, then try again.", 429);
       }
     } catch {
@@ -210,6 +218,8 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
       return askPassword(click, "TapTrail could not check this. Try again in a moment.", 503);
     }
     if (!(await passwordMatches(text("password"), rules.passwordHash))) {
+      note("wrongPassword");
+      await allowed("passwordLink", link.id).catch((error: unknown) => reportError("Password tries not counted", error));
       return askPassword(click, "That password is not right. Try again.");
     }
     await forget("password", key).catch((error: unknown) => reportError("Password tries not reset", error));
@@ -227,6 +237,7 @@ async function submit(request: Request, { params }: RouteContext<"/[code]">) {
 const safely =
   (answer: typeof follow) =>
   async (...visit: Parameters<typeof follow>): Promise<Response> => {
+    if (flooding("links", visit[0].headers)) return slowDown();
     try {
       return await answer(...visit);
     } catch (error) {

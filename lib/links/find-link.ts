@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { readCache, writeCache, type CachedLink } from "@/lib/links/cache";
+import { note } from "@/lib/security/events";
 import { allowed, usedUp } from "@/lib/security/rate-limit";
 
 type Found = CachedLink | { limited: true };
@@ -33,7 +34,10 @@ export async function findLink(code: string, visitorKey: () => string): Promise<
   }
   if (cacheUp) {
     try {
-      if (await usedUp("miss", visitorKey())) return { limited: true };
+      if (await usedUp("miss", visitorKey())) {
+        note("miss");
+        return { limited: true };
+      }
     } catch (error) {
       cacheFailed("Lookup limit", error);
     }

@@ -5,6 +5,8 @@ import { reportError } from "@/lib/errors";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
 import { clearCacheLater, updateCache } from "@/lib/links/cache";
 import { BLOCKED_PLACE, checkLookalike, checkThreat, readDestination } from "@/lib/links/checks";
+import { note as noteRefusal } from "@/lib/security/events";
+import { isPaused, PAUSED } from "@/lib/security/pauses";
 import { checkAlias, isReserved } from "@/lib/links/code";
 import { insertLink, OFFLINE, speedMessages } from "@/lib/links/create";
 import { hostOf } from "@/lib/links/host";
@@ -126,7 +128,11 @@ async function shorten(userId: string, wish: Wish, turn: number): Promise<Result
     }
   }
 
-  if (blocked) return fail(BLOCKED_PLACE);
+  if (blocked) {
+    noteRefusal("badAddress");
+    return fail(BLOCKED_PLACE);
+  }
+  if (await isPaused("newLinks")) return fail(PAUSED.newLinks);
   const doubt = checkLookalike(hostOf(url), null);
   if (doubt) {
     // Only a person may say that a doubtful address is fine, and only on the website.

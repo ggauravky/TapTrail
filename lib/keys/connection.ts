@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { noteUse, type Caller } from "@/lib/keys/caller";
 import { CONNECTIONS_MAX, KEY_NAME_MAX } from "@/lib/keys/limits";
 import type { Token } from "@/lib/mcp/token";
@@ -64,6 +65,15 @@ export async function closeConnection(userId: string, id: string): Promise<void>
     // Permission for nothing, so Better Auth asks again.
     await tx.oauthConsent.updateMany({ where: which, data: { scopes: [], updatedAt: now } });
   });
+}
+
+/** Ends every API key and app of a person. For an admin, when an account may be in the wrong hands. Nothing is erased. */
+export async function closeAll(tx: Prisma.TransactionClient, userId: string): Promise<number> {
+  const now = new Date();
+  const { count } = await tx.apiKey.updateMany({ where: { ownerId: userId, revokedAt: null }, data: { revokedAt: now } });
+  await tx.oauthRefreshToken.updateMany({ where: { userId, revoked: null }, data: { revoked: now } });
+  await tx.oauthConsent.updateMany({ where: { userId }, data: { scopes: [], updatedAt: now } });
+  return count;
 }
 
 type Row = { keyId: string; blocked: boolean; closed: boolean; lastUsedAt: Date | null };

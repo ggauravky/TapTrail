@@ -1,5 +1,9 @@
+export const SIGN_UPS_PAUSED = "sign_ups_paused";
+
 /** What went wrong on the way to Google and back, in words that say what to do. Codes come from Better Auth and Google. */
 const messages: Record<string, string> = {
+  [SIGN_UPS_PAUSED]:
+    "TapTrail is not taking new accounts right now. If you had one before, choose the Google account with that address. Otherwise try again later.",
   access_denied: "You left Google before you were signed in. Try again when you are ready.",
   account_not_linked:
     "There is already a TapTrail account with this email address, and Google has not confirmed that it is yours. Verify the address in your Google account, then try again.",

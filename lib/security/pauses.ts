@@ -1,0 +1,30 @@
+import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { db } from "@/lib/db";
+
+/** Emergency switches for the admin panel. Short links and people who are signed in go on in every case. */
+export const pauses = {
+  signUps: { name: "New accounts", text: "Nobody can make a new account. Everyone who has one can still sign in." },
+  newLinks: { name: "New links", text: "Nobody can make links, on the website or through an assistant. All existing links go on working." },
+  newApps: { name: "New AI apps", text: "No AI app can be connected. Connected apps and API keys go on working." },
+} as const;
+
+export type PauseName = keyof typeof pauses;
+export const isPauseName = (name: unknown): name is PauseName => typeof name === "string" && Object.hasOwn(pauses, name);
+
+export const PAUSED = {
+  newLinks: "TapTrail has paused new links for a short time. Your links go on working. Try again later.",
+  newApps: "TapTrail has paused new app connections for a short time. Try again later.",
+};
+
+/** Asked for every new account, link and app, so a switch counts at once. */
+export async function isPaused(name: PauseName): Promise<boolean> {
+  const row = await db().pause.findUnique({ where: { name }, select: { since: true } });
+  return row?.since != null;
+}
+
+/**
+ * Read before a sign-in starts. Asking inside its transaction would need a second
+ * connection, and in a rush everyone would hold one and wait for another.
+ */
+export const signUpsPaused = new AsyncLocalStorage<boolean>();

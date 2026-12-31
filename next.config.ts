@@ -1,6 +1,8 @@
 import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { SHORT_LINK_PATHS } from "./lib/links/code";
+import { pagePolicy, VISITOR_POLICY } from "./lib/security/policy";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -23,12 +25,17 @@ const nextConfig: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         {
           key: "Content-Security-Policy",
-          value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+          value: pagePolicy(process.env.NODE_ENV === "development"),
         },
         // Vercel says this on its own preview addresses, but not on a custom domain for one.
         ...(process.env.VERCEL_ENV === "preview" ? [{ key: "X-Robots-Tag", value: "noindex" }] : []),
       ],
     },
+    // The last rule wins. What a short link shows itself needs far less than our own pages.
+    ...[SHORT_LINK_PATHS, "/i/:id"].map((source) => ({
+      source,
+      headers: [{ key: "Content-Security-Policy", value: VISITOR_POLICY }],
+    })),
   ],
 };
 

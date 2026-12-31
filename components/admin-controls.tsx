@@ -10,8 +10,11 @@ import {
   deleteLink,
   dismissReports,
   eraseImage,
+  closeUserAccess,
   setLinkBlocked,
+  setPaused,
   setUserBlocked,
+  signOutUser,
   unblockDomain,
   undeleteLink,
   type Reply,
@@ -226,3 +229,30 @@ export function DomainForm() {
     </form>
   );
 }
+
+export const SignOutUser = ({ id, email }: { id: string; email: string }) => (
+  <ConfirmButton
+    label="Sign out everywhere"
+    title="Sign this person out?"
+    about={email}
+    text="All their devices are signed out at once. They can sign in again with Google. Their links go on working."
+    run={() => signOutUser(id)}
+  />
+);
+
+export const CloseUserAccess = ({ id, email }: { id: string; email: string }) => (
+  <ConfirmButton
+    label="Turn off keys and apps"
+    title="Turn off all keys and apps?"
+    about={email}
+    text="Every API key and connected AI app of this person stops at once, and a key cannot be turned on again. They can make new ones."
+    run={() => closeUserAccess(id)}
+  />
+);
+
+export const PauseSwitch = ({ name, title, text, paused }: { name: string; title: string; text: string; paused: boolean }) =>
+  paused ? (
+    <PlainButton label="Open again" about={title} run={() => setPaused(name, false)} />
+  ) : (
+    <ConfirmButton label="Pause" title="Pause this for everyone?" about={title} text={`${text} It stays like this until you open it again.`} run={() => setPaused(name, true)} />
+  );

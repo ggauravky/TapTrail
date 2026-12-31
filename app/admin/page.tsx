@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/lib/admin/access";
 import { getHealth, type Service } from "@/lib/admin/health";
 import { countOpenReports, getOverview } from "@/lib/admin/overview";
+import { getSecurityNotice } from "@/lib/admin/security";
 import { parseRange } from "@/lib/stats/series";
 import { cn } from "cn";
 
@@ -21,12 +22,23 @@ const UNKNOWN = "Not available";
 async function Numbers({ searchParams }: Pick<PageProps<"/admin">, "searchParams">) {
   await requireAdmin();
   const range = parseRange((await searchParams).days);
-  const [data, reports] = await Promise.all([getOverview(range), countOpenReports()]);
+  const [data, reports, security] = await Promise.all([getOverview(range), countOpenReports(), getSecurityNotice()]);
   const { people, active, links } = data;
   const fresh = (week: number, month: number) => `${number.format(week)} in 7 days, ${number.format(month)} in 30`;
 
   return (
     <div className="space-y-6">
+      {security.recent !== null || security.paused.length > 0 ? (
+        <p className={cn(panel, "flex items-center gap-3 px-4 py-3 font-semibold")}>
+          <TrailMarker />
+          <Link href="/admin/security" className={cn(textLink, "underline")}>
+            {[
+              security.recent !== null && `${number.format(security.recent)} suspicious requests in one hour`,
+              security.paused.length > 0 && `Paused: ${security.paused.join(", ").toLowerCase()}`,
+            ].filter(Boolean).join(". ")}
+          </Link>
+        </p>
+      ) : null}
       {reports > 0 ? (
         <p className={cn(panel, "flex items-center gap-3 px-4 py-3 font-semibold")}>
           <TrailMarker />

@@ -6,6 +6,7 @@ import { checkDestination } from "@/lib/links/destination";
 import { hostOf } from "@/lib/links/host";
 import { findLookalike } from "@/lib/links/lookalike";
 import { ownHosts } from "@/lib/links/own-hosts";
+import { note } from "@/lib/security/events";
 import { findThreat } from "@/lib/security/safe-browsing";
 import { threats } from "@/lib/security/threats";
 
@@ -18,6 +19,7 @@ export const readDestination = (input: string) => checkDestination(input, ownHos
 /** The form's answer when Google lists the address, or null. */
 export async function checkThreat(url: string): Promise<Pick<FormState, "errors" | "threat"> | null> {
   const threat = await findThreat(url);
+  if (threat) note("badAddress");
   return threat && { errors: { destination: `${threats[threat].warning} TapTrail does not allow it.` }, threat };
 }
 
@@ -43,7 +45,10 @@ export function checkLookalike(host: string, confirmed: string | null): Doubt {
 
 /** All checks for the address of a new link. Null means it may be used. */
 export async function checkPlace(url: string, confirmed: string | null): Promise<Doubt> {
-  if (await isBlockedDestination(url)) return { errors: { destination: BLOCKED_PLACE } };
+  if (await isBlockedDestination(url)) {
+    note("badAddress");
+    return { errors: { destination: BLOCKED_PLACE } };
+  }
   const doubt = checkLookalike(hostOf(url), confirmed);
   if (doubt && !("report" in doubt)) return doubt;
   return (await checkThreat(url)) ?? doubt;

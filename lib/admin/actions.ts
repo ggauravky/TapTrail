@@ -8,11 +8,13 @@ import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { destroyImage } from "@/lib/images/cloudinary";
 import { isBlockedDestination } from "@/lib/links/blocked-domains";
+import { closeAll } from "@/lib/keys/connection";
 import { updateCache } from "@/lib/links/cache";
 import { markDeleted, unmarkDeleted } from "@/lib/links/delete";
 import { cleanDomain } from "@/lib/links/host";
 import { isLinkId } from "@/lib/links/queries";
 import { linkState } from "@/lib/links/state";
+import { isPauseName, pauses } from "@/lib/security/pauses";
 import { allowed } from "@/lib/security/rate-limit";
 
 export type Reply = { ok: boolean; message: string; at?: number };
@@ -204,6 +206,46 @@ export async function setUserBlocked(id: string, blocked: boolean): Promise<Repl
       blocked ? "User blocked. Their links no longer work." : "User unblocked. Their links work as before.",
       cached,
     );
+  });
+}
+
+/** Ends all sessions. The person signs in again with Google; whoever else was signed in cannot. */
+export async function signOutUser(id: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    const person = typeof id === "string" && isUserId(id) ? (await findPeople([id])).get(id) : undefined;
+    if (!person) return no("This user no longer exists.");
+    const count = await db().$transaction(async (tx) => {
+      const ended = await tx.authSession.deleteMany({ where: { userId: id } });
+      if (ended.count > 0) await logAction(tx, admin, "user.signout", { id, name: person.email });
+      return ended.count;
+    });
+    return { ok: true, message: count > 0 ? "Signed out on every device." : "They were not signed in anywhere." };
+  });
+}
+
+export async function closeUserAccess(id: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    const person = typeof id === "string" && isUserId(id) ? (await findPeople([id])).get(id) : undefined;
+    if (!person) return no("This user no longer exists.");
+    const count = await db().$transaction(async (tx) => {
+      const closed = await closeAll(tx, id);
+      if (closed > 0) await logAction(tx, admin, "user.access", { id, name: person.email });
+      return closed;
+    });
+    return { ok: true, message: count > 0 ? "Keys and apps turned off. New ones can be made." : "There were no active keys or apps." };
+  });
+}
+
+export async function setPaused(name: string, paused: boolean): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (!isPauseName(name) || typeof paused !== "boolean") return no("This switch does not exist.");
+    const since = paused ? new Date() : null;
+    await db().$transaction(async (tx) => {
+      await tx.pause.createMany({ data: { name }, skipDuplicates: true });
+      const { count } = await tx.pause.updateMany({ where: { name, since: paused ? null : { not: null } }, data: { since } });
+      if (count > 0) await logAction(tx, admin, paused ? "pause.on" : "pause.off", { id: name, name: pauses[name].name.toLowerCase() });
+    });
+    return { ok: true, message: `${pauses[name].name}: ${paused ? "paused" : "open again"}.` };
   });
 }
 

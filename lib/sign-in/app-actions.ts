@@ -8,13 +8,14 @@ import { currentUserId } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { identity } from "@/lib/identity";
 import { openConnection } from "@/lib/keys/connection";
+import { isPaused } from "@/lib/security/pauses";
 import { isSafeReturn, readAppRequest } from "@/lib/sign-in/app-request";
 
 export type AnswerState = {
   /** The way back to the app. */
   url?: string;
   allowed?: boolean;
-  problem?: "expired" | "full" | "other-account" | "failed";
+  problem?: "expired" | "full" | "paused" | "other-account" | "failed";
   at?: number;
 };
 
@@ -36,6 +37,7 @@ export async function answerApp(_: AnswerState, data: FormData): Promise<AnswerS
     if (!request) return failed("expired");
     const accept = answer === "allow";
     if (accept) {
+      if (await isPaused("newApps")) return failed("paused");
       const opened = await openConnection(userId, request.clientId, request.name);
       if (opened === "full") return failed("full");
       if (opened === "gone") return failed("failed");

@@ -1,3 +1,4 @@
+import { THEME_SCRIPT } from "@/lib/security/policy";
 export type VisitorForm = {
   /** Without a password field the form is only a button. */
   password: boolean;
@@ -39,7 +40,7 @@ export function visitorPage(title: string, text: string, next?: VisitorForm | Vi
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${title} | TapTrail</title>
-<script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.className=t}catch{}</script>
+<script>${THEME_SCRIPT}</script>
 <style>
 :root{color-scheme:light;--bg:#fff;--card:#fff;--fg:#171717;--soft:#5c5c5c;--line:#e5e5e5;--field:#8a8a8a;--main:#171717;--on:#fff;--ring:#14704b}
 @media (prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#0a0a0a;--card:#141414;--fg:#f5f5f5;--soft:#a3a3a3;--line:#292929;--field:#757575;--main:#f5f5f5;--on:#171717;--ring:#7fd1ab}}

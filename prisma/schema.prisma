@@ -29,6 +29,26 @@ model User {
   @@index([lastActiveAt])
 }
 
+/// Refused requests, as totals for each hour. No addresses and no visitor codes.
+model SecurityCount {
+  hour   DateTime @db.Timestamptz(3)
+  /// See lib/security/kinds.ts.
+  kind   String   @db.VarChar(30)
+  /// Only for limits of an account. Empty for visitors.
+  userId String   @default("")
+  count  Int
+
+  @@id([hour, kind, userId])
+  @@index([userId, hour])
+}
+
+/// The emergency switches of the admin panel, see lib/security/pauses.ts.
+model Pause {
+  name  String    @id @db.VarChar(30)
+  /// Empty when everything is open.
+  since DateTime? @db.Timestamptz(3)
+}
+
 /// A saved look for QR codes, see lib/qr/design.ts.
 model QrStyle {
   id        String    @id @default(uuid(7)) @db.Uuid

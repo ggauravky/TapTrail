@@ -11,8 +11,11 @@ import { isTool } from "@/lib/mcp/tool-names";
 import { readToken } from "@/lib/mcp/read-token";
 import { countUse, readCall } from "@/lib/mcp/usage";
 import { warmUp } from "@/lib/mcp/warm";
+import { readBody } from "@/lib/security/body";
+import { flooding } from "@/lib/security/flood";
+import { clientNetwork } from "@/lib/security/network";
 import { allowed } from "@/lib/security/rate-limit";
-import { clientIp, utcDay, visitorHash } from "@/lib/security/visitor";
+import { utcDay, visitorHash } from "@/lib/security/visitor";
 
 /** Ten long addresses in one message fit easily. */
 const MAX_BYTES = 64 * 1024;
@@ -36,28 +39,9 @@ function fromElsewhere(request: Request): boolean {
   return origin !== null && origin !== new URL(env().NEXT_PUBLIC_APP_URL).origin;
 }
 
-/** Reads no more than the limit, whatever the Content-Length says. Null means too long. */
-async function readBody(request: Request): Promise<string | null> {
-  if (Number(request.headers.get("content-length")) > MAX_BYTES) return null;
-  const reader = (request.body as ReadableStream<Uint8Array> | null)?.getReader();
-  if (!reader) return "";
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return Buffer.concat(parts).toString("utf8");
-    size += value.byteLength;
-    if (size > MAX_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    parts.push(value);
-  }
-}
-
 /** False when a network has sent too many wrong keys or tokens. */
 function mayGuess(request: Request): Promise<boolean> {
-  const ip = clientIp(request.headers);
+  const ip = clientNetwork(request.headers);
   const network = visitorHash(env().VISITOR_HASH_SECRET, { scope: "mcp", day: utcDay(new Date()), ip, agent: "" });
   // Assistants of many people can share one network, so this never holds up a good key.
   return allowed("wrongKey", network);
@@ -101,6 +85,7 @@ type Handle = (request: Request, caller: Caller) => Promise<Response>;
 export async function withAccount(request: Request, handle: Handle): Promise<Response> {
   const started = performance.now();
   try {
+    if (flooding("apps", request.headers)) return refuse(429, "Too many requests from this network. Wait a minute.", wait);
     if (fromElsewhere(request)) return refuse(403, "Requests from other websites are not allowed.");
 
     const header = request.headers.get("authorization");
@@ -118,7 +103,7 @@ export async function withAccount(request: Request, handle: Handle): Promise<Res
     if (caller.blocked) return refuse(403, "TapTrail blocked this account.");
     if (!(await allowed("mcp", caller.keyId))) return refuse(429, "Too many requests with this key. Wait a minute.", wait);
 
-    const body = await readBody(request);
+    const body = (await readBody(request, MAX_BYTES))?.toString("utf8") ?? null;
     if (body === null) return refuse(413, "This request is too long. Send fewer links at once.");
     // Many calls in one request would count as one. MCP dropped such batches in 2025.
     if (body.trimStart().startsWith("[")) return refuse(400, "Send one message per request.");

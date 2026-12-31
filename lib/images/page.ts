@@ -1,5 +1,6 @@
 import { escapeHtml } from "@/lib/links/visitor-page";
 import type { OpenImage } from "@/lib/images/view";
+import { THEME_SCRIPT } from "@/lib/security/policy";
 
 /** One small HTML answer without scripts to load, so the picture can start at once. */
 export function imageHtml(id: string, { title, width, height, code }: OpenImage): string {
@@ -11,7 +12,7 @@ export function imageHtml(id: string, { title, width, height, code }: OpenImage)
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, noimageindex">
 <title>${name} | TapTrail</title>
-<script>try{const t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.className=t}catch{}</script>
+<script>${THEME_SCRIPT}</script>
 <style>
 :root{color-scheme:light;--bg:#fff;--fg:#171717;--soft:#5c5c5c;--ring:#14704b}
 @media (prefers-color-scheme:dark){:root:not(.light){color-scheme:dark;--bg:#0a0a0a;--fg:#f5f5f5;--soft:#a3a3a3;--ring:#7fd1ab}}

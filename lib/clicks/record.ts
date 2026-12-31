@@ -2,6 +2,7 @@ import "server-only";
 import type { Client, Place, TrafficType } from "@/lib/clicks/classify";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
+import { networkOf } from "@/lib/security/network";
 import { allowed } from "@/lib/security/rate-limit";
 import { utcDay, visitorHash } from "@/lib/security/visitor";
 
@@ -115,7 +116,7 @@ export async function recordClick(click: ClickInput): Promise<void> {
   const limitKey = visitorHash(env().VISITOR_HASH_SECRET, {
     scope: `${human ? "click" : "bot"}:${linkId}`,
     day: utcDay(at),
-    ip: click.ip,
+    ip: networkOf(click.ip),
     agent: "",
   });
   if (!(await allowed("click", limitKey).catch(() => true))) {

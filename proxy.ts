@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { findPost } from "@/lib/blog/posts";
 import { env } from "@/lib/env";
 import { movedPage } from "@/lib/links/own-hosts";
+import { note } from "@/lib/security/events";
+import { flooding, slowDown } from "@/lib/security/flood";
 import { usedAlready } from "@/lib/sign-in/errors";
 import { HINT_COOKIE, isSessionCookie, safeNext, signInPath, START } from "@/lib/sign-in/paths";
 
@@ -9,6 +11,7 @@ import { HINT_COOKIE, isSessionCookie, safeNext, signInPath, START } from "@/lib
 // Admin pages are also checked here, because a streamed page has already sent
 // status 200 when its own check runs, and other people should get a real 404.
 export default async function proxy(request: NextRequest) {
+  if (flooding("pages", request.headers)) return slowDown();
   const { pathname, search, searchParams } = request.nextUrl;
   const moved = movedPage(request.headers.get("host") ?? "", request.nextUrl, env().NEXT_PUBLIC_APP_URL);
   // Lasting, so search engines carry the old pages over to the new domain. Browsers
@@ -21,6 +24,7 @@ export default async function proxy(request: NextRequest) {
   const holdsSession = request.cookies.getAll().some(({ name }) => isSessionCookie(name));
   if (/^\/admin(?:\/|$)/i.test(pathname)) {
     if (holdsSession && (await isAdmin(request.headers))) return NextResponse.next();
+    note("adminPage");
     // No page has this address, so Next.js shows its normal "not found" page.
     return NextResponse.rewrite(new URL("/not-found/admin", request.url), { status: 404 });
   }

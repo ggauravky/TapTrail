@@ -22,6 +22,7 @@ const problems: Record<NonNullable<AnswerState["problem"]>, React.ReactNode> = {
       try again.
     </>
   ),
+  paused: "TapTrail has paused new app connections for a short time. Nothing was connected. Try again later.",
   "other-account": "You are signed in with another account now. Load this page again to see which one.",
   failed: "That did not work. Try again in a moment.",
 };

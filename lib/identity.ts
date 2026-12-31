@@ -4,7 +4,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { generateId } from "better-auth";
-import { isAPIError } from "better-auth/api";
+import { APIError, isAPIError } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
@@ -15,6 +15,8 @@ import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { resourceUrl } from "@/lib/mcp/oauth";
 import { GRANTS } from "@/lib/mcp/scopes";
+import { signUpsPaused } from "@/lib/security/pauses";
+import { SIGN_UPS_PAUSED } from "@/lib/sign-in/errors";
 import { signUpOnce } from "@/lib/sign-in/once";
 import { ALLOW_PAGE, COOKIE_PREFIX, SESSION_DAYS } from "@/lib/sign-in/paths";
 
@@ -80,6 +82,13 @@ function create() {
     },
     verification: { modelName: "authVerification" },
     databaseHooks: {
+      user: {
+        create: {
+          before: async () => {
+            if (signUpsPaused.getStore()) throw new APIError("FORBIDDEN", { code: SIGN_UPS_PAUSED, message: "New accounts are paused" });
+          },
+        },
+      },
       session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
       account: {
         create: { before: async (account) => ({ data: { ...account, ...withoutTokens } }) },

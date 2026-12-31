@@ -3,6 +3,8 @@ import type { FormState } from "@/lib/links/actions";
 import { db } from "@/lib/db";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { isReserved, randomCode } from "@/lib/links/code";
+import { note } from "@/lib/security/events";
+import { isPaused, PAUSED } from "@/lib/security/pauses";
 import { allowed, takeAll } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 
@@ -79,9 +81,13 @@ export async function checkSpeed(userId: string): Promise<FormState | null> {
 }
 
 export async function checkAccount(userId: string): Promise<FormState | null> {
-  const known = await db().user.findUnique({ where: { id: userId }, select: { blockedAt: true, deletedAt: true } });
+  const [known, paused] = await Promise.all([
+    db().user.findUnique({ where: { id: userId }, select: { blockedAt: true, deletedAt: true } }),
+    isPaused("newLinks"),
+  ]);
   if (known?.blockedAt) return { message: BLOCKED_USER };
-  return known?.deletedAt ? { message: DELETED_USER } : null;
+  if (known?.deletedAt) return { message: DELETED_USER };
+  return paused ? { message: PAUSED.newLinks } : null;
 }
 
 /**
@@ -90,6 +96,7 @@ export async function checkAccount(userId: string): Promise<FormState | null> {
  */
 export async function checkBrowser(userId: string, data: FormData): Promise<FormState | null> {
   if (await verifyTurnstile(text(data, "cf-turnstile-response"), "create-link")) return null;
+  note("browserCheck", userId);
   const [minute, day] = await Promise.all([allowed("uncheckedMinute", userId), allowed("uncheckedDay", userId)]);
   if (!minute) return { message: TOO_FAST };
   return day

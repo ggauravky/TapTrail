@@ -6,6 +6,7 @@ import { UserSwitch } from "@/components/admin-controls";
 import { LocalTime } from "@/components/local-time";
 import { requireAdmin } from "@/lib/admin/access";
 import { PAGE, searchUsers } from "@/lib/admin/queries";
+import { cn } from "cn";
 
 export const metadata: Metadata = { title: "Users" };
 const path = "/admin/users";
@@ -34,7 +35,9 @@ async function Users({ searchParams }: Pick<PageProps<"/admin/users">, "searchPa
             <li key={user.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="min-w-0 text-[1.0625rem] font-semibold break-all">{user.email}</span>
+                  <Link href={`/admin/users/${encodeURIComponent(user.id)}`} className={cn(textLink, "min-w-0 text-[1.0625rem] font-semibold break-all")}>
+                    {user.email}
+                  </Link>
                   {user.isAdmin ? <Badge>Admin</Badge> : null}
                   {user.blocked ? <Badge alert>Blocked</Badge> : null}
                 </p>

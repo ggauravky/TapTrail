@@ -22,6 +22,9 @@ export function randomCode(): string {
   return code;
 }
 
+/** For next.config.ts: every address that can be a short link, and no page of our own. */
+export const SHORT_LINK_PATHS = `/:code((?!(?:${[...RESERVED].join("|")})$)[A-Za-z0-9-]+)`;
+
 export function isReserved(code: string): boolean {
   return RESERVED.has(code.toLowerCase());
 }

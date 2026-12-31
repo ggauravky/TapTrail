@@ -113,6 +113,8 @@ Vercel deploys `main` to production and gives every other branch a preview. Prod
 
 Google sign-in needs its own settings: [docs/sign-in.md](docs/sign-in.md).
 
+What protects the site, and what to do in an attack: [docs/security.md](docs/security.md).
+
 To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md).
 
 To add or update a public page, or to set up Google and Bing, follow [docs/seo.md](docs/seo.md).

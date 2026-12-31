@@ -20,6 +20,7 @@ const adminPages = [
   { href: "/admin/links", label: "Links" },
   { href: "/admin/assistants", label: "Assistants" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/security", label: "Security" },
   { href: "/admin/domains", label: "Domains" },
   { href: "/admin/log", label: "Log" },
 ] as const;

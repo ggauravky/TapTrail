@@ -6,9 +6,10 @@ import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { linkIdByCode } from "@/lib/links/by-code";
 import { codeFrom, DETAILS_MAX, isReason } from "@/lib/reports/reasons";
+import { clientNetwork } from "@/lib/security/network";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
-import { clientIp, visitorHash } from "@/lib/security/visitor";
+import { visitorHash } from "@/lib/security/visitor";
 
 export type ReportState = {
   ok?: boolean;
@@ -45,7 +46,7 @@ export async function sendReport(_: ReportState, data: FormData): Promise<Report
     const sender = visitorHash(env().VISITOR_HASH_SECRET, {
       scope: "report",
       day: "",
-      ip: clientIp(await headers()),
+      ip: clientNetwork(await headers()),
       agent: "",
     });
     const tooMany = "You sent several reports already. Try again later.";

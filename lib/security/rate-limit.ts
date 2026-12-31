@@ -2,6 +2,7 @@ import "server-only";
 import { Ratelimit } from "@upstash/ratelimit";
 import { reportError } from "@/lib/errors";
 import { redis, redisKey } from "@/lib/redis";
+import { note } from "@/lib/security/events";
 
 const rules = {
   /** New links per user. */
@@ -16,6 +17,8 @@ const rules = {
   miss: [60, "1 m"],
   /** Password tries per visitor and link. The right password starts the count again. */
   password: [10, "10 m"],
+  /** Wrong passwords per link, from everywhere together. So many networks cannot share the guessing. */
+  passwordLink: [1000, "10 m"],
   /** Saved QR styles and brand kits per user. */
   qr: [30, "1 m"],
   /** Image links per user, on top of the limits for new links. */
@@ -83,6 +86,11 @@ export async function usedUp(rule: Rule, key: string): Promise<boolean> {
   return (await limiter(rule).getRemaining(key)).remaining <= 0;
 }
 
+/** Limits with the user's ID as their key. The others only know a coded network, which is never kept. */
+const perUser = new Set<Rule>([
+  "createMinute", "createDay", "uncheckedMinute", "uncheckedDay", "change", "qr", "imageDay", "export", "mcpDay", "keyDay", "uncheckedKeyDay", "admin",
+]);
+
 /** What is left right now. Asking uses up nothing. */
 export async function leftOf(rule: Rule, key: string): Promise<{ left: number; limit: number }> {
   const { remaining, limit } = await limiter(rule).getRemaining(key);
@@ -91,7 +99,9 @@ export async function leftOf(rule: Rule, key: string): Promise<{ left: number; l
 
 /** Throws when Redis is unreachable; each caller decides what that means. */
 export async function allowed(rule: Rule, key: string): Promise<boolean> {
-  return (await limiter(rule).limit(key)).success;
+  const { success } = await limiter(rule).limit(key);
+  if (!success) note(rule, perUser.has(rule) ? key : "");
+  return success;
 }
 
 /**

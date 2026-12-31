@@ -7,15 +7,16 @@ import { requireUserId } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { identity } from "@/lib/identity";
+import { clientNetwork } from "@/lib/security/network";
 import { allowed } from "@/lib/security/rate-limit";
-import { clientIp, visitorHash } from "@/lib/security/visitor";
+import { visitorHash } from "@/lib/security/visitor";
 import { appQuery } from "@/lib/sign-in/app-query";
 import { ALLOW_PAGE, HINT_COOKIE, safeNext, signInPath, START } from "@/lib/sign-in/paths";
 
 /** The key lives only in Redis, for ten minutes. Without Redis people can still sign in: Google has limits of its own. */
 async function tooMany(from: Headers): Promise<boolean> {
   try {
-    const network = visitorHash(env().VISITOR_HASH_SECRET, { scope: "sign-in", day: "", ip: clientIp(from), agent: "" });
+    const network = visitorHash(env().VISITOR_HASH_SECRET, { scope: "sign-in", day: "", ip: clientNetwork(from), agent: "" });
     return !(await allowed("signIn", network));
   } catch (error) {
     await reportError("Sign-in limit", error);

@@ -58,6 +58,15 @@ True once this version is live and the Cloudinary keys are set. What has to be a
 - One exception: an admin can erase an illegal or harmful picture for good. The log keeps who did it, when and why.
 - Admins can look at the picture of any link, to check reports.
 
+## Security page for admins
+
+Add with this release:
+
+- When an account reaches a limit, such as links per day, TapTrail saves which limit, the hour and how often, with the account ID. Admins see it. There is no end date.
+- Refused requests of visitors are saved as totals for each hour, without anything about the person.
+- To stop floods, the network address is held in the server's memory for a short time and never saved.
+- Admins can sign a person out on all devices and turn off their API keys and apps.
+
 ## Coming in later phases
 
 Not built yet. Add each point when its phase goes live, not before.
