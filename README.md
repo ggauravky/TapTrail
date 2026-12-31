@@ -111,7 +111,7 @@ You need Node.js 24 or newer and free accounts with Google Cloud, Neon, Upstash 
 
 Vercel deploys `main` to production and gives every other branch a preview. Production builds run `prisma migrate deploy` first. Previews never do, and should have their own database branch.
 
-The move from Clerk to Google sign-in has its own steps, tests and way back: [docs/go-live.md](docs/go-live.md).
+Google sign-in needs its own settings: [docs/sign-in.md](docs/sign-in.md).
 
 To move to a domain of your own, follow [docs/custom-domain.md](docs/custom-domain.md).
 

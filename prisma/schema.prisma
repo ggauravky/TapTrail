@@ -301,7 +301,7 @@ model ApiKey {
   /// Written at most once every five minutes.
   lastUsedAt DateTime? @db.Timestamptz(3)
   revokedAt  DateTime? @db.Timestamptz(3)
-  /// Only for an app that signs in instead of sending a key: its ID in OauthClient, or at Clerk if it connected before Better Auth.
+  /// Only for an app that signs in instead of sending a key: its ID in OauthClient. Connections from before Better Auth have an ID that is not there.
   clientId   String?
 
   owner User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)

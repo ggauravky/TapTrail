@@ -9,7 +9,7 @@ export const GUIDE_APPS = ["Claude Code", "Codex", "Antigravity", "Gemini app"] 
 
 /**
  * The apps that signed in through Better Auth and then made a link for real. No other
- * app may be called tested. Add a name only after the test in docs/go-live.md.
+ * app may be called tested. Add a name only after the test in docs/assistant-sign-in.md.
  */
 export const TESTED_APPS: readonly (typeof GUIDE_APPS)[number][] = [];
 

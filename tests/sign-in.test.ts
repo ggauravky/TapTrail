@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pages } from "@/lib/pages";
@@ -115,6 +116,11 @@ describe("the proxy", () => {
       expect((await visit(`${path}?next=/dashboard/links`, { cookie: session })).to).toBe("/dashboard/links");
       expect((await visit(`${path}?next=//evil.example`, { cookie: session })).to).toBe(START);
       expect((await visit(`${path}?error=access_denied`, { cookie: session })).to).toBeNull();
+      // Signed in by the first of two answers, or by the one before a reload. Nothing went wrong for them.
+      for (const error of ["state_mismatch", "please_restart_the_process", "invalid_code"]) {
+        expect((await visit(`${path}?next=/dashboard/links&error=${error}`, { cookie: session })).to).toBe("/dashboard/links");
+        expect((await visit(`${path}?error=${error}`)).to).toBeNull();
+      }
       expect((await visit(path)).to).toBeNull();
       // A session that ended elsewhere: the dashboard sends it here, so it has to stay here.
       user = null;
@@ -135,5 +141,16 @@ describe("the proxy", () => {
       expect((await visit(path, { cookie: session })).status).toBe(200);
       expect((await visit(path)).status).toBe(404);
     }
+  });
+});
+
+describe("the migration for Better Auth", () => {
+  const sql = readFileSync("prisma/migrations/20261231090000_better_auth/migration.sql", "utf8");
+
+  it("only adds tables of its own", () => {
+    const touched = [...sql.matchAll(/^(?:ALTER|CREATE) TABLE "(\w+)"/gm)].map((match) => match[1]);
+    expect(new Set(touched).size).toBe(12);
+    expect(touched.filter((name) => !/^(?:Auth|Oauth)[A-Z]/.test(name))).toEqual([]);
+    expect(sql).not.toMatch(/\b(?:DROP|RENAME|TRUNCATE|UPDATE "|DELETE FROM|INSERT)\b/);
   });
 });

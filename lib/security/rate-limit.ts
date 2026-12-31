@@ -33,8 +33,8 @@ const rules = {
   /** New API keys per user, and those made without the browser check. */
   keyDay: [20, "1 d"],
   uncheckedKeyDay: [2, "1 d"],
-  /** Starts of signing in, per network. A school or an office may share one address. */
-  signIn: [30, "10 m"],
+  /** Starts of signing in, per network. A whole school or office may share one address and arrive at once. */
+  signIn: [300, "10 m"],
   /** Apps that introduce themselves, per network. An app in the cloud does so for each of its people. */
   register: [60, "10 m"],
   /** Changes per admin. */

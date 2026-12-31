@@ -15,6 +15,12 @@ export function signInError(code: string | null | undefined): string | null {
   return Object.hasOwn(messages, code) ? messages[code] : OTHER;
 }
 
+/**
+ * The answer of Google was used already: a reload, the back button, or two tabs. Someone
+ * who is signed in by now does not need to read about it.
+ */
+export const usedAlready = (code: string | null): boolean => !!code && /^(?:state_|please_restart|invalid_code$)/.test(code);
+
 /** Why an app could not start connecting. The first one is what an app from before Better Auth runs into. */
 export function appProblem(code: string | null | undefined): { title: string; text: string } {
   if (code === "expired") {

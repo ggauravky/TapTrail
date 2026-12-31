@@ -21,6 +21,11 @@ export function db(): PrismaClient {
       connectionString: env().DATABASE_URL,
       connectionTimeoutMillis: 15_000,
       query_timeout: 15_000,
+      // In a rush, requests wait for a free connection. Twice the default halves that line;
+      // the address is Neon's pooler, which shares its few real connections among thousands.
+      max: 20,
     }),
+    // The default gives up after two seconds. That turned away half of 100 people who signed up at once.
+    transactionOptions: { maxWait: 15_000 },
   }));
 }
