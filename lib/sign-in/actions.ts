@@ -3,26 +3,12 @@
 import { isAPIError } from "better-auth/api";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUserId } from "@/lib/auth";
-import { env } from "@/lib/env";
+import { visitor } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { identity } from "@/lib/identity";
-import { clientNetwork } from "@/lib/security/network";
-import { allowed } from "@/lib/security/rate-limit";
-import { visitorHash } from "@/lib/security/visitor";
 import { appQuery } from "@/lib/sign-in/app-query";
+import { tooManySignIns } from "@/lib/sign-in/limit";
 import { ALLOW_PAGE, HINT_COOKIE, safeNext, signInPath, START } from "@/lib/sign-in/paths";
-
-/** The key lives only in Redis, for ten minutes. Without Redis people can still sign in: Google has limits of its own. */
-async function tooMany(from: Headers): Promise<boolean> {
-  try {
-    const network = visitorHash(env().VISITOR_HASH_SECRET, { scope: "sign-in", day: "", ip: clientNetwork(from), agent: "" });
-    return !(await allowed("signIn", network));
-  } catch (error) {
-    await reportError("Sign-in limit", error);
-    return false;
-  }
-}
 
 /** Goes to Google. Signing up is the same: Better Auth makes an account when there is none yet. For an app, it then goes on to the app's question. */
 export async function startSignIn(data: FormData): Promise<void> {
@@ -32,7 +18,7 @@ export async function startSignIn(data: FormData): Promise<void> {
   const back = app ? `/sign-in?${app}` : signInPath(next);
   const failed = (code: string) => `${back}${back.includes("?") ? "&" : "?"}error=${code}`;
   const from = await headers();
-  if (await tooMany(from)) redirect(failed("too_many"));
+  if (await tooManySignIns(from, "signIn")) redirect(failed("too_many"));
 
   let google: string | undefined;
   try {
@@ -54,9 +40,14 @@ export async function signOut(): Promise<void> {
   redirect("/");
 }
 
+/** Blocked people as well: leaving and deleting the account are what they can still do. */
+async function needPerson(): Promise<void> {
+  if (!(await visitor())) redirect("/sign-in");
+}
+
 /** Ends every session of this account, on this device too. */
 export async function signOutEverywhere(): Promise<void> {
-  await requireUserId();
+  await needPerson();
   await identity().api.revokeSessions({ headers: await headers() });
   await signOut();
 }
@@ -68,7 +59,7 @@ export type DeleteState = { message?: string; signInAgain?: boolean; at?: number
  * in lib/identity.ts) and only then removes the account.
  */
 export async function deleteAccount(): Promise<DeleteState> {
-  await requireUserId();
+  await needPerson();
   try {
     await identity().api.deleteUser({ body: {}, headers: await headers() });
   } catch (error) {

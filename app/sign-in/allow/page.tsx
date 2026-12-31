@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppQuestion } from "@/components/app-question";
 import { inlineLink } from "@/components/text-page";
 import { buttonVariants } from "@/components/ui/button";
 import { Wordmark } from "@/components/wordmark";
-import { currentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { hiddenPage } from "@/lib/pages";
 import { appQuery } from "@/lib/sign-in/app-query";
 import { readAppRequest } from "@/lib/sign-in/app-request";
@@ -34,8 +33,7 @@ async function Question({ searchParams }: { searchParams: Search }) {
   for (const [name, value] of Object.entries(await searchParams)) for (const one of [value ?? []].flat()) params.append(name, one);
   const query = appQuery(params);
   if (!query) return <Problem code={params.get("error")} />;
-  const user = await currentUser();
-  if (!user) redirect(`/sign-in?${query}`);
+  const user = await requireUser(`/sign-in?${query}`);
   const app = await readAppRequest(query);
   return app ? <AppQuestion app={app} query={query} person={user.id} email={user.email} /> : <Problem code="expired" />;
 }

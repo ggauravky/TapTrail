@@ -38,6 +38,10 @@ const rules = {
   uncheckedKeyDay: [2, "1 d"],
   /** Starts of signing in, per network. A whole school or office may share one address and arrive at once. */
   signIn: [300, "10 m"],
+  /** The same for passkeys, counted apart so neither way in can shut the other. */
+  passkey: [300, "10 m"],
+  /** Passkeys added, renamed or removed, per user. */
+  passkeyChange: [30, "1 h"],
   /** Apps that introduce themselves, per network. An app in the cloud does so for each of its people. */
   register: [60, "10 m"],
   /** Changes per admin. */
@@ -88,7 +92,7 @@ export async function usedUp(rule: Rule, key: string): Promise<boolean> {
 
 /** Limits with the user's ID as their key. The others only know a coded network, which is never kept. */
 const perUser = new Set<Rule>([
-  "createMinute", "createDay", "uncheckedMinute", "uncheckedDay", "change", "qr", "imageDay", "export", "mcpDay", "keyDay", "uncheckedKeyDay", "admin",
+  "createMinute", "createDay", "uncheckedMinute", "uncheckedDay", "change", "qr", "imageDay", "export", "mcpDay", "keyDay", "uncheckedKeyDay", "passkeyChange", "admin",
 ]);
 
 /** What is left right now. Asking uses up nothing. */

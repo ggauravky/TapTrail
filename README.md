@@ -52,7 +52,7 @@ All screenshots use sample data.
 | Tailwind CSS 4, Base UI | Interface ([design system](docs/design-system.md)) |
 | Neon Postgres, Prisma 7 | Links and click counts |
 | Upstash Redis | Link cache and rate limits |
-| Better Auth | Accounts, sign-in with Google, and [sign-in for AI apps](docs/assistant-sign-in.md) |
+| Better Auth | Accounts, sign-in with Google or a passkey, and [sign-in for AI apps](docs/assistant-sign-in.md) |
 | Cloudinary | Pictures of image links |
 | Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
 | Sentry | Errors, traces and logs, without personal data |

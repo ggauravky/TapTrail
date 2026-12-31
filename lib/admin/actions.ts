@@ -209,7 +209,7 @@ export async function setUserBlocked(id: string, blocked: boolean): Promise<Repl
   });
 }
 
-/** Ends all sessions. The person signs in again with Google; whoever else was signed in cannot. */
+/** Ends all sessions. Whoever else was signed in could have added a passkey, which closeUserAccess removes. */
 export async function signOutUser(id: string): Promise<Reply> {
   return asAdmin(async (admin) => {
     const person = typeof id === "string" && isUserId(id) ? (await findPeople([id])).get(id) : undefined;
@@ -232,7 +232,7 @@ export async function closeUserAccess(id: string): Promise<Reply> {
       if (closed > 0) await logAction(tx, admin, "user.access", { id, name: person.email });
       return closed;
     });
-    return { ok: true, message: count > 0 ? "Keys and apps turned off. New ones can be made." : "There were no active keys or apps." };
+    return { ok: true, message: count > 0 ? "Keys and apps turned off, passkeys removed. New ones can be made." : "There were no active keys, apps or passkeys." };
   });
 }
 

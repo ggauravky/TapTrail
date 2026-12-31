@@ -185,7 +185,7 @@ export const UserSwitch = ({ id, email, blocked }: { id: string; email: string; 
       label="Block"
       title="Block this user?"
       about={email}
-      text="All their links stop working at once, and they cannot make new ones. Unblocking brings back every link as it was."
+      text="All their links stop working at once, and so do their API keys and connected apps. They can still sign in, but only to delete their account. Unblocking brings back every link as it was."
       run={() => setUserBlocked(id, true)}
     />
   );
@@ -235,17 +235,17 @@ export const SignOutUser = ({ id, email }: { id: string; email: string }) => (
     label="Sign out everywhere"
     title="Sign this person out?"
     about={email}
-    text="All their devices are signed out at once. They can sign in again with Google. Their links go on working."
+    text="All their devices are signed out at once. They can sign in again with Google or a passkey. Their links go on working. If someone else was in the account, turn off keys, apps and passkeys too."
     run={() => signOutUser(id)}
   />
 );
 
 export const CloseUserAccess = ({ id, email }: { id: string; email: string }) => (
   <ConfirmButton
-    label="Turn off keys and apps"
-    title="Turn off all keys and apps?"
+    label="Turn off keys, apps and passkeys"
+    title="Turn off all keys, apps and passkeys?"
     about={email}
-    text="Every API key and connected AI app of this person stops at once, and a key cannot be turned on again. They can make new ones."
+    text="Every API key and connected AI app of this person stops at once, and their passkeys are erased. None of these can be turned on again, but the person can sign in with Google and make new ones."
     run={() => closeUserAccess(id)}
   />
 );

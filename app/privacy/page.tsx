@@ -48,6 +48,12 @@ export default function PrivacyPage() {
           else can finish your sign-in.
         </p>
         <p>
+          You can add passkeys to sign in without Google. Your fingerprint, face or PIN never reaches TapTrail: your device
+          checks it. TapTrail stores the public half of the passkey, its ID, the name you give it, when you added it, how often it
+          was used if your device counts that, which kind of device or password manager holds it, and whether it is synced. While
+          you use a passkey, a cookie connects your browser to that one try for up to 5 minutes. A passkey that you remove is erased.
+        </p>
+        <p>
           TapTrail also stores your account ID, your links and their settings, and the last time you used them. Link
           passwords are stored as salted hashes, which nobody can read back.
         </p>
@@ -139,8 +145,8 @@ export default function PrivacyPage() {
           You can download the clicks of your links as a CSV file and turn a link off at any time.
         </p>
         <p>
-          You can delete your account on the Account page. This erases your name, email address, Google account ID, sessions and
-          app permissions here. Your links stop working, and nobody else can take their names. The links, their click counts
+          You can delete your account on the Account page. This erases your name, email address, Google account ID, passkeys,
+          sessions and app permissions here. Your links stop working, and nobody else can take their names. The links, their click counts
           and the records of your API keys stay stored under an account ID without a name. To have those erased too, or to ask
           a question, open an issue on <a href={`${site.repo}/issues`} className={inlineLink}>GitHub</a>.
           Issues are public, so don’t write your email address there.

@@ -13,6 +13,13 @@ export const saysSignedIn = (cookies: string): boolean => new RegExp(`(?:^|;\\s*
 /** Where people decide whether an AI app may use their links. */
 export const ALLOW_PAGE = "/sign-in/allow";
 
+/** The only page for blocked people. Below /sign-in, because a new top-level address could be somebody's short link. */
+export const CLOSED_PAGE = "/sign-in/blocked";
+
+/** Adding, renaming and removing passkeys, and deleting the account, need a sign-in from the last day. */
+export const FRESH_MS = 86_400_000;
+export const isFresh = (since: Date): boolean => Date.now() - since.getTime() < FRESH_MS;
+
 /** Where people land after signing in, unless they were on their way to a page. */
 export const START = "/dashboard/start";
 

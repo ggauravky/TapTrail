@@ -2,12 +2,12 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { GoogleButton } from "@/components/google-sign-in";
+import { SignInAgain } from "@/components/sign-in-again";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { deleteAccount, type DeleteState, signOut, signOutEverywhere, startSignIn } from "@/lib/sign-in/actions";
+import { deleteAccount, type DeleteState, signOut, signOutEverywhere } from "@/lib/sign-in/actions";
 
 const WORD = "delete";
 
@@ -33,7 +33,7 @@ export function SignOutButtons() {
   );
 }
 
-export function DeleteAccount({ email }: { email: string }) {
+export function DeleteAccount({ email, passkey }: { email: string; passkey: boolean }) {
   const [state, remove] = useActionState<DeleteState>(deleteAccount, {});
   const [typed, setTyped] = useState("");
   return (
@@ -49,13 +49,7 @@ export function DeleteAccount({ email }: { email: string }) {
         }
       >
         {state.signInAgain ? (
-          <form action={startSignIn}>
-            <input type="hidden" name="next" value="/dashboard/account" />
-            <p role="alert" className="mb-4 text-pretty">
-              Your last sign-in was more than a day ago. Sign in again to show that it is you, then delete the account.
-            </p>
-            <GoogleButton label="Sign in again" />
-          </form>
+          <SignInAgain then="delete the account" passkey={passkey} />
         ) : (
           <form action={remove}>
             <Label htmlFor="confirm">Type “{WORD}” to confirm</Label>

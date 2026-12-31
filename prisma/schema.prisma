@@ -376,8 +376,28 @@ model AuthUser {
   oauthrefreshtokens OauthRefreshToken[]
   oauthaccesstokens  OauthAccessToken[]
   oauthconsents      OauthConsent[]
+  passkeys           AuthPasskey[]
 
   @@unique([email])
+}
+
+/// Holds only public keys: the secret half never leaves the person's device.
+model AuthPasskey {
+  id           String    @id
+  name         String?   @db.VarChar(60)
+  publicKey    String
+  userId       String
+  credentialID String    @unique
+  counter      Int
+  deviceType   String
+  backedUp     Boolean
+  transports   String?
+  createdAt    DateTime? @db.Timestamptz(3)
+  /// The kind of password manager or key, the same for everyone who uses it.
+  aaguid       String?
+  authuser     AuthUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 /// One signed-in browser. The address of the visitor is never saved here.

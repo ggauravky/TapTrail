@@ -3,7 +3,7 @@
 Assistants reach TapTrail at `/api/mcp` in two ways:
 
 - **API key.** The app sends a key that starts with `tt_`. The code is in `lib/keys`.
-- **Sign-in (OAuth).** The app sends people to TapTrail. They sign in with Google, read what the app may do and where it
+- **Sign-in (OAuth).** The app sends people to TapTrail. They sign in with Google or a passkey, read what the app may do and where it
   will send them back, and allow it. The app then sends a token.
 
 TapTrail is its own sign-in server, with the MCP plugin of Better Auth. The settings are in `lib/identity.ts`.
