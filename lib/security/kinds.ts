@@ -10,6 +10,8 @@ export const kinds = {
   wrongKey: { name: "Wrong API keys", text: "One network was stopped after many wrong keys or tokens.", level: "attack" },
   signIn: { name: "Too many sign-ins", text: "One network started more than 300 sign-ins in ten minutes.", level: "attack" },
   signInFailed: { name: "Failed sign-ins", text: "Google or TapTrail did not finish a sign-in. Many of them mean that something is broken.", level: "attack" },
+  passkey: { name: "Too many passkey sign-ins", text: "One network started more than 300 sign-ins with a passkey in ten minutes.", level: "attack" },
+  passkeyFailed: { name: "Passkeys refused", text: "A passkey was removed, belongs to another site or did not match.", level: "attack" },
   register: { name: "Too many new apps", text: "One network registered too many AI apps.", level: "attack" },
   badAddress: { name: "Dangerous addresses refused", text: "Someone tried to shorten an address that is listed as harmful or blocked here.", level: "attack" },
   browserCheck: { name: "Browser check not passed", text: "Often only an ad blocker. Such people may make fewer links.", level: "attack" },
@@ -31,8 +33,11 @@ export const kinds = {
   mcpDay: { name: "Assistant links", text: "An account reached 100 links a day through assistants.", level: "busy" },
   keyDay: { name: "New API keys", text: "An account made 20 keys in one day.", level: "busy" },
   uncheckedKeyDay: { name: "Unchecked API keys", text: "Keys without a browser check, over two a day.", level: "busy" },
+  check: { name: "Link checks", text: "An account pressed “Check now” more than 20 times in ten minutes.", level: "busy" },
+  checkSite: { name: "Checks of one site", text: "Everyone together checked one website more than 30 times in ten minutes.", level: "busy" },
+  passkeyChange: { name: "Passkey changes", text: "An account changed its passkeys more than 30 times an hour.", level: "busy" },
   admin: { name: "Admin changes", text: "An admin made more than 30 changes a minute.", level: "busy" },
-} as const satisfies Record<Rule | "flood" | "wrongPassword" | "signInFailed" | "badAddress" | "browserCheck" | "adminPage", { name: string; text: string; level: "attack" | "busy" }>;
+} as const satisfies Record<Rule | "flood" | "wrongPassword" | "signInFailed" | "passkeyFailed" | "badAddress" | "browserCheck" | "adminPage", { name: string; text: string; level: "attack" | "busy" }>;
 
 export type SecurityKind = keyof typeof kinds;
 export const isKind = (text: string): text is SecurityKind => Object.hasOwn(kinds, text);

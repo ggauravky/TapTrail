@@ -3,8 +3,10 @@ import { Suspense } from "react";
 import { DeleteAccount, SignOutButtons } from "@/components/account-actions";
 import { Initial } from "@/components/initial";
 import { PageHead } from "@/components/page-head";
+import { Passkeys } from "@/components/passkeys";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth";
+import { listPasskeys } from "@/lib/sign-in/passkey-list";
 
 export const metadata: Metadata = { title: "Account" };
 
@@ -19,7 +21,8 @@ const Part = ({ title, text, children }: { title: string; text: string; children
 );
 
 async function Details() {
-  const { name, email, joined } = await requireUser();
+  const { id, name, email, joined } = await requireUser();
+  const passkeys = await listPasskeys(id);
   return (
     <div className="divide-y rounded-2xl border bg-card">
       <div className="flex items-center gap-4 p-5 sm:p-6">
@@ -30,14 +33,20 @@ async function Details() {
           <p className="text-sm text-muted-foreground">Joined on {day.format(joined)}</p>
         </div>
       </div>
-      <Part title="Sign out" text="You sign in with Google. Signing out of TapTrail does not sign you out of Google.">
+      <Part
+        title="Passkeys"
+        text="Sign in with your fingerprint, face or screen lock instead of opening Google. The passkey stays on your device or in your password manager. Google goes on working too."
+      >
+        <Passkeys passkeys={passkeys} />
+      </Part>
+      <Part title="Sign out" text="Signing out of TapTrail does not sign you out of Google. Your passkeys stay on your account.">
         <SignOutButtons />
       </Part>
       <Part
         title="Delete account"
         text="Your links and QR codes stop working at once, and the names stay taken, so nobody else can use them. If you sign up again, you start with an empty account."
       >
-        <DeleteAccount email={email} />
+        <DeleteAccount email={email} passkey={passkeys.length > 0} />
       </Part>
     </div>
   );
@@ -51,7 +60,7 @@ export default function AccountPage() {
         fallback={
           <div role="status">
             <span className="sr-only">Loading</span>
-            <Skeleton className="h-[29rem] w-full rounded-2xl" />
+            <Skeleton className="h-[42rem] w-full rounded-2xl" />
           </div>
         }
       >

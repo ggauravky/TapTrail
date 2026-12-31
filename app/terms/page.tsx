@@ -23,7 +23,7 @@ export default function TermsPage() {
 
       <Section title="Your account">
         <p>
-          You sign in with a Google account, so whoever can use that Google account can use your links here. An AI assistant
+          You sign in with a Google account or a passkey, so whoever can use one of these can use your links here. An AI assistant
           that you connect acts for you: you are responsible for the links it makes. You can disconnect it at any time on the
           Assistants page.
         </p>
@@ -62,8 +62,8 @@ export default function TermsPage() {
 
       <Section title="What can happen to links and accounts">
         <p>
-          Admins can turn off a link, block the site it leads to, or block an account. A blocked account cannot make or
-          change links, and its links stop working.
+          Admins can turn off a link, block the site it leads to, or block an account. A blocked account can only be
+          deleted by its owner. Its links, API keys and connected apps stop working.
         </p>
         <p>
           If you think this was a mistake, open an issue on{" "}

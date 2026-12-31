@@ -67,13 +67,17 @@ export async function closeConnection(userId: string, id: string): Promise<void>
   });
 }
 
-/** Ends every API key and app of a person. For an admin, when an account may be in the wrong hands. Nothing is erased. */
+/**
+ * Ends every API key, app and passkey of a person. For an admin, when an account may be in the
+ * wrong hands: whoever was in it could have added a passkey. Only the passkeys are erased.
+ */
 export async function closeAll(tx: Prisma.TransactionClient, userId: string): Promise<number> {
   const now = new Date();
   const { count } = await tx.apiKey.updateMany({ where: { ownerId: userId, revokedAt: null }, data: { revokedAt: now } });
   await tx.oauthRefreshToken.updateMany({ where: { userId, revoked: null }, data: { revoked: now } });
   await tx.oauthConsent.updateMany({ where: { userId }, data: { scopes: [], updatedAt: now } });
-  return count;
+  const passkeys = await tx.authPasskey.deleteMany({ where: { userId } });
+  return count + passkeys.count;
 }
 
 type Row = { keyId: string; blocked: boolean; closed: boolean; lastUsedAt: Date | null };

@@ -2,16 +2,18 @@
 
 import { Check, Copy, Download, MoreHorizontal, Palette, Pencil, Power, QrCode, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { LinkFields } from "@/components/link-fields";
 import { TaggedCopy } from "@/components/tagged-copy";
 import { toast } from "@/components/toaster";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
-import { deleteAndLeave, deleteLinks, setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
+import { deleteAndLeave, setLinkActive, updateLink, type FormState } from "@/lib/links/actions";
+import { deletePhrase, isDeletePhrase } from "@/lib/links/list";
 import { codeNotes, type LinkState } from "@/lib/links/state";
 import { cn } from "cn";
 
@@ -23,6 +25,8 @@ export type LinkItem = {
   /** Set when the link shows a picture on TapTrail instead of leading away. */
   image: { id: string; title: string | null } | null;
   state: LinkState;
+  /** It opens, but the page behind it failed on three days, see lib/checks. */
+  broken: boolean;
   expiresAt: string | null;
   clickLimit: number | null;
   locked: boolean;
@@ -37,14 +41,12 @@ const withoutScheme = (url: string) => url.replace(/^https?:\/\//, "");
 export const leadsTo = ({ destination, image }: Pick<LinkItem, "destination" | "image">) =>
   image ? (image.title ? `Image: ${image.title}` : "Image") : withoutScheme(destination);
 
-function useToggle({ id, state }: LinkItem) {
-  const [pending, start] = useTransition();
-  const toggle = () =>
-    start(async () => {
-      const reply = await answer(setLinkActive(id, state === "off"));
-      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
-    });
-  return [pending, toggle] as const;
+/** What a link does after its switch is used. Shown at once; the server answers with the real state. */
+export function stateAfter(link: LinkItem, on: boolean): LinkState {
+  if (link.state === "blocked") return "blocked";
+  if (!on) return "off";
+  if (link.expiresAt && Date.parse(link.expiresAt) <= Date.now()) return "expired";
+  return link.clickLimit !== null && link.clicks >= link.clickLimit ? "full" : "on";
 }
 
 function QrDialog({ link, ...dialog }: { link: LinkItem; open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -126,6 +128,7 @@ export function DeleteDialog({
   title,
   about,
   many = false,
+  confirm,
   run,
   open,
   onOpenChange,
@@ -133,26 +136,39 @@ export function DeleteDialog({
   title: string;
   about?: string;
   many?: boolean;
-  run: () => Promise<FormState>;
+  /** How many links go at once, when that number has to be typed first. */
+  confirm?: number;
+  /** Without a promise, the caller shows the result itself and the window closes at once. */
+  run: (typed: string) => Promise<FormState> | void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const [pending, start] = useTransition();
-  const remove = () =>
+  const [typed, setTyped] = useState("");
+  const field = useId();
+  const ready = confirm === undefined || isDeletePhrase(typed, confirm);
+  const move = (next: boolean) => {
+    if (!next) setTyped("");
+    onOpenChange(next);
+  };
+  const remove = () => {
+    const work = run(typed);
+    if (!work) return move(false);
     start(async () => {
       let reply: FormState;
       try {
-        reply = await answer(run());
+        reply = await answer(work);
       } catch (redirect) {
         // The link was deleted from its own page, and the list opens now.
         toast("Link deleted.");
         throw redirect;
       }
       if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
-      if (reply.ok) onOpenChange(false);
+      if (reply.ok) move(false);
     });
+  };
   return (
-    <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
+    <Dialog open={open} onOpenChange={(next) => (pending ? undefined : move(next))}>
       <DialogContent title={title} description={about}>
         <ul className="list-disc space-y-1.5 pl-5 text-pretty marker:text-muted-foreground">
           <li>Visitors can no longer open {many ? "them" : "it"}, also through a printed QR code.</li>
@@ -162,14 +178,37 @@ export function DeleteDialog({
         <p className="mt-4 text-pretty text-muted-foreground">
           You cannot undo this. To pause {many ? "them" : "it"} instead, choose “Turn off”. TapTrail keeps a record of deleted links.
         </p>
-        <div className="mt-6 grid grid-cols-2 gap-2">
-          <Button variant="outline" size="lg" disabled={pending} onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button variant="destructive" size="lg" disabled={pending} onClick={remove}>
-            {pending ? "Deleting…" : "Delete"}
-          </Button>
-        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (ready && !pending) remove();
+          }}
+        >
+          {confirm === undefined ? null : (
+            <div className="mt-4">
+              <label htmlFor={field} className="font-semibold">
+                Type “{deletePhrase(confirm)}” to confirm
+              </label>
+              <Input
+                id={field}
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="mt-2 h-12 text-base md:text-base"
+              />
+            </div>
+          )}
+          <div className="mt-6 grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" size="lg" disabled={pending} onClick={() => move(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive" size="lg" disabled={pending || !ready}>
+              {pending ? "Deleting…" : "Delete"}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -177,8 +216,7 @@ export function DeleteDialog({
 
 type Open = "qr" | "edit" | "tagged" | "delete" | null;
 
-/** `leave` is for the page of the link, which is gone after a deletion. */
-function LinkDialogs({ link, open, setOpen, leave }: { link: LinkItem; open: Open; setOpen: (open: Open) => void; leave?: boolean }) {
+function LinkDialogs({ link, open, setOpen, remove }: { link: LinkItem; open: Open; setOpen: (open: Open) => void; remove: () => Promise<FormState> | void }) {
   const close = (next: boolean) => !next && setOpen(null);
   return (
     <>
@@ -199,7 +237,7 @@ function LinkDialogs({ link, open, setOpen, leave }: { link: LinkItem; open: Ope
       <DeleteDialog
         title="Delete this link?"
         about={withoutScheme(link.url)}
-        run={() => (leave ? deleteAndLeave(link.id) : deleteLinks([link.id]))}
+        run={remove}
         open={open === "delete"}
         onOpenChange={close}
       />
@@ -208,9 +246,8 @@ function LinkDialogs({ link, open, setOpen, leave }: { link: LinkItem; open: Ope
 }
 
 /** Copy, QR and a menu, for one row of the list. */
-export function RowActions({ link }: { link: LinkItem }) {
+export function RowActions({ link, onToggle, onDelete }: { link: LinkItem; onToggle: () => void; onDelete: () => void }) {
   const [copied, copy] = useCopy(link.url);
-  const [pending, toggle] = useToggle(link);
   const [open, setOpen] = useState<Open>(null);
 
   return (
@@ -230,7 +267,7 @@ export function RowActions({ link }: { link: LinkItem }) {
       </Button>
       <Menu>
         <MenuTrigger
-          render={<Button variant="ghost" size="icon" disabled={pending} />}
+          render={<Button variant="ghost" size="icon" />}
           title="More"
           aria-label={`More for ${link.code}`}
         >
@@ -247,7 +284,7 @@ export function RowActions({ link }: { link: LinkItem }) {
                 <Pencil aria-hidden="true" />
                 Edit
               </MenuItem>
-              <MenuItem onClick={toggle}>
+              <MenuItem onClick={onToggle}>
                 <Power aria-hidden="true" />
                 {link.state === "off" ? "Turn on" : "Turn off"}
               </MenuItem>
@@ -259,7 +296,7 @@ export function RowActions({ link }: { link: LinkItem }) {
           </MenuItem>
         </MenuContent>
       </Menu>
-      <LinkDialogs link={link} open={open} setOpen={setOpen} />
+      <LinkDialogs link={link} open={open} setOpen={setOpen} remove={onDelete} />
     </div>
   );
 }
@@ -267,7 +304,15 @@ export function RowActions({ link }: { link: LinkItem }) {
 /** The same actions as full buttons, for the link's own page. */
 export function LinkToolbar({ link }: { link: LinkItem }) {
   const [copied, copy] = useCopy(link.url);
-  const [pending, toggle] = useToggle(link);
+  const [state, setState] = useOptimistic(link.state);
+  const [, start] = useTransition();
+  const toggle = () =>
+    start(async () => {
+      const on = state === "off";
+      setState(stateAfter(link, on));
+      const reply = await answer(setLinkActive(link.id, on));
+      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
+    });
   const [open, setOpen] = useState<Open>(null);
 
   return (
@@ -290,9 +335,9 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
             <Pencil aria-hidden="true" />
             Edit
           </Button>
-          <Button variant="outline" disabled={pending} onClick={toggle}>
+          <Button variant="outline" onClick={toggle}>
             <Power aria-hidden="true" />
-            {pending ? "Saving…" : link.state === "off" ? "Turn on" : "Turn off"}
+            {state === "off" ? "Turn on" : "Turn off"}
           </Button>
         </>
       )}
@@ -300,7 +345,7 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
         <Trash2 aria-hidden="true" />
         Delete
       </Button>
-      <LinkDialogs link={link} open={open} setOpen={setOpen} leave />
+      <LinkDialogs link={link} open={open} setOpen={setOpen} remove={() => deleteAndLeave(link.id)} />
     </div>
   );
 }

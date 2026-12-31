@@ -17,7 +17,8 @@ TapTrail is a free URL shortener with QR codes and click analytics. Shorten an a
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
-- **Tags and search** to find links by name, address or tag. Turn off or delete many at once.
+- **Tags and search** over all your links by name, address or tag, 20 per page. The address of the page keeps the search, filters and order. Turn off or delete every match at once: deleting more than one page asks you to type the number.
+- **Broken link check** marks links whose page failed on three different days. Never changes a link, and can be turned off for each one.
 - **CSV export** of one link or all of them, for any period: every click, or totals per day. Without IP addresses or visitor hashes.
 - **Click stats.** Clicks and unique visitors by day, with country, region, device, browser, operating system and referring site. See [What the numbers mean](#what-the-numbers-mean).
 - **Bots left out.** Known bots, chat previews, `HEAD` requests and preloads don't count.
@@ -52,7 +53,7 @@ All screenshots use sample data.
 | Tailwind CSS 4, Base UI | Interface ([design system](docs/design-system.md)) |
 | Neon Postgres, Prisma 7 | Links and click counts |
 | Upstash Redis | Link cache and rate limits |
-| Better Auth | Accounts, sign-in with Google, and [sign-in for AI apps](docs/assistant-sign-in.md) |
+| Better Auth | Accounts, sign-in with Google or a passkey, and [sign-in for AI apps](docs/assistant-sign-in.md) |
 | Cloudinary | Pictures of image links |
 | Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
 | Sentry | Errors, traces and logs, without personal data |
@@ -179,6 +180,14 @@ Every night at about 01:30 UTC, Vercel calls `/api/cron/daily`. It works on fini
 3. It erases the network codes that step 2 needs before they are 7 days old. Clicks stay.
 
 To turn it on, add `CRON_SECRET` in Vercel for Production and deploy again. Without it, every call gets a `401`, nothing is checked, and no network codes are saved. To run it by hand, open the project's Cron Jobs settings in Vercel and press Run.
+
+### Broken link check
+
+Every night at about 03:30 UTC, Vercel calls `/api/cron/links` with the same secret. It opens the pages behind up to 200 links and saves what it found in the table `LinkCheck`. That covers about 1,400 links a week. A link counts as broken after failed checks on three days. Links are never changed.
+
+- [address.ts](lib/checks/address.ts) and [visit.ts](lib/checks/visit.ts): which addresses our server may open, and how. See also [security.md](docs/security.md#visits-to-other-websites).
+- [store.ts](lib/checks/store.ts): whose turn it is, and the rule of three days.
+- [run.ts](lib/checks/run.ts): the size of a batch and the time limit. Vercel's free plan allows one run a day for each job, and 300 seconds.
 
 ## Admin panel
 

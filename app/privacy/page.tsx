@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { inlineLink, Section, TextPage } from "@/components/text-page";
+import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
+import { SESSION_DAYS } from "@/lib/sign-in/paths";
 import { pageMetadata, pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
@@ -48,6 +49,12 @@ export default function PrivacyPage() {
           else can finish your sign-in.
         </p>
         <p>
+          You can add passkeys to sign in without Google. Your fingerprint, face or PIN never reaches TapTrail: your device
+          checks it. TapTrail stores the public half of the passkey, its ID, the name you give it, when you added it, how often it
+          was used if your device counts that, which kind of device or password manager holds it, and whether it is synced. While
+          you use a passkey, a cookie connects your browser to that one try for up to 5 minutes. A passkey that you remove is erased.
+        </p>
+        <p>
           TapTrail also stores your account ID, your links and their settings, and the last time you used them. Link
           passwords are stored as salted hashes, which nobody can read back.
         </p>
@@ -63,6 +70,11 @@ export default function PrivacyPage() {
           It also asks Google Safe Browsing if the new address is known to be dangerous. TapTrail turns the address into
           codes and sends Google only the first few characters of each, which many addresses share. Google does not get
           the address, your name, your email address or your IP address.
+        </p>
+        <p>
+          TapTrail opens the pages behind your links now and then to see if they still exist. The site then gets a request
+          for that address from TapTrail&apos;s server, with nothing about you or your visitors. TapTrail keeps the last
+          result and its time with the link. You can turn this off for each link.
         </p>
       </Section>
 
@@ -134,13 +146,37 @@ export default function PrivacyPage() {
         <p>These companies process data for TapTrail and may keep their own technical logs. TapTrail shows no ads and sells no data.</p>
       </Section>
 
+      <Section title="Cookies and browser storage">
+        <p>
+          TapTrail needs each of these to work, so there is nothing to accept or decline. None are for ads or follow you to
+          other sites. If you only read the public pages, you get no cookie.
+        </p>
+        <Table
+          caption="What TapTrail saves in your browser"
+          head={["What for", "When", "How long"]}
+          rows={[
+            ["Your session", "When you sign in", `${SESSION_DAYS} days`],
+            ["That someone is signed in, for the right buttons", "When you sign in", `${SESSION_DAYS} days`],
+            ["Protecting the way to Google and back", "When you continue with Google", "Up to 10 minutes"],
+            ["One try with a passkey", "When you use or add a passkey", "Up to 5 minutes"],
+            ["Showing a locked picture", "When you pass its check", "5 minutes"],
+            ["Light or dark", "When you choose one", "Until you clear it"],
+            ["That you closed the cookie note", "When you press “Got it”", "Until you clear it"],
+          ]}
+        />
+        <p>
+          The last two are kept in your browser’s storage and are not sent to TapTrail. Signing out removes the first two.
+          Google and the browser check by Cloudflare can set cookies of their own on their own addresses.
+        </p>
+      </Section>
+
       <Section title="Your choices">
         <p>
           You can download the clicks of your links as a CSV file and turn a link off at any time.
         </p>
         <p>
-          You can delete your account on the Account page. This erases your name, email address, Google account ID, sessions and
-          app permissions here. Your links stop working, and nobody else can take their names. The links, their click counts
+          You can delete your account on the Account page. This erases your name, email address, Google account ID, passkeys,
+          sessions and app permissions here. Your links stop working, and nobody else can take their names. The links, their click counts
           and the records of your API keys stay stored under an account ID without a name. To have those erased too, or to ask
           a question, open an issue on <a href={`${site.repo}/issues`} className={inlineLink}>GitHub</a>.
           Issues are public, so don’t write your email address there.

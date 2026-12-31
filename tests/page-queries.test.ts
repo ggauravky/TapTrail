@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { everything } from "@/lib/links/list";
 
 /**
  * Next.js also renders pages ahead of a visit, and io() never answers then. A
@@ -38,7 +39,10 @@ const health = await import("@/lib/admin/health");
 const queries: Record<string, () => Promise<unknown>> = {
   listKeys: () => keys.listKeys(OWNER),
   listConnections: () => keys.listConnections(OWNER),
-  linkItems: () => links.linkItems(OWNER),
+  newestLinks: () => links.newestLinks(OWNER, 6),
+  countLinks: () => links.countLinks(OWNER),
+  countBroken: () => links.countBroken(OWNER),
+  linksPage: () => links.linksPage(OWNER, everything),
   getOwnLink: () => links.getOwnLink(OWNER, ID),
   listPosters: () => posters.listPosters(OWNER, 30, ID),
   getPoster: () => posters.getPoster(OWNER, ID),
@@ -85,6 +89,8 @@ describe("queries of pages", () => {
   it("checks every query, so a new one has to be added here", () => {
     // These work on data that is already loaded.
     const plain = ["isLinkId", "toItem"];
+    // Only server actions call these, after a press.
+    plain.push("matchingIds", "matchingCodes");
     const all = [keys, links, posters, qr, stats, admin, overview, health, assistants].flatMap((module) =>
       Object.entries(module).flatMap(([name, value]) => (typeof value === "function" ? [name] : [])),
     );

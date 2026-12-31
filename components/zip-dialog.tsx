@@ -2,7 +2,6 @@
 
 import { Download } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { LinkItem } from "@/components/link-actions";
 import { saveFile } from "@/components/studio-parts";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
@@ -21,8 +20,10 @@ import { uniqueNames, zip, type ZipFile } from "@/lib/zip";
 type Look = { name: string; design: Design; logoId: string | null };
 const PIXELS = 1024;
 
+export type CodeLink = { code: string; url: string };
+
 /** One QR code per chosen link, all in one file. Every code is read back before it goes in. */
-export default function ZipDialog({ links, open, onClose }: { links: LinkItem[]; open: boolean; onClose: () => void }) {
+export default function ZipDialog({ links, open, onClose }: { links: CodeLink[]; open: boolean; onClose: () => void }) {
   const [saved, setSaved] = useState<Look[]>([]);
   const [look, setLook] = useState("0");
   const [format, setFormat] = useState<"png" | "svg">("png");

@@ -28,27 +28,22 @@ export const PostFacts = ({ post, className }: { post: Post; className?: string 
   </div>
 );
 
-/** The whole card can be clicked, but only the title is the link, so it is read out once. */
-export const PostCard = ({ post, wide = false, heading: Heading = "h2" }: { post: Post; wide?: boolean; heading?: "h2" | "h3" }) => (
-  <article
-    className={cn(
-      "group relative overflow-hidden rounded-2xl border bg-card shadow-card transition-shadow duration-200 hover:shadow-lift",
-      wide && "md:col-span-2 md:grid md:grid-cols-[1.25fr_1fr] md:items-center",
-    )}
-  >
-    <Cover cover={post.cover} className={cn("border-b", wide && "md:border-r md:border-b-0")} />
-    <div className={cn("p-5 sm:p-7", wide && "md:p-9")}>
+/** One post in a list. The whole row can be clicked, but only the title is the link, so it is read out once. */
+export const PostRow = ({ post, heading: Heading = "h2" }: { post: Post; heading?: "h2" | "h3" }) => (
+  <article className="group relative grid gap-x-10 gap-y-5 py-8 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:py-10">
+    <div>
       <PostFacts post={post} />
-      <Heading className={cn("mt-3 text-2xl leading-snug font-semibold tracking-tight text-balance", wide && "md:text-3xl md:leading-tight")}>
+      <Heading className="mt-2 text-2xl leading-snug font-semibold tracking-tight text-balance">
         <Link
           href={postPath(post)}
           prefetch={false}
-          className="underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-3 focus-visible:after:ring-ring/60 focus-visible:after:ring-inset"
+          className="underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/60"
         >
           {post.title}
         </Link>
       </Heading>
-      <p className="mt-2 text-pretty text-muted-foreground">{post.description}</p>
+      <p className="mt-2 max-w-[60ch] text-pretty text-muted-foreground">{post.description}</p>
     </div>
+    <Cover cover={post.cover} className="hidden rounded-xl border sm:block" />
   </article>
 );

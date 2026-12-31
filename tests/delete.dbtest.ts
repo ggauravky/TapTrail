@@ -46,7 +46,7 @@ import { env } from "@/lib/env";
 import { createLink, deleteAndLeave, deleteLinks, setLinkActive, turnOffLinks, updateLink } from "@/lib/links/actions";
 import { writeCache } from "@/lib/links/cache";
 import { randomCode } from "@/lib/links/code";
-import { linkItems } from "@/lib/links/queries";
+import { newestLinks } from "@/lib/links/queries";
 import { sendReport } from "@/lib/reports/actions";
 import { hashPassword } from "@/lib/security/password";
 import { getAllStats, getStats, getTopLinks } from "@/lib/stats/queries";
@@ -181,7 +181,7 @@ describe("deleting your own links", () => {
     expect((await getTopLinks(OWNER, 7)).map((link) => link.label)).toContain(gone.code);
 
     await expect(deleteAndLeave(gone.id)).rejects.toThrow("redirect /dashboard/links");
-    expect((await linkItems(OWNER)).map((link) => link.id)).not.toContain(gone.id);
+    expect((await newestLinks(OWNER, 500)).map((link) => link.id)).not.toContain(gone.id);
     const after = await getAllStats(OWNER, 7);
     expect(before.clicks - after.clicks).toBe(2);
     expect(before.devices[0].clicks - after.devices[0].clicks).toBe(2);

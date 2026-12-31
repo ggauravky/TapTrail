@@ -1,9 +1,6 @@
 import "server-only";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
-/** Longest list that one request may change. As long as the list an owner sees. */
-export const BULK_LIMIT = 500;
-
 /**
  * Marks links as deleted and returns their names. The rows stay, so a name is
  * never given out again. The link is also turned off with the same time stamp:
@@ -25,6 +22,17 @@ export async function markDeleted(
       "updatedAt" = ${at}::timestamptz
     WHERE "id" = ANY(${ids}::uuid[]) AND "deletedAt" IS NULL
       AND (${ownerId}::text IS NULL OR "ownerId" = ${ownerId}::text)
+    RETURNING "code"`;
+  return rows.map((row) => row.code);
+}
+
+/** Turns off the links that work, and returns their names. */
+export async function markOff(tx: Prisma.TransactionClient, ids: string[], ownerId: string): Promise<string[]> {
+  const at = new Date();
+  const rows = await tx.$queryRaw<{ code: string }[]>`
+    UPDATE "Link" SET "disabledAt" = ${at}::timestamptz, "updatedAt" = ${at}::timestamptz
+    WHERE "id" = ANY(${ids}::uuid[]) AND "ownerId" = ${ownerId}::text
+      AND "deletedAt" IS NULL AND "blockedAt" IS NULL AND "disabledAt" IS NULL
     RETURNING "code"`;
   return rows.map((row) => row.code);
 }

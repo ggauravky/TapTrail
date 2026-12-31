@@ -127,7 +127,7 @@ export const Badge = ({ children, alert = false }: { children: React.ReactNode; 
 
 export const rowList = cn(panel, "divide-y overflow-hidden");
 export const textLink =
-  "rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
+  "rounded-sm py-0.5 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
 
 const stateNames = {
   deleted: "Deleted",

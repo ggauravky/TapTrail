@@ -185,7 +185,7 @@ function ServicePanel({
 
 async function Health() {
   await requireAdmin();
-  const { postgres, redis, signIn, images, errors } = await getHealth();
+  const { postgres, redis, signIn, images, errors, checks } = await getHealth();
   return (
     <section aria-labelledby="health" className="space-y-3">
       <h2 id="health" className="text-2xl font-semibold tracking-tight">Health</h2>
@@ -206,6 +206,19 @@ async function Health() {
         The database size covers this database only. Computing time, Redis commands and Vercel usage are not
         available to the app: see the Neon, Upstash and Vercel dashboards.
       </p>
+      <div className={cn(panel, "p-4 sm:p-5")}>
+        <h3 className="text-lg font-semibold">Broken link check</h3>
+        {checks === null ? (
+          <p className="mt-2 text-muted-foreground">Not available while the database does not answer.</p>
+        ) : checks.last === null ? (
+          <p className="mt-2 text-muted-foreground">It has not run yet. It runs once a night.</p>
+        ) : (
+          <p className="mt-2 text-muted-foreground tabular-nums">
+            {number.format(checks.checked)} {checks.checked === 1 ? "link" : "links"} checked in 7 days, {number.format(checks.broken)} broken now.
+            Last check <LocalTime iso={checks.last.toISOString()} />
+          </p>
+        )}
+      </div>
       <div className={cn(panel, "p-4 sm:p-5")}>
         <h3 className="text-lg font-semibold">Recent errors</h3>
         {errors === null ? (

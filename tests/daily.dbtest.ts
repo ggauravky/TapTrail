@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const background = vi.hoisted((): Promise<unknown>[] => []);
 const reports = vi.hoisted((): { where: string; error: unknown }[] => []);
+const only = vi.hoisted(() => ({ link: "" }));
 
 vi.hoisted(() => void (process.env.CRON_SECRET = "only-for-tests-".repeat(3)));
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void background.push(task()) }));
@@ -15,6 +16,13 @@ vi.mock("@/lib/security/rate-limit", () => ({
   usedUp: async () => false,
   forget: async () => {},
 }));
+
+/** Other test files leave wrong counts in the same database. With `only.link` set, the job sees just that link. */
+vi.mock("@/lib/clicks/daily", async (load) => {
+  const real = await load<typeof import("@/lib/clicks/daily")>();
+  const findMismatches = async (now: Date) => (await real.findMismatches(now)).filter(({ linkId }) => !only.link || linkId === only.link);
+  return { ...real, findMismatches };
+});
 
 import { GET as open, POST as submit } from "@/app/[code]/route";
 import { GET as daily } from "@/app/api/cron/daily/route";
@@ -248,10 +256,12 @@ describe("the nightly address", () => {
   it("reports a mistake with link and numbers only", async () => {
     const { id } = await make({ totalClicks: 3 });
     reports.length = 0;
+    only.link = id;
     const reply = await call(`Bearer ${process.env.CRON_SECRET}`);
+    only.link = "";
     await db().link.delete({ where: { id } });
     expect(reply.status).toBe(200);
-    expect(await reply.json()).toMatchObject({ mismatches: expect.any(Number) });
+    expect(await reply.json()).toMatchObject({ mismatches: 1 });
     const error = reports.find((report) => report.where === "Daily check")?.error as Error;
     expect(error.name).toBe("ClickCountMismatch");
     expect(error.message).toContain(`link ${id}, all days, total: counted 0, stored 3`);

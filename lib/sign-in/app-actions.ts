@@ -2,9 +2,8 @@
 
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { z } from "zod";
-import { currentUserId } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { reportError } from "@/lib/errors";
 import { identity } from "@/lib/identity";
 import { openConnection } from "@/lib/keys/connection";
@@ -28,8 +27,7 @@ export async function answerApp(_: AnswerState, data: FormData): Promise<AnswerS
   const found = answers.safeParse(Object.fromEntries(data));
   if (!found.success) return failed("failed");
   const { query, person, answer } = found.data;
-  const userId = await currentUserId();
-  if (!userId) redirect(`/sign-in?${query}`);
+  const { id: userId } = await requireUser(`/sign-in?${query}`);
   // Signed in with another account in a second tab: the page still shows the first one.
   if (userId !== person) return failed("other-account");
   try {

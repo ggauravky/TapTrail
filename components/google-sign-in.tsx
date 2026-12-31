@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useFormStatus } from "react-dom";
 import { GoogleMark } from "@/components/google-mark";
+import { PasskeyButton } from "@/components/passkey-sign-in";
 import { Button } from "@/components/ui/button";
 import { startSignIn } from "@/lib/sign-in/actions";
 import { appQuery } from "@/lib/sign-in/app-query";
@@ -34,22 +35,29 @@ export function GoogleButton({ label = "Continue with Google", className }: { la
   );
 }
 
-export function GoogleSignInForm({ next, app, error }: { next?: string | null; app?: string | null; error?: string | null }) {
+export function GoogleSignInForm({ next, app, error, passkey, ready = true }: { next?: string | null; app?: string | null; error?: string | null; passkey?: boolean; ready?: boolean }) {
   return (
-    <form action={startSignIn} className="mt-8">
-      {error ? (
-        <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-left text-sm text-pretty">
-          {error}
-        </p>
+    <div className="mt-8">
+      <form action={startSignIn}>
+        {error ? (
+          <p role="alert" className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-left text-sm text-pretty">
+            {error}
+          </p>
+        ) : null}
+        {next ? <input type="hidden" name="next" value={next} /> : null}
+        {app ? <input type="hidden" name="app" value={app} /> : null}
+        <GoogleButton className="h-12 w-full text-base sm:h-12" />
+      </form>
+      {passkey ? (
+        <div className="mt-3">
+          <PasskeyButton next={next} app={app} ready={ready} className="h-12 w-full text-base sm:h-12" />
+        </div>
       ) : null}
-      {next ? <input type="hidden" name="next" value={next} /> : null}
-      {app ? <input type="hidden" name="app" value={app} /> : null}
-      <GoogleButton className="h-12 w-full text-base sm:h-12" />
-    </form>
+    </div>
   );
 }
 
-export function GoogleSignIn() {
+export function GoogleSignIn({ passkey }: { passkey?: boolean }) {
   const search = useSearchParams();
-  return <GoogleSignInForm next={search.get("next")} app={appQuery(new URLSearchParams(search))} error={signInError(search.get("error"))} />;
+  return <GoogleSignInForm passkey={passkey} next={search.get("next")} app={appQuery(new URLSearchParams(search))} error={signInError(search.get("error"))} />;
 }

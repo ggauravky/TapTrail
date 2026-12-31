@@ -2,6 +2,7 @@ import "server-only";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
+import { getAuthenticatorName, passkey } from "@better-auth/passkey";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { generateId } from "better-auth";
 import { APIError, isAPIError } from "better-auth/api";
@@ -10,7 +11,7 @@ import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { z } from "zod";
 import { stopAccount } from "@/lib/accounts/delete";
-import { appUrl } from "@/lib/app-url";
+import { appUrl, siteUrl } from "@/lib/app-url";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { resourceUrl } from "@/lib/mcp/oauth";
@@ -21,7 +22,7 @@ import { signUpOnce } from "@/lib/sign-in/once";
 import { ALLOW_PAGE, COOKIE_PREFIX, SESSION_DAYS } from "@/lib/sign-in/paths";
 
 /**
- * Signing in, with Google only, and letting AI apps in. Better Auth does all of it:
+ * Signing in, with Google or a passkey, and letting AI apps in. Only Google can make an account. Better Auth does all of it:
  * the way to Google and back, the session and its cookie, and the tokens of apps.
  * Only the addresses with a file under app/api/auth are open. Asked for on first use, so a build needs no
  * secrets, and separate from lib/env.ts, so short links work without these.
@@ -36,11 +37,17 @@ const settings = z.object({
 /** Google's tokens could read more about a person later. We never need them again. */
 const withoutTokens = { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
 
+async function isClosed(id: string): Promise<boolean> {
+  const row = await db().user.findUnique({ where: { id }, select: { blockedAt: true, deletedAt: true } });
+  return Boolean(row?.blockedAt ?? row?.deletedAt);
+}
+
 function create() {
   const found = settings.safeParse(process.env);
   if (!found.success) {
     throw new Error(`Missing or invalid environment variables: ${found.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
   }
+  const site = siteUrl();
   const { BETTER_AUTH_SECRET: secret, GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } = found.data;
   return betterAuth({
     appName: "TapTrail",
@@ -129,9 +136,25 @@ function create() {
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: "infer",
         // Per server. Apps in the cloud renew the tokens of many people from one address.
+        // A blocked person's app gets no new token. The old one is refused in lib/mcp/gate.ts.
+        customAccessTokenClaims: async ({ user }) => {
+          if (user && (await isClosed(user.id))) throw new APIError("FORBIDDEN", { error: "access_denied", error_description: "TapTrail blocked this account." });
+          return {};
+        },
         rateLimit: { token: { window: 60, max: 300 }, authorize: { window: 60, max: 60 }, register: { window: 60, max: 30 }, revoke: { window: 60, max: 60 } },
       }),
       cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+      passkey({
+        rpName: "TapTrail",
+        // A passkey belongs to this host for good. On another domain people sign in with Google and add a new one.
+        rpID: site.hostname,
+        origin: site.origin,
+        // Found without typing an email address, and only after a fingerprint, a face or a PIN.
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        registration: { afterVerification: ({ verification }) => ({ name: getAuthenticatorName(verification.registrationInfo?.aaguid) ?? "Passkey" }) },
+        advanced: { webAuthnChallengeCookie: "passkey" },
+        schema: { passkey: { modelName: "authPasskey" } },
+      }),
       // Has to be the last one.
       nextCookies(),
     ],

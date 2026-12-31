@@ -31,6 +31,22 @@ export const pages = {
     description: "Guides for TapTrail: connect your AI assistant, change printed QR codes, set passwords and end dates, and understand your click counts.",
     changed: "2026-12-31",
   },
+  start: {
+    path: "/docs/getting-started",
+    kind: "guide",
+    title: "Make your first short link",
+    label: "Getting started",
+    description: "Sign up with Google, make a short link with a name of your own, share it or print its QR code, and see your first clicks. Four steps.",
+    changed: "2026-12-31",
+  },
+  passkeys: {
+    path: "/docs/passkeys",
+    kind: "guide",
+    title: "Sign in to TapTrail with a passkey",
+    label: "Passkeys",
+    description: "Add a passkey to your TapTrail account and sign in with your fingerprint, face or screen lock. How to add, name and remove one, and what is stored.",
+    changed: "2026-12-31",
+  },
   mcp: {
     path: "/docs/mcp",
     kind: "guide",
@@ -150,6 +166,14 @@ export const pages = {
     label: "Passwords and end dates",
     description: "Give a short link a password, an end date or a click limit for free. What visitors see, and what a link password does not protect.",
     changed: "2026-12-28",
+  },
+  broken: {
+    path: "/docs/broken-link-check",
+    kind: "guide",
+    title: "Find broken links before your visitors do",
+    label: "Broken link check",
+    description: "TapTrail looks at the pages behind your short links and marks a link as broken after failed checks on three days. How it decides, and how to turn it off.",
+    changed: "2026-12-31",
   },
   clicks: {
     path: "/docs/how-clicks-are-counted",

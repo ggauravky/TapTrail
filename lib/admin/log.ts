@@ -11,7 +11,7 @@ export const actionNames = {
   "user.block": "Blocked user",
   "user.unblock": "Unblocked user",
   "user.signout": "Signed out everywhere",
-  "user.access": "Turned off keys and apps of",
+  "user.access": "Turned off keys, apps and passkeys of",
   "pause.on": "Paused",
   "pause.off": "Reopened",
   "domain.block": "Blocked domain",
