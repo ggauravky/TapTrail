@@ -11,7 +11,7 @@ export type CachedPage = { page: PublicPage } | { moved: string } | { missing: t
 const TTL_SECONDS = 600;
 const MISSING_TTL_SECONDS = 60;
 /** The number changes with the shape of an entry, so old ones are never misread. */
-const key = (shape: string) => redisKey(`bio2:${shape}`);
+const key = (shape: string) => redisKey(`bio3:${shape}`);
 
 export const readPage = (shape: string) => redis().get<CachedPage>(key(shape));
 

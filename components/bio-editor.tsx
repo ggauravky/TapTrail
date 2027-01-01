@@ -10,7 +10,8 @@ import { CardForm, TextArea } from "@/components/bio-card-form";
 import { DesignPanel } from "@/components/bio-design-panel";
 import { Guide } from "@/components/bio-guide";
 import { RenameDialog } from "@/components/bio-name";
-import { factsOf, newId, Preview, type Links } from "@/components/bio-parts";
+import { FocusField } from "@/components/bio-focus";
+import { factsOf, newId, Options, Preview, type Links } from "@/components/bio-parts";
 import { PictureField } from "@/components/bio-photo";
 import { Field } from "@/components/field";
 import { panel } from "@/components/panel";
@@ -24,7 +25,7 @@ import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
 import { publicDesign, takeOffline } from "@/lib/bio/actions";
 import { duplicated, firstTitle } from "@/lib/bio/cards";
-import { CARDS_MAX, kindNames, linkItems, type Card, type CardKind, type Theme } from "@/lib/bio/design";
+import { CARDS_MAX, coverLooks, isTop, kindNames, linkItems, MIDDLE, type Card, type CardKind, type Theme } from "@/lib/bio/design";
 import { ABOUT_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
 import { moved } from "@/lib/bio/order";
 import { bioPath } from "@/lib/bio/paths";
@@ -32,15 +33,16 @@ import type { Choice, EditorPage } from "@/lib/bio/queries";
 import { BIO_STYLE, themeCss } from "@/lib/bio/view";
 import { cn } from "cn";
 
+const NONE = new Set<string>();
 type Tab = "cards" | "design" | "profile";
 type LinkKind = "link" | "featured" | "social";
 const addable: { kind: CardKind; icon: typeof Link2; text: string }[] = [
   { kind: "link", icon: Link2, text: "One of yours, or a new address" },
-  { kind: "social", icon: Share2, text: "Instagram, GitHub and others, with their logo" },
+  { kind: "social", icon: Share2, text: "Instagram, GitHub and others, as an icon under your name" },
   { kind: "featured", icon: Star, text: "The one that matters most, in your main colour" },
   { kind: "heading", icon: Heading, text: "A title above a group of cards" },
   { kind: "text", icon: Text, text: "A few lines of your own" },
-  { kind: "image", icon: ImageIcon, text: "A photo or drawing" },
+  { kind: "image", icon: ImageIcon, text: "As large as you like, with a link if you want" },
 ];
 
 const wide = "(min-width: 64rem)";
@@ -68,7 +70,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   const [chosen, setChosen] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ card: string | null; message: string } | null>(null);
   const [sheet, setSheet] = useState<"add" | "card" | "design" | "profile" | null>(null);
-  const [adding, setAdding] = useState<LinkKind | null>(null);
+  const [adding, setAdding] = useState<LinkKind | "picture" | null>(null);
   const [asking, setAsking] = useState<"rename" | "qr" | "offline" | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [night, setNight] = useState<boolean | null>(null);
@@ -82,7 +84,9 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   const [copied, copy] = useCopy(url, "Address");
 
   const card = design.cards.find(({ id }) => id === chosen) ?? null;
-  const place = card ? design.cards.indexOf(card) : -1;
+  // Icons and cards are two lists for the person who moves them.
+  const mates = card ? design.cards.filter((one) => isTop(one) === isTop(card)) : [];
+  const place = card ? mates.indexOf(card) : -1;
   const shown = trying ? { ...design, theme: trying } : design;
 
   const choose = (id: string | null) => {
@@ -98,7 +102,8 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   const move = (from: number, to: number) => {
     if (!(to in design.cards)) return;
     setCards((cards) => moved(cards, from, to));
-    setSaid(`${cardName(design.cards[from])} is now at place ${to + 1} of ${design.cards.length}.`);
+    const same = design.cards.filter((one) => isTop(one) === isTop(design.cards[from]));
+    setSaid(`${cardName(design.cards[from])} is now at place ${same.indexOf(design.cards[to]) + 1} of ${same.length}.`);
   };
   const hasRoom = () => {
     if (design.cards.length < CARDS_MAX) return true;
@@ -116,18 +121,32 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
     }
     const base = { id: newId(), hidden: false };
     const next: Card =
-      kind === "heading" ? { ...base, kind, size: "wide", title: "" } : kind === "text" ? { ...base, kind, size: "wide", text: "" } : { ...base, kind, size: "wide", image: null, alt: "", linkId: null };
+      kind === "heading" ? { ...base, kind, size: "wide", title: "" } : kind === "text" ? { ...base, kind, size: "wide", text: "" } : { ...base, kind, size: "wide", image: null, alt: "", caption: "", linkId: null, words: "over", shape: "original", ratio: null, ...MIDDLE };
     insert(next);
     choose(next.id);
     show(next.id);
   };
-  const addLink = (link: Choice, kind: LinkKind) => {
-    if (!hasRoom()) return;
-    if (linkItems(design).length >= ITEMS_MAX && !linkItems(design).some(({ linkId }) => linkId === link.id)) return toast(`A page holds up to ${ITEMS_MAX} different links.`, "error");
+  /** Keeps what the page needs to know about a link. Null when it holds too many already. */
+  const learn = (link: Choice) => {
+    const items = linkItems(design);
+    if (items.length >= ITEMS_MAX && !items.some(({ linkId }) => linkId === link.id)) {
+      toast(`A page holds up to ${ITEMS_MAX} different links.`, "error");
+      return null;
+    }
     const known = { ...link, clicks: links[link.id]?.clicks ?? 0 };
     setLinks((now) => ({ ...now, [link.id]: known }));
+    return known;
+  };
+  const closePicker = () => {
+    setAdding(null);
+    if (adding === "picture" && !isWide) setSheet("card");
+  };
+  const addLink = (link: Choice, kind: LinkKind) => {
+    if (!hasRoom()) return;
+    const known = learn(link);
+    if (!known) return;
     const base = { id: newId(), hidden: false, linkId: link.id, title: firstTitle({ ...factsOf(known, false), title: link.image?.title }), icon: null, image: null };
-    insert(kind === "social" ? { ...base, kind, size: "small" } : { ...base, kind, size: "wide", note: "" });
+    insert(kind === "social" ? { ...base, kind, size: "small", top: true } : { ...base, kind, size: "wide", note: "" });
     toast(`${kindNames[kind]} added`);
   };
   const remove = (id: string) => {
@@ -256,14 +275,19 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
       card={card}
       links={links}
       place={place}
-      count={design.cards.length}
+      count={mates.length}
       images={images}
       problem={problem?.card === card.id ? problem.message : null}
       onChange={edit}
       onPause={pause}
-      onMove={(by) => move(place, place + by)}
+      onMove={(by) => move(design.cards.indexOf(card), design.cards.indexOf(mates[place + by]))}
       onDuplicate={() => twin(card.id)}
       onRemove={() => remove(card.id)}
+      onPickLink={() => {
+        // One window at a time on a phone. closePicker() brings this one back.
+        setSheet(null);
+        setAdding("picture");
+      }}
     />
   ) : null;
   const addList = (
@@ -294,6 +318,27 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   const profile = (
     <div className="space-y-5">
       {images ? <PictureField label="Photo" use="photo" picture={design.photo} onChange={(photo) => change((now) => ({ ...now, photo }))} /> : null}
+      {images ? (
+        <PictureField
+          label="Cover (optional)"
+          hint="A wide picture works best."
+          use="card"
+          picture={design.cover?.image ?? null}
+          onChange={(image) => change((now) => ({ ...now, cover: image ? { look: now.cover?.look ?? "above", image, ...MIDDLE } : null }))}
+        />
+      ) : null}
+      {design.cover ? (
+        <>
+          <Options label="Place of the cover" options={coverLooks} value={design.cover.look} onChange={(look) => change((now) => ({ ...now, cover: now.cover && { ...now.cover, look } }))} />
+          <FocusField
+            picture={design.cover.image}
+            x={design.cover.x}
+            y={design.cover.y}
+            onPause={pause}
+            onChange={(focus) => change((now) => ({ ...now, cover: now.cover && { ...now.cover, ...focus } }), "cover")}
+          />
+        </>
+      ) : null}
       <Field
         name="page-title"
         label="Your name (optional)"
@@ -399,9 +444,13 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
       onChoose={(id) => choose(id === chosen && isWide ? null : id)}
       onProfile={() => (isWide ? setTab("profile") : setSheet("profile"))}
       onMove={move}
-      onSize={(id, size) => setCards((cards) => (cards.some((one) => one.id === id && one.size !== size) ? cards.map((one) => (one.id === id ? { ...one, size } : one)) : cards), `${id} size`)}
+      onSize={(id, pulled) => setCards((cards) => {
+        // The height of a picture comes from its shape, so pulling only makes it wide or narrow.
+        const size = pulled === "large" && cards.some((one) => one.id === id && one.kind === "image") ? "wide" : pulled;
+        return cards.some((one) => one.id === id && one.size !== size) ? cards.map((one) => (one.id === id ? { ...one, size } : one)) : cards;
+      }, `${id} size`)}
       onPause={pause}
-      className={cn("mine", isWide ? "min-h-[calc(100dvh-12rem)] rounded-2xl border" : "min-h-full pb-24")}
+      className={cn("mine", isWide ? "min-h-[calc(100dvh-12rem)] rounded-2xl border [&_.back]:rounded-t-[0.95rem]! [&_.behind]:rounded-t-[0.95rem]!" : "min-h-full pb-24")}
     >
       <button
         type="button"
@@ -421,14 +470,19 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   const dialogs = (
     <>
       <AddLinkDialog
-        title={adding === "social" ? "Add a profile" : adding === "featured" ? "Add a featured link" : "Add a link"}
+        title={adding === "picture" ? "Choose a link for the picture" : adding === "social" ? "Add a profile" : adding === "featured" ? "Add a featured link" : "Add a link"}
         text={adding === "social" ? "Paste the address of your profile under “New address”. Its logo comes along." : undefined}
         host={host}
         start={adding === "social" ? "new" : "mine"}
-        taken={new Set(linkItems(design).map(({ linkId }) => linkId))}
-        onAdd={(link) => addLink(link, adding ?? "link")}
+        taken={adding === "picture" ? NONE : new Set(linkItems(design).map(({ linkId }) => linkId))}
+        onAdd={(link) => {
+          if (adding !== "picture") return addLink(link, adding ?? "link");
+          if (card?.kind !== "image" || !learn(link)) return;
+          edit({ ...card, linkId: link.id });
+          closePicker();
+        }}
         open={adding !== null}
-        onOpenChange={(next) => !next && setAdding(null)}
+        onOpenChange={(next) => !next && closePicker()}
       />
       <RenameDialog host={host} name={page.name} open={asking === "rename"} onOpenChange={(next) => setAsking(next ? "rename" : null)} />
       <Dialog open={asking === "qr"} onOpenChange={(next) => setAsking(next ? "qr" : null)}>
@@ -507,7 +561,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   return (
     <div ref={root}>
       {styles}
-      <div className="sticky top-16 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-2 bg-background px-2 py-2">
+      <div className="sticky top-16 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-2 bg-background px-2 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-16 before:bg-background">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-semibold tracking-tight">{address}</h1>
           <p role="status" className={cn("text-muted-foreground", saving === "failed" && "font-semibold text-destructive")}>{state}</p>

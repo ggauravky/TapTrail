@@ -19,7 +19,7 @@ export default function BioPageGuide() {
       <Section title="Make your page">
         <ol>
           <li>Open “Bio page” in your dashboard. A short guide asks for a name, a template and your first links.</li>
-          <li>Add a photo and up to {ABOUT_MAX} characters about you. Both are optional.</li>
+          <li>Add a photo, a cover picture and up to {ABOUT_MAX} characters about you. All of them are optional.</li>
           <li>Add cards until the page looks right. Your draft is saved while you work.</li>
           <li>Press “Publish”. Only then do visitors see your changes.</li>
         </ol>
@@ -37,6 +37,21 @@ export default function BioPageGuide() {
           first. With a keyboard, or if dragging is hard for you, use the buttons to move it up and down.
         </p>
         <p>“Hide” keeps a card for later without showing it. Removing a card never deletes the short link behind it.</p>
+      </Section>
+
+      <Section title="Pictures, cover and icons">
+        <p>
+          A picture card can open one of your links. Press “Add a link” on the card, and every press on the picture is counted
+          like any other click. Write a title on the picture or below it, and choose half width, full width or edge to edge.
+        </p>
+        <p>
+          Show the whole picture, or cut it square, wide or tall. When it is cut, press the part that has to stay in view. If a
+          link is off or has expired, visitors still see its picture, only without the link.
+        </p>
+        <p>
+          Under “Profile” you can add a cover, which stands above your photo or behind your name. Social profiles are small
+          icons under your name. Choose “Card” as their place if you want one to be larger.
+        </p>
       </Section>
 
       <Section title="Templates and design">

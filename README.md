@@ -166,6 +166,7 @@ Each account has one page at `/@name`, made under **Bio page** in the dashboard.
 - [names.ts](lib/bio/names.ts) decides which names are allowed. Every name is stored with a "shape", in which `g0kul`, `go-kul` and `gokul` are the same. That shape is unique, so lookalikes are refused. A page keeps all its earlier names, and they lead to the new one.
 - A visit reads one entry from Redis, or makes one query when there is none. The entry is cleared when the page, one of its links or the account changes. Short links do not know about bio pages, so a redirect costs the same as before.
 - Two tabs cannot overwrite each other: the older one is told to reload.
+- Settings that came later, such as the cover, the shape of a picture and icons under the name, have defaults in [design-schema.ts](lib/bio/design-schema.ts), so a page from before looks the same and the database did not change. Pictures are sent in three widths, which Cloudinary makes once each.
 - Nothing is erased. Removed links, earlier names and earlier photos stay in the database. Up to 30 photos for each page.
 - Admins find the pages under **Pages**. They can disable one, and erase a photo if it is illegal or harmful. Changes to all pages can be paused under **Security**.
 

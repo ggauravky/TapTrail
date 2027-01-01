@@ -75,16 +75,17 @@ export async function uploadImage(bytes: Uint8Array<ArrayBuffer>, publicId: stri
   return { publicId, width, height, bytes: size };
 }
 
-export function deliveryUrl(publicId: string): string {
+/** `width` asks for a smaller copy. Cloudinary makes it once, and never a larger one than the file. */
+export function deliveryUrl(publicId: string, width?: number): string {
   const { cloud, secret } = settings();
-  const path = `${publicId}.webp`;
+  const path = `${width ? `c_limit,w_${width}/f_webp/q_auto:good/` : ""}${publicId}.webp`;
   const signature = sha256(path + secret).digest("base64url").slice(0, 8);
   return `https://res.cloudinary.com/${cloud}/image/authenticated/s--${signature}--/${path}`;
 }
 
 /** The picture, for a route that has checked who may see it. */
-export async function fetchImage(publicId: string): Promise<ReadableStream<Uint8Array>> {
-  const reply = await fetch(deliveryUrl(publicId), { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+export async function fetchImage(publicId: string, width?: number): Promise<ReadableStream<Uint8Array>> {
+  const reply = await fetch(deliveryUrl(publicId, width), { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!reply.ok || !reply.body) throw new Error(`Cloudinary delivery: ${reply.status}`);
   return reply.body;
 }

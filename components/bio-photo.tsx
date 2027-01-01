@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageUp, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { photoUrl } from "@/components/bio-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { PhotoReply, PhotoUse } from "@/lib/bio/photo";
@@ -10,10 +10,15 @@ import { shrinkImage, ShrinkError } from "@/lib/images/shrink";
 import { cn } from "cn";
 
 /** Sends a picture at once. Visitors see it only after the page is published. */
-export function PictureField({ label, hint, use, picture, onChange }: { label: string; hint?: string; use: PhotoUse; picture: string | null; onChange: (picture: string | null) => void }) {
+export function PictureField({ label, hint, use, picture, onChange }: { label: string; hint?: string; use: PhotoUse; picture: string | null; onChange: (picture: string | null, ratio: number | null) => void }) {
   const id = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // Sending takes a while. What was typed meanwhile must not be lost to an older version of the card.
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  }, [onChange]);
 
   const choose = async (file: File | undefined) => {
     if (!file || busy) return;
@@ -26,7 +31,7 @@ export function PictureField({ label, hint, use, picture, onChange }: { label: s
       const reply = await fetch("/api/bio/photo", { method: "POST", body: data })
         .then((sent) => sent.json() as Promise<PhotoReply>)
         .catch((): PhotoReply => ({ message: "The picture could not be sent. Check your connection, then try again." }));
-      if (reply.id) onChange(reply.id);
+      if (reply.id) latest.current(reply.id, reply.ratio ?? null);
       else setError(reply.message);
     } catch (problem) {
       setError(problem instanceof ShrinkError ? problem.message : "This picture could not be opened. Try another file.");
@@ -40,7 +45,7 @@ export function PictureField({ label, hint, use, picture, onChange }: { label: s
       <div className="mt-2 flex flex-wrap items-center gap-3">
         {picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- private, not for the image optimiser
-          <img src={photoUrl(picture)} alt="" width={64} height={64} className={cn("size-16 bg-muted object-cover", use === "photo" ? "rounded-full" : "rounded-lg")} />
+          <img src={`${photoUrl(picture)}?w=480`} alt="" width={64} height={64} className={cn("size-16 bg-muted object-cover", use === "photo" ? "rounded-full" : "rounded-lg")} />
         ) : null}
         <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer has-focus-visible:ring-3 has-focus-visible:ring-ring/60")}>
           <input
@@ -59,7 +64,7 @@ export function PictureField({ label, hint, use, picture, onChange }: { label: s
           {busy ? "Sending…" : picture ? "Change" : "Choose a picture"}
         </label>
         {picture ? (
-          <Button variant="ghost" disabled={busy} onClick={() => onChange(null)}>
+          <Button variant="ghost" disabled={busy} onClick={() => onChange(null, null)}>
             <Trash2 aria-hidden="true" />
             Remove
           </Button>

@@ -25,6 +25,9 @@ export const factsOf = (link: EditorLink, counts: boolean): LinkFacts => ({
   clicks: counts ? link.clicks : null,
 });
 
+/** The large picture at the top, as the editor may open it. */
+export const coverOf = ({ cover }: Design) => cover && { ...cover, image: photoUrl(cover.image) };
+
 const linkOf = (card: Card, links: Links, counts: boolean) => {
   const link = hasLink(card) ? links[card.linkId] : undefined;
   return link && factsOf(link, counts);
@@ -44,6 +47,7 @@ export function Preview({ name, design, links, className }: { name: string; desi
           title: design.title.trim() || null,
           about: design.about.trim() || null,
           photo: design.photo && photoUrl(design.photo),
+          cover: coverOf(design),
           theme: design.theme,
           cards: design.cards.filter((card) => isShown(card, linkOf(card, links, design.showCounts))).map((card) => faceOf(card, links, design.showCounts)),
         },

@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { readPage, writePage, type CachedPage } from "@/lib/bio/cache";
 import { cardFace, isShown, type LinkFacts } from "@/lib/bio/cards";
-import { hasLink, pictureIds, reconcile, type Design, type Theme } from "@/lib/bio/design";
+import { hasLink, pictureIds, reconcile, type Cover, type Design, type Theme } from "@/lib/bio/design";
 import { readDesign } from "@/lib/bio/design-schema";
 import { isNameShape, shapeOf } from "@/lib/bio/names";
 import { firstTheme } from "@/lib/bio/templates";
@@ -26,6 +26,7 @@ export type PublicPage = {
   title: string | null;
   about: string | null;
   photo: string | null;
+  cover: Cover | null;
   theme: Theme;
   cards: PublicCard[];
   /** Files of the pictures on the page, by id. */
@@ -39,7 +40,7 @@ const PAUSE_MS = 30_000;
 let pausedUntil = 0;
 
 /** A page without a design, from before there were any. */
-export const plainDesign = (): Design => ({ v: 1, title: "", about: "", photo: null, showCounts: false, theme: firstTheme, cards: [] });
+export const plainDesign = (): Design => ({ v: 1, title: "", about: "", photo: null, cover: null, showCounts: false, theme: firstTheme, cards: [] });
 
 type LinkRow = LinkFacts & { linkId: string; title: string; hidden: boolean; expiresAt: string | null };
 type PageRow = {
@@ -106,6 +107,7 @@ async function load(shape: string): Promise<CachedPage> {
     title: row.title,
     about: row.about,
     photo: design.photo && files[design.photo] ? design.photo : null,
+    cover: design.cover && files[design.cover.image] ? design.cover : null,
     theme: design.theme,
     cards: toCards(design, links, files),
     files,

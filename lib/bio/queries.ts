@@ -111,5 +111,5 @@ export async function getEditorPage(ownerId: string): Promise<EditorPage | null>
 export function withPictures(design: Design, kept: Set<string>): Design {
   if (pictureIds(design).every((id) => kept.has(id))) return design;
   const own = (id: string | null) => (id && kept.has(id) ? id : null);
-  return { ...design, photo: own(design.photo), cards: design.cards.map((card) => ("image" in card ? { ...card, image: own(card.image) } : card)) };
+  return { ...design, photo: own(design.photo), cover: design.cover && own(design.cover.image) ? design.cover : null, cards: design.cards.map((card) => ("image" in card ? { ...card, image: own(card.image) } : card)) };
 }

@@ -12,7 +12,7 @@ const OWNER_STYLE = `.own{position:sticky;top:0;z-index:1;display:flex;flex-wrap
 
 /** One small HTML answer without scripts to load, as for shared images. */
 export function bioHtml(page: PublicPage, appUrl: string, owner = false): string {
-  const { name, photo, cards, theme } = page;
+  const { name, photo, cover, cards, theme } = page;
   const links = cards.filter((card) => card.code).length;
   const title = escapeHtml(page.title ? `${page.title} (@${name})` : `@${name}`);
   const about = escapeHtml(page.about || `${links === 1 ? "One link" : `${links} links`} from @${name} on TapTrail.`);
@@ -45,6 +45,7 @@ ${BIO_STYLE}${owner ? `\n${OWNER_STYLE}` : ""}
 <body>${owner ? ownerBar : ""}<div class="${themeClass(theme)}">${bioBody({
     ...page,
     photo: photo && `/p/${name}/photo?v=${photo}`,
+    cover: cover && { ...cover, image: `/p/${name}/image/${cover.image}` },
     cards: cards.map((card) => ({ ...card, image: card.image && `/p/${name}/image/${card.image}` })),
   })}</div></body>
 </html>`;
