@@ -1,6 +1,6 @@
 # Privacy page: what to change
 
-The page `app/privacy/page.tsx` was not edited. This list says what it has to say so that it matches what TapTrail does. It is updated with every phase. It is not legal advice.
+This list says what it has to say so that it matches what TapTrail does. It is updated with every phase. It is not legal advice.
 
 **Change the page in the same release as the feature.** Until then the page is wrong about the points in the first table.
 
@@ -66,6 +66,13 @@ Add with this release:
 - Refused requests of visitors are saved as totals for each hour, without anything about the person.
 - To stop floods, the network address is held in the server's memory for a short time and never saved.
 - Admins can sign a person out on all devices and turn off their API keys and apps.
+
+## Bio pages
+
+Already written into the page: what is stored, what visitors see, that earlier names, photos and removed links are kept, and what admins can see and do. Still open:
+
+- There is no end date for earlier photos and names, see [the open decision](#you-have-to-decide).
+- When someone deletes their account, the page goes offline at once. Its texts, photo and name are kept.
 
 ## Coming in later phases
 

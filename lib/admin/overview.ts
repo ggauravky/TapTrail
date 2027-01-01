@@ -142,5 +142,9 @@ export async function getOverview(range: Range): Promise<Overview> {
 
 export async function countOpenReports() {
   await io();
-  return db().report.count({ where: { closedAt: null } });
+  const [links, pages] = await Promise.all([
+    db().report.count({ where: { closedAt: null } }),
+    db().pageReport.count({ where: { closedAt: null } }),
+  ]);
+  return links + pages;
 }

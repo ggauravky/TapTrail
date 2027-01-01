@@ -25,7 +25,7 @@ export default function ReportPage({ searchParams }: PageProps<"/report">) {
         <Breadcrumbs page={pages.report} />
         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Report a link</h1>
         <p className="mt-2 mb-6 text-pretty text-muted-foreground">
-          Tell us about a TapTrail link that is unsafe or breaks the rules. You don’t need an account, and we don’t
+          Tell us about a TapTrail link or page that is unsafe or breaks the rules. You don’t need an account, and we don’t
           store who sent the report. <Link href="/privacy" className="font-semibold text-foreground underline underline-offset-4">Privacy</Link>
         </p>
         <div className={cn(panel, "p-4 sm:p-6")}>

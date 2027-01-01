@@ -5,8 +5,12 @@ export const SOURCE_MAX = 30;
 /** Every tag that starts like this belongs to a saved design, so it counts scans. */
 const DESIGN_PREFIX = `${QR_SOURCE}-`;
 
+/** Clicks that come from a bio page, see lib/bio. */
+export const BIO_SOURCE = "bio";
+
 const names = new Map([
   [QR_SOURCE, "QR code"],
+  [BIO_SOURCE, "Bio page"],
   ["whatsapp", "WhatsApp"],
   ["instagram", "Instagram"],
   ["resume", "Resume"],
@@ -29,8 +33,11 @@ export const sourceName = (source: string | null) =>
       ? `QR design: ${source.slice(DESIGN_PREFIX.length)}`
       : (names.get(source) ?? source);
 
-/** A tag for a copied link. It never looks like a scan. */
-export const toCopySource = (input: string) => toSource((toSource(input) ?? "").replace(/^(qr(-|$))+/, ""));
+/** A tag for a copied link. It never looks like a scan, or like a click on a bio page. */
+export const toCopySource = (input: string) => {
+  const tag = toSource((toSource(input) ?? "").replace(/^(qr(-|$))+/, ""));
+  return tag === BIO_SOURCE ? null : tag;
+};
 
 /** The tag of a design, from its name. `copy` tells apart designs with the same name. */
 export function designSource(name: string, copy = 1): string {

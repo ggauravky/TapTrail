@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DayStart } from "@/components/local-time";
+import { panel } from "@/components/panel";
 import { TrailChart, type ChartKind } from "@/components/trail-chart";
 import { CLICK_BURST } from "@/lib/security/rate-limit";
 import type { Share, Stats } from "@/lib/stats/queries";
@@ -9,7 +10,7 @@ import { cn } from "cn";
 const number = new Intl.NumberFormat("en");
 const dayName = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
-export const panel = "rounded-xl border bg-card text-card-foreground shadow-card";
+export { panel };
 
 export type Stat = { label: string; value: string; note?: React.ReactNode; href?: string };
 

@@ -50,7 +50,7 @@ export function ReportForm({ host, link }: { host: string; link: string }) {
           Report sent
         </h2>
         <p className="mt-1 text-muted-foreground">
-          Thank you. TapTrail will look at the link and disable it if it breaks the rules.
+          Thank you. TapTrail will look at it and disable it if it breaks the rules.
         </p>
       </div>
     );
@@ -66,7 +66,7 @@ export function ReportForm({ host, link }: { host: string; link: string }) {
     >
       <Field
         name="link"
-        label="Short link"
+        label="Short link or page"
         placeholder={`${host}/example`}
         autoComplete="off"
         autoCapitalize="none"

@@ -76,6 +76,16 @@ export default function PrivacyPage() {
           for that address from TapTrail&apos;s server, with nothing about you or your visitors. TapTrail keeps the last
           result and its time with the link. You can turn this off for each link.
         </p>
+        <p>
+          If you make a bio page, TapTrail stores its name, your photo, the texts you write and the links you choose. Once you
+          publish it, anyone with its address can see all of this, but never your email address. The photo is stored at
+          Cloudinary, and the place and camera details are removed on your device first. If you take the page offline or change
+          something, nobody else sees the old version, but TapTrail keeps earlier names, photos and removed links.
+        </p>
+        <p>
+          Opening a bio page is not counted and sets no cookies. A click on one of its links is stored like any other visit to a
+          short link, with the label “Bio page”.
+        </p>
       </Section>
 
       <Section title="When you connect an AI assistant">
@@ -111,21 +121,22 @@ export default function PrivacyPage() {
             the name, last 4 characters and dates of your API keys, the name and dates of apps you signed in from, and the
             daily counts of what assistants did with them, but never the keys
           </li>
-          <li>reports about links</li>
+          <li>all bio pages, also those that are not published, with their earlier names</li>
+            <li>reports about links and bio pages</li>
         </ul>
         <p>
           Admins cannot see IP addresses, visitor codes or link passwords, because the admin pages never show them
           and the first and last are not stored in readable form.
         </p>
         <p>
-          Admins can disable a link, block an account and block destinations. Every such change is logged with the
+          Admins can disable a link or a bio page, erase a photo that is illegal or harmful, block an account and block destinations. Every such change is logged with the
           admin’s email address, what they changed, and when.
         </p>
       </Section>
 
-      <Section title="When you report a link">
+      <Section title="When you report a link or page">
         <p>
-          TapTrail stores the link, your reason and any details you write. It does not store who sent the report.
+          TapTrail stores which link or page it is about, your reason and any details you write. It does not store who sent the report.
           Please leave personal information out of the details.
         </p>
       </Section>

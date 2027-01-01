@@ -12,7 +12,7 @@ export const topics: Topic[] = [
   {
     name: "Links and QR codes",
     about: "Print once, change later, and lock what is private.",
-    pages: [pages.printed, pages.scans, pages.locks, pages.broken],
+    pages: [pages.bio, pages.printed, pages.scans, pages.locks, pages.broken],
   },
   {
     name: "Clicks and comparison",

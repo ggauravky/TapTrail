@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 export const pauses = {
   signUps: { name: "New accounts", text: "Nobody can make a new account. Everyone who has one can still sign in." },
   newLinks: { name: "New links", text: "Nobody can make links, on the website or through an assistant. All existing links go on working." },
+  bioPages: { name: "Bio page changes", text: "Nobody can make or change a bio page. Pages that are online stay online." },
   newApps: { name: "New AI apps", text: "No AI app can be connected. Connected apps and API keys go on working." },
 } as const;
 
@@ -14,6 +15,7 @@ export const isPauseName = (name: unknown): name is PauseName => typeof name ===
 
 export const PAUSED = {
   newLinks: "TapTrail has paused new links for a short time. Your links go on working. Try again later.",
+  bioPages: "TapTrail has paused changes to bio pages for a short time. Your page stays as it is. Try again later.",
   newApps: "TapTrail has paused new app connections for a short time. Try again later.",
 };
 

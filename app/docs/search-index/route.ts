@@ -1,3 +1,4 @@
+import BioPageGuide from "../bio-page/page";
 import BitlyPage from "../bitly-alternative/page";
 import PrintedPage from "../change-qr-code-link/page";
 import ClicksPage from "../how-clicks-are-counted/page";
@@ -36,6 +37,7 @@ const guides = [
   VsCodePage,
   GeminiCliPage,
   OtherAppsPage,
+  BioPageGuide,
   PrintedPage,
   ScansPage,
   LocksPage,

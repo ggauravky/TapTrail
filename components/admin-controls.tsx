@@ -8,10 +8,13 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   blockDomain,
   deleteLink,
+  dismissPageReports,
   dismissReports,
   eraseImage,
+  erasePhoto,
   closeUserAccess,
   setLinkBlocked,
+  setPageBlocked,
   setPaused,
   setUserBlocked,
   signOutUser,
@@ -177,6 +180,34 @@ export const EraseImage = ({ id, code }: { id: string; code: string }) => (
   />
 );
 
+export const PageSwitch = ({ id, name, blocked }: { id: string; name: string; blocked: boolean }) =>
+  blocked ? (
+    <PlainButton label="Enable" about={`@${name}`} run={() => setPageBlocked(id, false)} />
+  ) : (
+    <ConfirmButton
+      label="Disable"
+      title="Disable this page?"
+      about={`@${name}`}
+      text="It goes offline at once, and its owner cannot change it or put it back. The links on it go on working by themselves: disable harmful ones too. You can enable the page later."
+      run={() => setPageBlocked(id, true)}
+    />
+  );
+
+export const ErasePhoto = ({ id, name }: { id: string; name: string }) => (
+  <ReasonButton
+    label="Erase photo"
+    busy="Erasing…"
+    title="Erase this photo for good?"
+    about={`@${name}`}
+    text="Only for illegal or harmful pictures. The file is removed from Cloudinary and nobody can bring it back. The page stays, and the log keeps your reason."
+    run={(reason) => erasePhoto(id, reason)}
+  />
+);
+
+export const DismissPageReports = ({ pageId, name }: { pageId: string; name: string }) => (
+  <PlainButton label="Dismiss" about={`reports for @${name}`} run={() => dismissPageReports(pageId)} />
+);
+
 export const UserSwitch = ({ id, email, blocked }: { id: string; email: string; blocked: boolean }) =>
   blocked ? (
     <PlainButton label="Unblock" about={email} run={() => setUserBlocked(id, false)} />
@@ -185,7 +216,7 @@ export const UserSwitch = ({ id, email, blocked }: { id: string; email: string; 
       label="Block"
       title="Block this user?"
       about={email}
-      text="All their links stop working at once, and so do their API keys and connected apps. They can still sign in, but only to delete their account. Unblocking brings back every link as it was."
+      text="All their links and their bio page stop working at once, and so do their API keys and connected apps. They can still sign in, but only to delete their account. Unblocking brings back every link as it was."
       run={() => setUserBlocked(id, true)}
     />
   );

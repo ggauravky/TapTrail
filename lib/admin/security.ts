@@ -80,13 +80,15 @@ export async function getUser(id: string) {
   await io();
   const month = hourOf(Date.now() - 30 * 24 * HOUR);
   const now = new Date();
-  const [people, row, links, sessions, access, reports, limits, actions] = await Promise.all([
+  const [people, row, links, sessions, access, reports, pageReports, page, limits, actions] = await Promise.all([
     findPeople([id]),
     db().user.findUnique({ where: { id }, select: { blockedAt: true, deletedAt: true, lastActiveAt: true } }),
     db().link.aggregate({ where: { ownerId: id }, _count: { _all: true }, _sum: { totalClicks: true } }),
     db().authSession.aggregate({ where: { userId: id, expiresAt: { gt: now } }, _count: { _all: true }, _max: { createdAt: true } }),
     db().apiKey.findMany({ where: { ownerId: id, revokedAt: null }, select: { clientId: true } }),
     db().report.count({ where: { link: { ownerId: id } } }),
+    db().pageReport.count({ where: { page: { ownerId: id } } }),
+    db().bioPage.findUnique({ where: { ownerId: id }, select: { name: true } }),
     db().$queryRaw<{ kind: string; count: number; last: Date }[]>`
       SELECT "kind", sum("count")::float8 AS "count", max("hour") AS "last" FROM "SecurityCount"
       WHERE "userId" = ${id} AND "hour" >= ${month}::timestamptz GROUP BY "kind" ORDER BY 2 DESC`,
@@ -106,7 +108,8 @@ export async function getUser(id: string) {
     lastSignIn: sessions._max.createdAt?.toISOString() ?? null,
     apps,
     keys: access.length - apps,
-    reports,
+    reports: reports + pageReports,
+    page: page?.name ?? null,
     limits: limits.flatMap(({ kind, count, last }) => (isKind(kind) ? [{ ...kinds[kind], kind, count, last: last.toISOString() }] : [])),
     actions: actions.map(({ id: key, at, action, adminEmail }) => ({ key, at: at.toISOString(), action, adminEmail })),
   };

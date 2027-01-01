@@ -88,7 +88,7 @@ describe("what a page may load", () => {
     const strict = new RegExp(`^/${inside}$`);
     for (const code of ["aB3xY9z", "my-poster", "admin-party", "docs2"]) expect(strict.test(`/${code}`)).toBe(true);
     // A page that is missing in the list of reserved names would lose its scripts.
-    const pages = readdirSync("app", { withFileTypes: true }).filter((entry) => entry.isDirectory() && /^[a-z]/.test(entry.name) && entry.name !== "i");
+    const pages = readdirSync("app", { withFileTypes: true }).filter((entry) => entry.isDirectory() && /^[a-z]/.test(entry.name) && !["i", "p"].includes(entry.name));
     expect(pages.length).toBeGreaterThan(8);
     for (const { name } of pages) expect(strict.test(`/${name}`), name).toBe(false);
   });

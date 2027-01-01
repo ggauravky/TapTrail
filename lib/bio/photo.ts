@@ -1,0 +1,59 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { refreshPages } from "@/lib/bio/cache";
+import { PHOTOS_MAX } from "@/lib/bio/limits";
+import { db } from "@/lib/db";
+import { reportError } from "@/lib/errors";
+import { destroyImage, ImageError, IMAGES_DOWN, publicIdFor, uploadImage } from "@/lib/images/cloudinary";
+import { inspectImage } from "@/lib/images/inspect";
+import { IMAGE_BYTES } from "@/lib/images/limits";
+import { OFFLINE } from "@/lib/links/create";
+import { isPaused, PAUSED } from "@/lib/security/pauses";
+import { allowed } from "@/lib/security/rate-limit";
+
+export type PhotoReply = { id?: string; message?: string };
+
+/** Stores a square photo and shows it on the page. The one before it stays stored. */
+export async function storePhoto(userId: string, file: unknown): Promise<PhotoReply> {
+  const bytes = file instanceof File && file.size > 0 && file.size <= IMAGE_BYTES ? new Uint8Array(await file.arrayBuffer()) : null;
+  if (!bytes || !inspectImage(bytes)) return { message: "Use a JPG, PNG or WebP picture of up to 4 MB." };
+  // Set once Cloudinary may have the file and no page uses it yet.
+  let loose: string | null = null;
+  try {
+    if (await isPaused("bioPages")) return { message: PAUSED.bioPages };
+    const page = await db().bioPage.findUnique({
+      where: { ownerId: userId },
+      select: { id: true, blockedAt: true, _count: { select: { photos: true } } },
+    });
+    if (!page) return { message: "Choose a name for your page first." };
+    if (page.blockedAt) return { message: "TapTrail disabled this page, so it cannot be changed." };
+    if (page._count.photos >= PHOTOS_MAX) {
+      return { message: `You reached the limit of ${PHOTOS_MAX} photos. Earlier ones count too, because TapTrail keeps them.` };
+    }
+    if (!(await allowed("imageDay", userId))) return { message: "You reached today’s limit of 30 images." };
+
+    const id = randomUUID();
+    loose = publicIdFor(id);
+    let stored: Awaited<ReturnType<typeof uploadImage>>;
+    try {
+      stored = await uploadImage(bytes, loose, "c_fill,h_480,w_480");
+    } catch (error) {
+      if (error instanceof ImageError) return { message: error.message };
+      await reportError("Upload bio photo", error);
+      return { message: IMAGES_DOWN };
+    }
+    await db().bioPage.update({
+      where: { id: page.id },
+      data: { photo: { create: { id, pageId: page.id, publicId: stored.publicId, bytes: stored.bytes } } },
+    });
+    loose = null;
+    await refreshPages({ pageId: page.id });
+    return { id };
+  } catch (error) {
+    await reportError("Store bio photo", error);
+    return { message: OFFLINE };
+  } finally {
+    // Never belonged to a page, so nobody could ever see it.
+    if (loose) await destroyImage(loose).catch((error: unknown) => reportError("Remove unused photo", error));
+  }
+}

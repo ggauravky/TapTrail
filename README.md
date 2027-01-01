@@ -14,6 +14,7 @@ TapTrail is a free URL shortener with QR codes and click analytics. Shorten an a
 - **Changeable after sharing.** Point a link somewhere new or turn it off. The short address stays the same.
 - **QR codes** for every link, with your own colours, shapes and logo, as PNG, SVG or a PDF in real print size. Every code is read back before you can download it. Styles and a brand kit can be saved. Scans are counted apart from other clicks.
 - **Image links.** Upload a picture and share it with a short link, with the same passwords, end dates and statistics. See [Image links](#image-links).
+- **Bio page** at `/@name` with a photo, a short text and up to 30 links. Clicks on it count as “Bio page”. See [Bio pages](#bio-pages).
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
@@ -39,6 +40,7 @@ All screenshots use sample data.
 - [All docs](https://usetaptrail.vercel.app/docs)
 - [Make short links with your AI assistant: MCP setup](https://usetaptrail.vercel.app/docs/mcp), with a guide for each app
 - [Example prompts for short links](https://usetaptrail.vercel.app/docs/prompts)
+- [Make a bio page for your links](https://usetaptrail.vercel.app/docs/bio-page)
 - [How to track QR code scans on posters](https://usetaptrail.vercel.app/docs/track-qr-code-scans)
 - [How to change a QR code link after printing](https://usetaptrail.vercel.app/docs/change-qr-code-link)
 - [Password-protected and expiring links](https://usetaptrail.vercel.app/docs/password-and-expiring-links)
@@ -54,7 +56,7 @@ All screenshots use sample data.
 | Neon Postgres, Prisma 7 | Links and click counts |
 | Upstash Redis | Link cache and rate limits |
 | Better Auth | Accounts, sign-in with Google or a passkey, and [sign-in for AI apps](docs/assistant-sign-in.md) |
-| Cloudinary | Pictures of image links |
+| Cloudinary | Pictures of image links and photos of bio pages |
 | Cloudflare Turnstile | Spam check when a link is made. If it is blocked, people can still create up to 30 links a day |
 | Sentry | Errors, traces and logs, without personal data |
 | Vercel | Hosting |
@@ -146,6 +148,18 @@ Set it up with a free [Cloudinary](https://cloudinary.com) account: open **Setti
 - A password and a click limit are checked by the short link. Someone who got through can pass on the address of the page behind it, as with any other link.
 - Up to 100 images for each account and 30 a day. Deleted ones count, because their files are kept.
 - Admins can look at a picture and erase it for good if it is illegal or harmful. That is written to the log. The overview shows how much of the free plan is used and warns from 80%.
+
+## Bio pages
+
+Each account has one page at `/@name`, made under **Bio page** in the dashboard. Photos need the Cloudinary settings from [Image links](#image-links). Everything else works without them.
+
+- In the `app` folder, "@" means something else to Next.js, so [next.config.ts](next.config.ts) sends `/@name` to `app/p/[name]`. The page is plain HTML with one known script, like the other pages for visitors.
+- The page only lists short links. They keep their password, end date and limit, and count the click themselves, so nothing is counted twice. A new address becomes a short link first, with all its checks.
+- [names.ts](lib/bio/names.ts) decides which names are allowed. Every name is stored with a "shape", in which `g0kul`, `go-kul` and `gokul` are the same. That shape is unique, so lookalikes are refused. A page keeps all its earlier names, and they lead to the new one.
+- A visit reads one entry from Redis, or makes one query when there is none. The entry is cleared when the page, one of its links or the account changes. Short links do not know about bio pages, so a redirect costs the same as before.
+- Two tabs cannot overwrite each other: the older one is told to reload.
+- Nothing is erased. Removed links, earlier names and earlier photos stay in the database. Up to 30 photos for each page.
+- Admins find the pages under **Pages**. They can disable one, and erase a photo if it is illegal or harmful. Changes to all pages can be paused under **Security**.
 
 ## Unsafe addresses
 

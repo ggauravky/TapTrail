@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin, type Admin } from "@/lib/admin/access";
 import { logAction } from "@/lib/admin/log";
 import { findPeople, isUserId } from "@/lib/admin/people";
+import { refreshPages } from "@/lib/bio/cache";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { destroyImage } from "@/lib/images/cloudinary";
@@ -201,7 +202,11 @@ export async function setUserBlocked(id: string, blocked: boolean): Promise<Repl
     });
     // Read after the change: a link made in between is found here too.
     const links = await db().link.findMany({ where: { ownerId: id }, select: { code: true } });
-    const cached = await updateCache(links.map((link) => link.code), blocked);
+    const [linksDone, pageDone] = await Promise.all([
+      updateCache(links.map((link) => link.code), blocked),
+      refreshPages({ ownerId: id }, blocked),
+    ]);
+    const cached = linksDone && pageDone;
     return saved(
       blocked ? "User blocked. Their links no longer work." : "User unblocked. Their links work as before.",
       cached,
@@ -283,6 +288,66 @@ export async function unblockDomain(domain: string): Promise<Reply> {
       return count > 0;
     });
     return removed ? { ok: true, message: `${domain} is allowed again.` } : no("This domain is not blocked.");
+  });
+}
+
+/** A disabled page is gone for everyone. Its links go on working by themselves. */
+export async function setPageBlocked(id: string, blocked: boolean): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof id !== "string" || !isLinkId(id) || typeof blocked !== "boolean") return no("This page does not exist.");
+    const page = await db().$transaction(async (tx) => {
+      const found = await tx.bioPage.findUnique({ where: { id }, select: { name: true } });
+      if (!found) return null;
+      const { count } = await tx.bioPage.updateMany({
+        where: { id, blockedAt: blocked ? null : { not: null } },
+        data: { blockedAt: blocked ? new Date() : null },
+      });
+      if (blocked) await tx.pageReport.updateMany({ where: { pageId: id, closedAt: null }, data: { closedAt: new Date() } });
+      if (count > 0) await logAction(tx, admin, blocked ? "page.disable" : "page.restore", { id, name: `@${found.name}` });
+      return found;
+    });
+    if (!page) return no("This page does not exist.");
+    return saved(blocked ? "Page disabled." : "Page enabled. It is online again if its owner published it.", await refreshPages({ pageId: id }, blocked));
+  });
+}
+
+/** Like eraseImage: only for illegal or harmful pictures. The page goes on without a photo. */
+export async function erasePhoto(id: string, reason: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof id !== "string" || !isLinkId(id)) return no("This photo does not exist.");
+    const why = readReason(reason);
+    if (!why) return no(REASON_NEEDED);
+    const photo = await db().bioPhoto.findUnique({
+      where: { id },
+      select: { publicId: true, erasedAt: true, pageId: true, page: { select: { name: true } } },
+    });
+    if (!photo) return no("This photo does not exist.");
+    if (photo.erasedAt) return no("This photo was erased already.");
+    try {
+      await destroyImage(photo.publicId);
+    } catch (error) {
+      await reportError("Erase bio photo", error);
+      return no("Cloudinary did not answer, so the photo is still there. Disable the page now, then try again.");
+    }
+    await db().$transaction(async (tx) => {
+      await tx.bioPhoto.update({ where: { id }, data: { erasedAt: new Date() } });
+      await tx.bioPage.updateMany({ where: { photoId: id }, data: { photoId: null } });
+      await logAction(tx, admin, "photo.erase", { id, name: `@${photo.page.name}` }, why);
+    });
+    return saved("Photo erased for good.", await refreshPages({ pageId: photo.pageId }));
+  });
+}
+
+export async function dismissPageReports(pageId: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof pageId !== "string" || !isLinkId(pageId)) return no("These reports are gone.");
+    const closed = await db().$transaction(async (tx) => {
+      const page = await tx.bioPage.findUnique({ where: { id: pageId }, select: { name: true } });
+      const { count } = await tx.pageReport.updateMany({ where: { pageId, closedAt: null }, data: { closedAt: new Date() } });
+      if (page && count > 0) await logAction(tx, admin, "page.dismiss", { id: pageId, name: `@${page.name}` });
+      return count;
+    });
+    return closed > 0 ? { ok: true, message: "Reports dismissed." } : no("Another admin already closed these reports.");
   });
 }
 
