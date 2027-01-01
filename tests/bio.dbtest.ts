@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 const who = vi.hoisted(() => ({ id: "" }));
 const tag = vi.hoisted(() => Math.random().toString(36).slice(2, 10).replaceAll(/[^a-z0-9]/g, "x"));
 const limit = vi.hoisted(() => ({ blocked: "" }));
-const store = vi.hoisted(() => ({ files: new Map<string, Uint8Array>(), down: false }));
+const store = vi.hoisted(() => ({ files: new Map<string, Uint8Array>(), down: false, widths: [] as (number | undefined)[] }));
 
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void task() }));
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
@@ -35,7 +35,8 @@ vi.mock("@/lib/images/cloudinary", async (load) => ({
     store.files.set(publicId, bytes);
     return { publicId, width: 480, height: 480, bytes: bytes.length };
   },
-  fetchImage: async (publicId: string) => {
+  fetchImage: async (publicId: string, width?: number) => {
+    store.widths.push(width);
     const file = store.files.get(publicId);
     if (!file) throw new Error("no file");
     return new Response(file.slice()).body;
@@ -406,7 +407,7 @@ describe("the photo", () => {
   const shown = async () => (await photo(at(`/p/${NAME}/photo`), named(NAME))).status;
   const onCard = async (id: string) => (await picture(at(`/p/${NAME}/image/${id}`), { params: Promise.resolve({ name: NAME, id }) })).status;
   const preview = async (id: string) => (await ownPhoto(at(`/api/bio/photo/${id}`), { params: Promise.resolve({ id }) })).status;
-  const imageCard = (image: string): Card => ({ id: `p${++made}`, kind: "image", size: "wide", hidden: false, image, alt: "A pot", linkId: null });
+  const imageCard = (image: string): Extract<Card, { kind: "image" }> => ({ id: `p${++made}`, kind: "image", size: "wide", hidden: false, image, alt: "A pot", caption: "", linkId: null, words: "over", shape: "original", ratio: 1, x: 50, y: 50 });
 
   it("is public only once it is published, and every file is kept", async () => {
     const first = (await upload()).id!;
@@ -421,6 +422,38 @@ describe("the photo", () => {
     await save({ photo: null });
     expect(await shown()).toBe(404);
     expect(store.files.size).toBe(2);
+  });
+  it("can lead to an own link, and stays when that link is closed", async () => {
+    const mine = (await upload("card")).id!;
+    const linked = { ...imageCard(mine), caption: "My pots", linkId: shop.id };
+    expect((await save({ cards: [{ ...linked, caption: "", alt: "" }] })).card).toBe(linked.id);
+    expect((await save({ cards: [linked] })).ok).toBe(true);
+    expect((await visit()).html).toContain(`href="/${shop.code}?via=bio"`);
+    expect(await db().bioItem.findFirst({ where: { linkId: shop.id, removedAt: null }, select: { title: true } })).toEqual({ title: "My pots" });
+    await setLinkActive(shop.id, false);
+    const closed = (await visit()).html;
+    await setLinkActive(shop.id, true);
+    expect(closed).toContain(mine);
+    expect(closed).not.toContain(`${shop.code}?via=bio`);
+    await save({ cards: [{ ...linked, linkId: foreign.id }] });
+    expect((await current()).design.cards).toMatchObject([{ kind: "image", image: mine, linkId: null }]);
+  });
+  it("can be the cover, in the widths of the page and no others", async () => {
+    const mine = (await upload("card")).id!;
+    const cover = { image: mine, look: "above" as const, x: 50, y: 20 };
+    await draft({ cover });
+    expect(await onCard(mine)).toBe(404);
+    await save({ cover });
+    expect((await visit()).html).toContain(`/p/${NAME}/image/${mine}?w=800 800w`);
+    store.widths = [];
+    for (const width of ["480", "1280", "481", "x", ""]) await picture(at(`/p/${NAME}/image/${mine}?w=${width}`), { params: Promise.resolve({ name: NAME, id: mine }) });
+    expect(store.widths).toEqual([480, 1280, undefined, undefined, undefined]);
+    as(ids.EVE);
+    await save({ cover });
+    expect((await current()).design.cover).toBeNull();
+    as(ids.MAYA);
+    await save({ cover: null });
+    expect(await onCard(mine)).toBe(404);
   });
   it("can be on a card, and nobody can use a picture of someone else", async () => {
     const mine = (await upload("card")).id!;
@@ -478,7 +511,7 @@ describe("going online and offline", () => {
   it("cannot be brought back by a slow visit that read the old page", async () => {
     await save({ published: false });
     const { writePage } = await import("@/lib/bio/cache");
-    await writePage(shapeOf(NAME), { page: { name: NAME, ownerId: ids.MAYA, title: null, about: null, photo: null, theme: templates[0].theme, cards: [], files: {} } });
+    await writePage(shapeOf(NAME), { page: { name: NAME, ownerId: ids.MAYA, title: null, about: null, photo: null, cover: null, theme: templates[0].theme, cards: [], files: {} } });
     expect((await visit()).status).toBe(404);
     await save();
   });

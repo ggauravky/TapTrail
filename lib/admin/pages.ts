@@ -45,7 +45,7 @@ export type AdminPage = {
 type Row = Prisma.BioPageGetPayload<{ select: typeof fields }>;
 
 const words = (design: Design) =>
-  design.cards.flatMap((card) => (card.kind === "heading" ? card.title : card.kind === "text" ? card.text : card.kind === "image" ? card.alt : "note" in card ? card.note : "")).filter(Boolean);
+  design.cards.flatMap((card) => (card.kind === "heading" ? card.title : card.kind === "text" ? card.text : card.kind === "image" ? [card.caption, card.alt] : "note" in card ? card.note : "")).filter(Boolean);
 
 function toPage(row: Row, email: string | undefined): AdminPage {
   const designs = [row.design?.live, row.design?.draft].flatMap((stored) => readDesign(stored) ?? []);

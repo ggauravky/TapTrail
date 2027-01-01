@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { CARD_TEXT_MAX, CARDS_MAX, choices, NOTE_MAX, sizes, type Design, type Palette, type Theme } from "@/lib/bio/design";
+import { CARD_TEXT_MAX, CARDS_MAX, choices, coverLooks, NOTE_MAX, RATIO_MAX, RATIO_MIN, shapes, sizes, words, type Design, type Palette, type Theme } from "@/lib/bio/design";
 import { icons, type IconName } from "@/lib/bio/icons";
 import { ABOUT_MAX, cleanText, ITEM_TITLE_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
 import { linkItems } from "@/lib/bio/design";
@@ -37,13 +37,25 @@ const base = { id: z.string().regex(/^[\w-]{1,40}$/), size: keys(sizes), hidden:
 const icon = z.union([z.literal("none"), z.string().refine((name): name is IconName => Object.hasOwn(icons, name))]).nullable();
 const image = z.uuid().nullable();
 const linked = { linkId: z.uuid(), title: line(ITEM_TITLE_MAX), icon, image };
+// What was added later has a default, so a design from before still looks the same.
+const percent = z.int().min(0).max(100).default(50);
+const picture = z
+  .object({
+    kind: z.literal("image"), image, alt: line(NOTE_MAX), caption: line(ITEM_TITLE_MAX).default(""), linkId: z.uuid().nullable(),
+    words: keys(words).default("over"), x: percent, y: percent, ratio: z.number().min(RATIO_MIN).max(RATIO_MAX).nullable().default(null),
+    shape: keys(shapes).optional(), ...base,
+  })
+  // The size used to decide the shape too.
+  .transform(({ shape, size, ...rest }) =>
+    shape ? { ...rest, size, shape } : { ...rest, size: size === "small" ? size : ("wide" as const), shape: size === "wide" ? ("wide" as const) : ("square" as const) },
+  );
 const card = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("link"), note: line(NOTE_MAX), ...linked, ...base }),
   z.object({ kind: z.literal("featured"), note: line(NOTE_MAX), ...linked, ...base }),
-  z.object({ kind: z.literal("social"), ...linked, ...base }),
+  z.object({ kind: z.literal("social"), top: z.boolean().default(false), ...linked, ...base }),
   z.object({ kind: z.literal("heading"), title: line(ITEM_TITLE_MAX), ...base }),
   z.object({ kind: z.literal("text"), text: lines(CARD_TEXT_MAX), ...base }),
-  z.object({ kind: z.literal("image"), image, alt: line(NOTE_MAX), linkId: z.uuid().nullable(), ...base }),
+  picture,
 ]);
 
 export const designSchema = z
@@ -52,6 +64,7 @@ export const designSchema = z
     title: line(PAGE_TITLE_MAX),
     about: line(ABOUT_MAX),
     photo: z.uuid().nullable(),
+    cover: z.object({ image: z.uuid(), look: keys(coverLooks), x: percent, y: percent }).nullable().default(null),
     showCounts: z.boolean(),
     theme: themeSchema,
     cards: z.array(card).max(CARDS_MAX),

@@ -5,14 +5,14 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { EyeOff, GripVertical, TriangleAlert } from "lucide-react";
 import { useRef } from "react";
-import { closedNotes, DELETED } from "@/components/bio-card-form";
-import { faceOf, photoUrl, type Links } from "@/components/bio-parts";
-import { hasLink, kindNames, sizes, type Card, type Design, type Size } from "@/lib/bio/design";
-import { cardClass, cardHtml, themeClass, whoHtml } from "@/lib/bio/view";
+import { closedNote } from "@/components/bio-card-form";
+import { coverOf, faceOf, photoUrl, type Links } from "@/components/bio-parts";
+import { isTop, kindNames, pictureSizes, sizes, type Card, type Design, type Size } from "@/lib/bio/design";
+import { cardClass, cardHtml, coverHtml, iconHtml, themeClass, topClass, whoHtml } from "@/lib/bio/view";
 import { cn } from "cn";
 
 /** What to call a card when its title is missing or says nothing. */
-export const cardName = (card: Card) => ("title" in card && card.title) || (card.kind === "text" && card.text.slice(0, 40)) || (card.kind === "image" && card.alt) || kindNames[card.kind];
+export const cardName = (card: Card) => ("title" in card && card.title) || (card.kind === "text" && card.text.slice(0, 40)) || (card.kind === "image" && (card.caption || card.alt)) || kindNames[card.kind];
 
 /** A mouse drags at once. A finger has to rest first, so that swiping still scrolls the page. */
 const sensors = [
@@ -40,8 +40,9 @@ function Tile({ card, index, count, links, counts, chosen, problem, onChoose, on
   const { ref, handleRef, isDragging } = useSortable({ id: card.id, index });
   const tile = useRef<HTMLLIElement | null>(null);
   const face = faceOf(card, links, counts);
-  const link = hasLink(card) ? links[card.linkId] : undefined;
-  const closed = hasLink(card) ? (link ? closedNotes[link.state] : DELETED) : undefined;
+  const closed = closedNote(card, links);
+  // A picture stays on the page when its link is closed.
+  const gone = closed !== null && card.kind !== "image";
   const name = cardName(card);
 
   const resize = (event: React.PointerEvent<HTMLSpanElement>) => {
@@ -80,18 +81,18 @@ function Tile({ card, index, count, links, counts, chosen, problem, onChoose, on
         isDragging && "z-2 opacity-90",
       )}
     >
-      <div inert className={cn("grid min-w-0", (card.hidden || closed) && "opacity-45")} dangerouslySetInnerHTML={{ __html: cardHtml(emptyWords(face)) }} />
+      <div inert className={cn("grid min-w-0", (card.hidden || gone) && "opacity-45")} dangerouslySetInnerHTML={{ __html: cardHtml(emptyWords(face)) }} />
       <button
         type="button"
         aria-pressed={chosen}
-        aria-label={`Edit ${name}. ${kindNames[card.kind]}, ${sizes[card.size].toLowerCase()}, ${index + 1} of ${count}${card.hidden ? ", hidden" : ""}${closed ? `. ${closed}` : ""}`}
+        aria-label={`Edit ${name}. ${kindNames[card.kind]}, ${(card.kind === "image" ? pictureSizes : sizes)[card.size].toLowerCase()}, ${index + 1} of ${count}${card.hidden ? ", hidden" : ""}${closed ? `. ${closed}` : ""}`}
         onClick={onChoose}
         className="absolute inset-0 cursor-grab rounded-(--radius) outline-none active:cursor-grabbing"
       />
       {card.hidden || closed ? (
         <span aria-hidden="true" className="pointer-events-none absolute -top-2.5 left-3 flex items-center gap-1.5 rounded-full bg-foreground px-2.5 py-0.5 text-sm font-semibold text-background">
-          {closed ? <TriangleAlert className="size-3.5" /> : <EyeOff className="size-3.5" />}
-          {closed ? "Not shown" : "Hidden"}
+          {card.hidden ? <EyeOff className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
+          {card.hidden ? "Hidden" : gone ? "Not shown" : "Link closed"}
         </span>
       ) : null}
       <button
@@ -120,6 +121,29 @@ function Tile({ card, index, count, links, counts, chosen, problem, onChoose, on
   );
 }
 
+/** A profile in the row of icons. Its form moves it, so the row needs no dragging. */
+function Dot({ card, place, count, links, chosen, problem, onChoose }: { card: Card; place: number; count: number; links: Links; chosen: boolean; problem: boolean; onChoose: () => void }) {
+  const closed = closedNote(card, links);
+  return (
+    <li data-card={card.id} className={cn("relative rounded-full outline-2 outline-offset-3 outline-transparent has-focus-visible:outline-current", chosen && "outline-current", problem && "outline-red-600 dark:outline-red-400")}>
+      <div inert className={cn((card.hidden || closed) && "opacity-40")} dangerouslySetInnerHTML={{ __html: iconHtml(faceOf(card, links, false)) }} />
+      <button
+        type="button"
+        aria-pressed={chosen}
+        aria-label={`Edit ${cardName(card)}. Icon ${place} of ${count}${card.hidden ? ", hidden" : ""}${closed ? `. ${closed}` : ""}`}
+        title={cardName(card)}
+        onClick={onChoose}
+        className="absolute inset-0 cursor-pointer rounded-full outline-none"
+      />
+      {card.hidden || closed ? (
+        <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
+          {card.hidden ? <EyeOff className="size-3" /> : <TriangleAlert className="size-3" />}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
 /** An empty card still shows what belongs on it. */
 const emptyWords = (face: ReturnType<typeof faceOf>) =>
   face.kind === "text" && !face.text ? { ...face, text: "Your text" } : face.kind === "heading" && !face.title ? { ...face, title: "Your heading" } : face;
@@ -130,12 +154,27 @@ export function Canvas({ name, design, links, chosen, problem, onChoose, onProfi
   onChoose: (id: string) => void; onProfile: () => void; onMove: (from: number, to: number) => void;
   onSize: (id: string, size: Size) => void; onPause: () => void; className?: string; children?: React.ReactNode;
 }) {
+  const icons = design.cards.filter(isTop);
+  const cards = design.cards.filter((card) => !isTop(card));
+  const cover = coverOf(design);
+  // Places in the grid, as places in the whole list.
+  const at = (place: number) => design.cards.indexOf(cards[place]);
   return (
     <div className={cn(themeClass(design.theme), className)}>
       <div className="page">
-        <button type="button" aria-label="Edit photo, name and text" onClick={onProfile} className="block w-full cursor-pointer rounded-2xl outline-2 outline-offset-8 outline-transparent hover:outline-(--line) focus-visible:outline-(--fg)">
-          <div inert dangerouslySetInnerHTML={{ __html: whoHtml({ name, title: design.title.trim() || null, about: design.about.trim() || null, photo: design.photo && photoUrl(design.photo) }) }} />
-        </button>
+        <div className={topClass(cover)}>
+          {cover ? <div inert className="contents" dangerouslySetInnerHTML={{ __html: coverHtml(cover) }} /> : null}
+          <button type="button" aria-label="Edit pictures, name and text" onClick={onProfile} className="block w-full cursor-pointer rounded-2xl outline-2 outline-offset-8 outline-transparent hover:outline-(--line) focus-visible:outline-(--fg)">
+            <div inert dangerouslySetInnerHTML={{ __html: whoHtml({ name, title: design.title.trim() || null, about: design.about.trim() || null, photo: design.photo && photoUrl(design.photo) }) }} />
+          </button>
+          {icons.length > 0 ? (
+            <ul className="icons">
+              {icons.map((card, place) => (
+                <Dot key={card.id} card={card} place={place + 1} count={icons.length} links={links} chosen={chosen === card.id} problem={problem === card.id} onChoose={() => onChoose(card.id)} />
+              ))}
+            </ul>
+          ) : null}
+        </div>
         <DragDropProvider
           sensors={sensors}
           plugins={(defaults) => [
@@ -143,24 +182,24 @@ export function Canvas({ name, design, links, chosen, problem, onChoose, onProfi
             Accessibility.configure({
               announcements: {
                 dragstart: () => "Picked up. Use the arrow keys to move it, space to put it down, escape to cancel.",
-                dragover: ({ operation: { source } }: DragOverEvent) => (isSortable(source) ? `Place ${source.index + 1} of ${design.cards.length}.` : undefined),
-                dragend: ({ operation: { source }, canceled }: DragEndEvent) => (canceled ? "Moving cancelled." : isSortable(source) ? `Put down at place ${source.index + 1} of ${design.cards.length}.` : undefined),
+                dragover: ({ operation: { source } }: DragOverEvent) => (isSortable(source) ? `Place ${source.index + 1} of ${cards.length}.` : undefined),
+                dragend: ({ operation: { source }, canceled }: DragEndEvent) => (canceled ? "Moving cancelled." : isSortable(source) ? `Put down at place ${source.index + 1} of ${cards.length}.` : undefined),
               },
               screenReaderInstructions: { draggable: "Press space to pick this card up, then move it with the arrow keys." },
             }),
           ]}
           onDragEnd={({ operation: { source }, canceled }) => {
-            if (!canceled && isSortable(source) && source.initialIndex !== source.index) onMove(source.initialIndex, source.index);
+            if (!canceled && isSortable(source) && source.initialIndex !== source.index) onMove(at(source.initialIndex), at(source.index));
           }}
         >
-          {design.cards.length > 0 ? (
+          {cards.length > 0 ? (
             <ul>
-              {design.cards.map((card, index) => (
+              {cards.map((card, index) => (
                 <Tile
                   key={card.id}
                   card={card}
                   index={index}
-                  count={design.cards.length}
+                  count={cards.length}
                   links={links}
                   counts={design.showCounts}
                   chosen={chosen === card.id}

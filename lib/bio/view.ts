@@ -1,6 +1,7 @@
 import { inkOn, mix, softer } from "@/lib/bio/colors";
-import type { CardKind, Palette, Size, Theme } from "@/lib/bio/design";
+import type { CardKind, Cover, Focus, Palette, PictureLook, Size, Theme } from "@/lib/bio/design";
 import { iconSvg, type IconName } from "@/lib/bio/icons";
+import { PICTURE_WIDTHS } from "@/lib/bio/limits";
 import { escapeHtml } from "@/lib/escape-html";
 import { BIO_SOURCE, taggedUrl } from "@/lib/links/source";
 
@@ -18,6 +19,10 @@ export type ViewCard = {
   code: string | null;
   locked: boolean;
   clicks: number | null;
+  /** Only of a picture card, where `title` says what it shows and `text` is written on it. */
+  look?: PictureLook;
+  /** Belongs in the row of icons under the name. */
+  top?: boolean;
 };
 
 /** What the page shows. The editor draws with the same lines, so the two cannot differ. */
@@ -27,6 +32,8 @@ export type BioView = {
   about: string | null;
   /** Address of the photo. */
   photo: string | null;
+  /** With the address of its picture. */
+  cover: Cover | null;
   theme: Theme;
   cards: ViewCard[];
 };
@@ -75,13 +82,30 @@ export const BIO_STYLE = `.bio{background:var(--bg);color:var(--fg);font:1.0625r
 .bio.bg-dots{background:radial-gradient(var(--bg2) 1.5px,transparent 1.6px) 0 0/22px 22px var(--bg)}
 .bio.bg-lines{background:repeating-linear-gradient(transparent 0 31px,var(--bg2) 31px 32px) var(--bg)}
 .bio *{box-sizing:border-box}
-.bio .page{display:block;width:100%;max-width:36rem;margin:0 auto;padding:2.5rem 1rem 1.5rem}
+.bio .page{display:block;width:100%;max-width:36rem;margin:0 auto;--pad:1rem;padding:2.5rem var(--pad) 1.5rem}
 .bio .who{display:grid;justify-items:center;text-align:center}
 .bio.al-left .who{justify-items:start;text-align:left}
 .bio .photo{display:grid;place-items:center;width:6.5rem;height:6.5rem;margin-bottom:1rem;border-radius:50%;object-fit:cover;background:var(--accent);color:var(--on);font-size:2.5rem;font-weight:600}
 .bio h1{margin:0;max-width:100%;font-size:1.75rem;line-height:1.15;letter-spacing:-.02em;font-weight:700;overflow-wrap:anywhere;text-wrap:balance}
 .bio .who p{margin:.25rem 0 0;max-width:100%;color:var(--soft);overflow-wrap:anywhere}
 .bio .who .about{margin-top:.75rem;max-width:44ch;color:var(--fg);text-wrap:pretty}
+.bio .above{margin-top:-2.5rem}
+.bio .above .back{display:block;width:calc(100% + 2*var(--pad));max-width:none;aspect-ratio:5/2;margin:0 calc(-1*var(--pad));border-radius:0 0 var(--radius) var(--radius);object-fit:cover;background:var(--tint)}
+.bio .above .photo{position:relative;margin-top:-3.25rem;border:4px solid var(--bg)}
+.bio .behind{position:relative;display:grid;align-content:end;min-height:20rem;margin:-2.5rem calc(-1*var(--pad)) 0;padding:3rem var(--pad) 1.5rem;border-radius:0 0 var(--radius) var(--radius);overflow:hidden;background:#333;color:#fff}
+.bio .behind .back{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bio .behind:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.62) 9.5rem,rgba(0,0,0,.72))}
+.bio .behind>:not(.back){position:relative;z-index:1}
+.bio .top.behind .who p{color:#fff}
+.bio ul.icons{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin:1rem 0 0}
+.bio.al-left ul.icons{justify-content:flex-start}
+.bio .dot{display:grid;place-items:center;width:2.75rem;height:2.75rem;border:1px solid var(--line);border-radius:min(var(--radius),50%);overflow:hidden;background:var(--card);color:var(--fg)}
+.bio .dot svg{width:1.375rem;height:1.375rem}
+.bio .dot img{width:100%;height:100%;object-fit:cover}
+.bio.bt-outline .dot{background:transparent;border:2px solid var(--fg)}
+.bio.bt-solid .dot{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.bio .top.behind .dot{background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.65);color:#fff}
+.bio a.dot:hover{box-shadow:0 0 0 2px currentColor}
 .bio ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin:2rem 0 0;padding:0;list-style:none}
 .bio .c{display:grid;min-width:0;grid-column:span 2}
 .bio .c.small{grid-column:span 1}
@@ -118,22 +142,48 @@ export const BIO_STYLE = `.bio{background:var(--bg);color:var(--fg);font:1.0625r
 .bio .head h2{margin:1rem 0 0;font-size:1.25rem;line-height:1.25;font-weight:700;overflow-wrap:anywhere}
 .bio.al-center .head h2{text-align:center}
 .bio .text p{margin:0;max-width:100%;white-space:pre-line;overflow-wrap:anywhere;text-wrap:pretty}
-.bio .image .box{min-height:0;padding:0;overflow:hidden;border-radius:var(--radius)}
-.bio .image img,.bio .image .blank{display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover;background:var(--tint)}
-.bio .image.wide img,.bio .image.wide .blank{aspect-ratio:2}
+.bio .top.behind a:focus-visible{outline-color:#fff}
+.bio .image .box{display:grid;grid-template:1fr/minmax(0,1fr);gap:0;min-height:0;padding:0;overflow:hidden;border-radius:var(--radius)}
+.bio .image img,.bio .image .blank{grid-area:1/1;display:block;width:100%;height:100%;aspect-ratio:1;object-fit:cover;background:var(--tint)}
+.bio .image.as-wide img,.bio .image.as-wide .blank,.bio .image.as-original .blank{aspect-ratio:2}
+.bio .image.as-tall img,.bio .image.as-tall .blank{aspect-ratio:4/5}
+.bio .image.as-original img{aspect-ratio:auto}
+.bio .image .box .cap{grid-area:1/1;align-self:end;padding:3.25rem .875rem .75rem;background:linear-gradient(transparent,rgba(0,0,0,.66) 2.75rem);color:#fff}
+.bio .image .cap b{font-size:1.125rem;line-height:1.25}
+.bio .image.large .cap b{font-size:1.375rem}
+.bio .image.small .cap b{font-size:1rem}
+.bio .image .cap small{color:inherit}
+.bio .image.under .box{grid-template-rows:1fr auto;background:var(--card);border-color:var(--line)}
+.bio.bt-outline .image.under .box{background:transparent;border-color:var(--fg)}
+.bio .image.under .box .cap{grid-area:2/1;padding:.75rem .875rem;background:none;color:var(--fg)}
+.bio .image.large{margin-inline:calc(-1*var(--pad))}
+.bio .image.large .box{border-width:0;border-radius:0}
 .bio .none{margin:2rem 0 0;color:var(--soft);text-align:center}
 .bio footer{display:flex;flex-wrap:wrap;justify-content:center;gap:0 1.5rem;padding:0 1rem 1.5rem}
 .bio footer a{display:inline-flex;align-items:center;gap:.5rem;min-height:2.75rem;color:var(--soft);font-size:1rem}
 .bio footer .brand{color:var(--fg);font-weight:600;text-decoration:none}
 .bio footer svg{width:1.5rem;height:1.5rem}
-@media (max-width:22rem){.bio .page{padding-inline:.75rem}.bio .small .box{padding:.75rem}}
+@media (max-width:22rem){.bio .page{--pad:.75rem}.bio .small:not(.image) .box{padding:.75rem}}
 @media print{.bio{background:#fff}}`;
 
 const picture = (src: string, size: [number, number], name: string, alt = "") =>
   `<img class="${name}" src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="${size[0]}" height="${size[1]}" loading="lazy" decoding="async">`;
 
+/** Where a cut picture is held. The numbers were checked: see design-schema.ts. */
+const held = ({ x, y }: Focus) => (x === 50 && y === 50 ? "" : `object-position:${Number(x)}% ${Number(y)}%`);
+
+/** A large picture, in as few bytes as the screen needs. `share` is its part of the page's width. */
+function photoTag(src: string, { name, alt, style, share, first = false }: { name?: string; alt: string; style: string; share: 1 | 2; first?: boolean }): string {
+  const at = (width: number) => escapeHtml(`${src}?w=${width}`);
+  return `<img${name ? ` class="${name}"` : ""} src="${at(1280)}" srcset="${PICTURE_WIDTHS.map((width) => `${at(width)} ${width}w`).join(",")}" sizes="(max-width:36rem) ${100 / share}vw,${36 / share}rem" alt="${escapeHtml(alt)}"${style ? ` style="${style}"` : ""} ${first ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+}
+
+const onPicture = ({ text, look }: Pick<ViewCard, "text" | "look">) => text !== "" && look?.words !== "none";
+
 /** Classes of the place that a card takes. The editor puts them on its own element. */
-export const cardClass = ({ kind, size, image }: Pick<ViewCard, "kind" | "size" | "image">) => {
+export const cardClass = (card: Pick<ViewCard, "kind" | "size" | "image" | "text" | "look">) => {
+  const { kind, size, image, look } = card;
+  if (kind === "image") return `c image ${size} as-${look?.shape ?? "square"}${look?.words === "under" && onPicture(card) ? " under" : ""}`;
   const linked = kind === "link" || kind === "featured" || kind === "social";
   return ["c", kind === "heading" ? "head" : kind, kind === "heading" ? "wide" : size, linked && "linked", linked && image && (size === "large" || kind === "featured") && "pic"]
     .filter(Boolean)
@@ -142,18 +192,39 @@ export const cardClass = ({ kind, size, image }: Pick<ViewCard, "kind" | "size" 
 
 /** The inside of a card. Every text in it was typed by somebody, so all of it goes through escapeHtml(). */
 export function cardHtml(card: ViewCard): string {
-  const { kind, size, title, text, icon, image, code, clicks } = card;
+  const { kind, size, title, text, icon, image, code, locked, clicks, look } = card;
   if (kind === "heading") return `<h2 dir="auto">${escapeHtml(title)}</h2>`;
   if (kind === "text") return `<div class="box"><p dir="auto">${escapeHtml(text)}</p></div>`;
   const box = (inside: string) =>
     code ? `<a class="box" href="${escapeHtml(taggedUrl(`/${code}`, BIO_SOURCE))}">${inside}</a>` : `<div class="box">${inside}</div>`;
-  if (kind === "image") return box(image ? picture(image, size === "wide" ? [800, 400] : [800, 800], "", title) : '<span class="blank"></span>');
+  if (kind === "image") {
+    const shown = onPicture(card);
+    // A reader says the words once, and a link always has a name.
+    const alt = shown && (!title || title === text) ? "" : title || text || (code ? "Picture" : "");
+    const style = [look && held(look), look?.shape === "original" && look.ratio ? `aspect-ratio:${Number(look.ratio)}` : ""].filter(Boolean).join(";");
+    return box(
+      `${image ? photoTag(image, { alt, style, share: size === "small" ? 2 : 1 }) : '<span class="blank"></span>'}${
+        shown ? `<span class="cap"><b dir="auto">${escapeHtml(text)}</b>${locked && code ? "<small>Needs a password</small>" : ""}</span>` : ""
+      }`,
+    );
+  }
   const mark = !image
     ? icon ? `<i class="ic">${iconSvg(icon)}</i>` : ""
     : size === "large" || kind === "featured" ? picture(image, [800, 450], "cover") : picture(image, [80, 80], "ic");
   const count = clicks === null ? "" : `<span class="count">${number.format(clicks)} ${clicks === 1 ? "click" : "clicks"}</span>`;
   return box(`${mark}<span><b dir="auto">${escapeHtml(title)}</b>${text ? `<small dir="auto">${escapeHtml(text)}</small>` : ""}</span>${count}`);
 }
+
+/** A profile as a small icon. Its name is only read aloud, or shown by a mouse that rests on it. */
+export function iconHtml({ title, icon, image, code }: ViewCard): string {
+  const inside = image ? `<img src="${escapeHtml(image)}?w=480" alt="" width="44" height="44" decoding="async">` : iconSvg(icon ?? "link");
+  const name = escapeHtml(title);
+  return code ? `<a class="dot" href="${escapeHtml(taggedUrl(`/${code}`, BIO_SOURCE))}" title="${name}" aria-label="${name}">${inside}</a>` : `<span class="dot" title="${name}">${inside}</span>`;
+}
+
+/** The top of the page: the large picture, then who it is, then the icons. */
+export const topClass = (cover: Cover | null) => (cover ? `top ${cover.look}` : "top");
+export const coverHtml = (cover: Cover | null) => (cover ? photoTag(cover.image, { name: "back", alt: "", style: held(cover), share: 1, first: true }) : "");
 
 export const WHO_LOGO =
   '<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#17513b"/><rect x="7" y="12.5" width="8" height="14" rx="2" fill="#fff"/><rect x="17" y="5.5" width="8" height="14" rx="2" fill="#f2b705"/></svg>';
@@ -171,8 +242,9 @@ export function whoHtml({ name, title, about, photo }: Pick<BioView, "name" | "t
 export function bioBody(view: BioView, preview = false): string {
   // The editor has a main part of its own.
   const main = preview ? "div" : "main";
-  const cards = view.cards.map((card) => `<li class="${cardClass(card)}">${cardHtml(card)}</li>`);
-  return `<${main} class="page">${whoHtml(view)}${
-    cards.length > 0 ? `<ul>${cards.join("")}</ul>` : `<p class="none">No links here yet.</p>`
+  const icons = view.cards.filter((card) => card.top).map((card) => `<li>${iconHtml(card)}</li>`);
+  const cards = view.cards.filter((card) => !card.top).map((card) => `<li class="${cardClass(card)}">${cardHtml(card)}</li>`);
+  return `<${main} class="page"><div class="${topClass(view.cover)}">${coverHtml(view.cover)}${whoHtml(view)}${icons.length > 0 ? `<ul class="icons">${icons.join("")}</ul>` : ""}</div>${
+    cards.length > 0 ? `<ul>${cards.join("")}</ul>` : icons.length > 0 ? "" : `<p class="none">No links here yet.</p>`
   }</${main}><footer><a class="brand" href="/">${WHO_LOGO}TapTrail</a><a href="/report?link=${encodeURIComponent(`@${view.name}`)}">Report this page</a></footer>`;
 }

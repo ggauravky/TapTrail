@@ -44,7 +44,7 @@ describe("names of bio pages", () => {
 
 describe("the public page", () => {
   const card: PublicCard = { kind: "link", size: "wide", code: "abc", title: "Shop", text: "shop.example", icon: "link", image: null, locked: false, clicks: null, expiresAt: null };
-  const page: PublicPage = { name: "maya", ownerId: "user_secret", title: null, about: null, photo: null, theme: firstTheme, cards: [card], files: {} };
+  const page: PublicPage = { name: "maya", ownerId: "user_secret", title: null, about: null, photo: null, cover: null, theme: firstTheme, cards: [card], files: {} };
   const attack = `"><script>alert(1)</script><img src=x onerror='x'>&`;
 
   it("never lets text from people become HTML", () => {
@@ -77,7 +77,7 @@ describe("the public page", () => {
 const base = { size: "wide", hidden: false } as const;
 const id = (n: number) => `00000000-0000-7000-8000-00000000000${n}`;
 const linkCard = (n: number, title = `Link ${n}`): Card => ({ ...base, id: `c${n}`, kind: "link", linkId: id(n), title, note: "", icon: null, image: null });
-const design = (...cards: Card[]): Design => ({ v: 1, title: "", about: "", photo: null, showCounts: false, theme: firstTheme, cards });
+const design = (...cards: Card[]): Design => ({ v: 1, title: "", about: "", photo: null, cover: null, showCounts: false, theme: firstTheme, cards });
 const plain = { title: "", about: "", photo: null, showCounts: false };
 
 describe("cards", () => {
@@ -107,6 +107,75 @@ describe("cards", () => {
     expect(twice.cards.map((card) => card.id)).toEqual(["c1", "new", "c2"]);
     expect(linkItems(twice)).toHaveLength(2);
     expect(asKind(asKind(linkCard(1), "social"), "featured")).toMatchObject({ kind: "featured", linkId: id(1), title: "Link 1" });
+  });
+});
+
+describe("pictures, the cover and the icons", () => {
+  type Picture = Extract<Card, { kind: "image" }>;
+  const shot: Picture = { ...base, id: "p", kind: "image", image: id(7), alt: "", caption: "", linkId: id(1), words: "over", shape: "square", ratio: 1.5, x: 50, y: 50 };
+  const link: LinkFacts = { code: "abc", open: true, host: "shop.example", locked: false, image: false, clicks: null };
+  const draw = (change: Partial<Picture> = {}, facts: LinkFacts | undefined = link) => {
+    const face = cardFace({ ...shot, ...change }, facts);
+    return bioBody({ name: "maya", title: null, about: null, photo: null, cover: null, theme: firstTheme, cards: [{ ...face, image: face.image && `/x/${face.image}` }] });
+  };
+  const top = (n: number): Card => ({ ...base, id: `s${n}`, kind: "social", top: true, linkId: id(n), title: `Site ${n}`, icon: null, image: null });
+
+  it("look the same as before in a design from before", () => {
+    const old = (size: string) => readDesign({ ...design(), cover: undefined, cards: [{ id: "p", size, hidden: false, kind: "image", image: id(7), alt: "Sea", linkId: null }] })?.cards[0];
+    expect(old("small")).toMatchObject({ size: "small", shape: "square", caption: "", x: 50, y: 50 });
+    expect(old("wide")).toMatchObject({ size: "wide", shape: "wide" });
+    expect(old("large")).toMatchObject({ size: "wide", shape: "square" });
+    const { cards, cover } = readDesign({ ...design(), cover: undefined, cards: [{ ...base, id: "s", kind: "social", linkId: id(1), title: "X", icon: null, image: null }] })!;
+    expect(cards[0]).toMatchObject({ top: false });
+    expect(cover).toBeNull();
+  });
+  it("are stored the same way twice, or a page would always look changed", () => {
+    const once = designSchema.parse(design({ ...shot, size: "large" }, top(1)));
+    expect(JSON.stringify(designSchema.parse(once))).toBe(JSON.stringify(once));
+    expect(once.cards[0]).toMatchObject({ size: "large", shape: "square" });
+  });
+  it("refuse numbers and words that could become styles", () => {
+    for (const wrong of [{ x: "1%;color:red" }, { y: 101 }, { x: -1 }, { ratio: 0 }, { ratio: "1" }, { shape: "round" }, { words: "up" }]) {
+      expect(designSchema.safeParse(design({ ...shot, ...wrong } as Card)).success, JSON.stringify(wrong)).toBe(false);
+    }
+    expect(designSchema.safeParse({ ...design(), cover: { image: "x", look: "above", x: 1, y: 1 } }).success).toBe(false);
+  });
+  it("lead to their link, and stay without it when it is closed", () => {
+    expect(draw()).toContain('href="/abc?via=bio"');
+    const closed = draw({}, { ...link, open: false });
+    expect(closed).not.toContain("via=bio");
+    expect(closed).toContain("/x/");
+    expect(isShown(shot, { ...link, open: false })).toBe(true);
+    expect(isShown(shot)).toBe(true);
+  });
+  it("always have a name for a reader, and say it once", () => {
+    expect(draw({ caption: "Book" })).toMatch(/alt="" .*<b dir="auto">Book<\/b>/);
+    expect(draw({ caption: "Book", alt: "A red book" })).toContain('alt="A red book"');
+    expect(draw({ caption: "Book", words: "none" })).toContain('alt="Book"');
+    expect(draw({ caption: "Book", words: "none" })).not.toContain("<b ");
+    expect(draw()).toContain('alt="Picture"');
+  });
+  it("are cut where the owner wants, or not at all", () => {
+    expect(draw()).not.toContain("object-position");
+    expect(draw({ x: 20, y: 80 })).toContain('style="object-position:20% 80%"');
+    expect(draw({ shape: "original" })).toContain("aspect-ratio:1.5");
+    expect(draw({ caption: "Book", words: "under" })).toContain("as-square under");
+    expect(draw({ words: "under" })).not.toContain(" under");
+  });
+  it("keep the picture when an older version of the app took the link away", () => {
+    expect(reconcile(design(shot, linkCard(2)), plain, []).cards).toEqual([{ ...shot, linkId: null }]);
+    expect(linkItems(design({ ...shot, caption: "Book", alt: "Red" }))[0].title).toBe("Book");
+  });
+  it("put profiles in a row under the name, outside the grid", () => {
+    const cards = [top(1), top(2)].map((card) => cardFace(card, { ...link, host: "www.instagram.com" }));
+    const html = bioBody({ name: "maya", title: null, about: null, photo: null, cover: { image: "/x/c", look: "behind", x: 10, y: 50 }, theme: firstTheme, cards });
+    expect(html.match(/class="dot"/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="Site 1"');
+    expect(html).not.toMatch(/class="c |No links here yet/);
+    expect(html).toContain('class="top behind"');
+    expect(html).toContain("object-position:10% 50%");
+    expect(asKind(top(1), "link")).not.toHaveProperty("top");
+    expect(asKind(linkCard(1), "social")).toMatchObject({ top: false });
   });
 });
 

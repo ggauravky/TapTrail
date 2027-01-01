@@ -105,7 +105,7 @@ async function open(tx: Prisma.TransactionClient, userId: string, sent: Design):
     tx.bioPhoto.findMany({ where: { id: { in: pictureIds(sent) }, pageId: page.id, erasedAt: null }, select: { id: true } }),
   ]);
   const known = new Set(links.map(({ id }) => id));
-  const design = withPictures({ ...sent, cards: sent.cards.filter((card) => !hasLink(card) || known.has(card.linkId)) }, new Set(photos.map(({ id }) => id)));
+  const design = withPictures({ ...sent, cards: sent.cards.flatMap((card) => (!hasLink(card) || known.has(card.linkId) ? [card] : card.kind === "image" ? [{ ...card, linkId: null }] : [])) }, new Set(photos.map(({ id }) => id)));
   return {
     pageId: page.id,
     blocked: page.blockedAt !== null,
@@ -156,7 +156,7 @@ function unfinished(design: Design): DraftReply | null {
     if (card.hidden) continue;
     const missing =
       card.kind === "text" ? !card.text && "Write something on this card, or remove it."
-      : card.kind === "image" ? !card.image && "Choose a picture for this card, or remove it."
+      : card.kind === "image" ? (!card.image ? "Choose a picture for this card, or remove it." : card.linkId && !card.caption && !card.alt && "Give this picture a title, or say what it shows, so that everyone knows where it leads.")
       : !card.title && (card.kind === "heading" ? "Write the heading, or remove it." : "Give every link a title.");
     if (missing) return { ok: false, message: missing, card: card.id };
   }

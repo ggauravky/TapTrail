@@ -1,7 +1,8 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eye, EyeOff, Link2, Trash2, Unlink } from "lucide-react";
 import { useId, useState } from "react";
+import { FocusField } from "@/components/bio-focus";
 import { Options, type Links } from "@/components/bio-parts";
 import { PictureField } from "@/components/bio-photo";
 import { Field } from "@/components/field";
@@ -10,19 +11,26 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { asKind } from "@/lib/bio/cards";
-import { CARD_TEXT_MAX, hasLink, isLinkCard, kindNames, NOTE_MAX, sizes, type Card } from "@/lib/bio/design";
+import { CARD_TEXT_MAX, hasLink, isLinkCard, isTop, kindNames, MIDDLE, NOTE_MAX, pictureSizes, shapes, sizes, words, type Card } from "@/lib/bio/design";
 import { iconNames, icons, iconSvg, type IconName } from "@/lib/bio/icons";
 import { ITEM_TITLE_MAX } from "@/lib/bio/limits";
 import type { LinkState } from "@/lib/links/state";
 import { cn } from "cn";
 
-export const closedNotes: Partial<Record<LinkState, string>> = {
-  off: "This link is off, so visitors do not see the card.",
-  blocked: "TapTrail disabled this link, so visitors do not see the card.",
-  expired: "This link has expired, so visitors do not see the card.",
-  full: "This link reached its click limit, so visitors do not see the card.",
+const closedNotes: Partial<Record<LinkState, string>> = {
+  off: "This link is off",
+  blocked: "TapTrail disabled this link",
+  expired: "This link has expired",
+  full: "This link reached its click limit",
 };
-export const DELETED = "This link was deleted, so visitors do not see the card.";
+
+/** Why visitors cannot use the link of a card, or null. A picture stays on the page without its link. */
+export function closedNote(card: Card, links: Links): string | null {
+  if (!hasLink(card)) return null;
+  const link = links[card.linkId];
+  const why = link ? closedNotes[link.state] : "This link was deleted";
+  return why ? `${why}, so visitors ${card.kind === "image" ? "see the picture without a link" : "do not see the card"}.` : null;
+}
 
 const Drawing = ({ name }: { name: IconName }) => <span aria-hidden="true" className="[&_svg]:size-5" dangerouslySetInnerHTML={{ __html: iconSvg(name) }} />;
 
@@ -94,11 +102,11 @@ export function TextArea({ label, value, max, rows = 3, hint, invalid, onChange,
   );
 }
 
-export type CardTools = { onMove: (by: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void };
+export type CardTools = { onMove: (by: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; /** Opens the list of links for a picture. */ onPickLink: () => void };
 
 /** Everything about one card. Beside the page on wide screens, in a sheet on phones. */
 export function CardForm({
-  card, links, place, count, images, problem, onChange, onPause, onMove, onDuplicate, onRemove,
+  card, links, place, count, images, problem, onChange, onPause, onMove, onDuplicate, onRemove, onPickLink,
 }: {
   card: Card;
   links: Links;
@@ -110,7 +118,8 @@ export function CardForm({
   onPause: () => void;
 } & CardTools) {
   const link = hasLink(card) ? links[card.linkId] : undefined;
-  const closed = hasLink(card) ? (link ? closedNotes[link.state] : DELETED) : null;
+  const closed = closedNote(card, links);
+  const top = isTop(card);
   const textOf = (field: string) => `${card.id} ${field}`;
   return (
     <div className="space-y-5">
@@ -147,7 +156,30 @@ export function CardForm({
       ) : null}
       {card.kind === "image" ? (
         <>
-          {images ? <PictureField label="Picture" use="card" picture={card.image} onChange={(image) => onChange({ ...card, image })} /> : null}
+          {images ? <PictureField label="Picture" use="card" picture={card.image} onChange={(image, ratio) => onChange({ ...card, image, ratio, ...MIDDLE })} /> : null}
+          <div>
+            <p className="font-semibold">Link (optional)</p>
+            {card.linkId ? null : <p className="mt-1 text-sm text-pretty text-muted-foreground">Visitors who press the picture go to it, and the click is counted.</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="outline" onClick={onPickLink}><Link2 aria-hidden="true" /> {card.linkId ? "Change link" : "Add a link"}</Button>
+              {card.linkId ? <Button variant="ghost" onClick={() => onChange({ ...card, linkId: null })}><Unlink aria-hidden="true" /> Remove link</Button> : null}
+            </div>
+          </div>
+          <Field
+            name="caption"
+            label="Title (optional)"
+            autoComplete="off"
+            dir="auto"
+            maxLength={ITEM_TITLE_MAX}
+            value={card.caption}
+            onBlur={onPause}
+            onChange={(event) => onChange({ ...card, caption: event.target.value }, textOf("caption"))}
+          />
+          {card.caption ? <Options label="Show the title" options={words} value={card.words} onChange={(next) => onChange({ ...card, words: next })} /> : null}
+          <Options label="Shape" options={shapes} value={card.shape} onChange={(shape) => onChange({ ...card, shape })} />
+          {card.image && card.shape !== "original" ? (
+            <FocusField picture={card.image} x={card.x} y={card.y} onPause={onPause} onChange={(focus) => onChange({ ...card, ...focus }, textOf("focus"))} />
+          ) : null}
           <Field
             name="alt"
             label="What it shows"
@@ -161,7 +193,15 @@ export function CardForm({
           />
         </>
       ) : null}
-      {card.kind !== "heading" ? <Options label="Size" options={sizes} value={card.size} onChange={(size) => onChange({ ...card, size })} /> : null}
+      {card.kind === "social" ? (
+        <Options
+          label="Place"
+          options={{ icon: "Icon under your name", card: "Card" }}
+          value={card.top ? "icon" : "card"}
+          onChange={(next) => onChange({ ...card, top: next === "icon" })}
+        />
+      ) : null}
+      {card.kind !== "heading" && !top ? <Options label="Size" options={card.kind === "image" ? pictureSizes : sizes} value={card.size} onChange={(size) => onChange({ ...card, size })} /> : null}
       {isLinkCard(card) ? (
         <>
           <div className="space-y-2">
@@ -187,10 +227,10 @@ export function CardForm({
       <div className={cn("-mx-2 flex flex-wrap border-t pt-3")}>
         {/* Not `disabled`, which would take the focus away at the first and last place. */}
         <Button variant="ghost" aria-disabled={place === 0} onClick={() => place > 0 && onMove(-1)} className="px-3 aria-disabled:opacity-40">
-          <ArrowUp aria-hidden="true" /> Move up
+          {top ? <ArrowLeft aria-hidden="true" /> : <ArrowUp aria-hidden="true" />} {top ? "Move earlier" : "Move up"}
         </Button>
         <Button variant="ghost" aria-disabled={place === count - 1} onClick={() => place < count - 1 && onMove(1)} className="px-3 aria-disabled:opacity-40">
-          <ArrowDown aria-hidden="true" /> Move down
+          {top ? <ArrowRight aria-hidden="true" /> : <ArrowDown aria-hidden="true" />} {top ? "Move later" : "Move down"}
         </Button>
         <Button variant="ghost" onClick={onDuplicate} className="px-3">
           <Copy aria-hidden="true" /> Duplicate

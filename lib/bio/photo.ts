@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { PHOTOS_MAX } from "@/lib/bio/limits";
+import { RATIO_MAX, RATIO_MIN } from "@/lib/bio/design";
+import { PHOTOS_MAX, PICTURE_WIDTHS } from "@/lib/bio/limits";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { destroyImage, ImageError, IMAGES_DOWN, publicIdFor, uploadImage } from "@/lib/images/cloudinary";
@@ -10,10 +11,13 @@ import { OFFLINE } from "@/lib/links/create";
 import { isPaused, PAUSED } from "@/lib/security/pauses";
 import { allowed } from "@/lib/security/rate-limit";
 
-export type PhotoReply = { id?: string; message?: string };
+export type PhotoReply = { id?: string; /** Width by height. */ ratio?: number; message?: string };
+
+/** The smaller width that an address asks for. Any other number gives the whole file, so nobody can order new copies. */
+export const widthIn = (url: string) => PICTURE_WIDTHS.find((width) => String(width) === new URL(url).searchParams.get("w"));
 
 /** A square for the photo of a person. Pictures on cards keep their shape, and CSS cuts them. */
-const shapes = { photo: "c_fill,h_480,w_480", card: "c_limit,h_1000,w_1000" } as const;
+const shapes = { photo: "c_fill,h_480,w_480", card: "c_limit,h_1600,w_1600" } as const;
 export type PhotoUse = keyof typeof shapes;
 
 /** Stores a picture for the page. Nobody but its owner sees it before a design with it is published. */
@@ -47,7 +51,7 @@ export async function storePhoto(userId: string, file: unknown, use: PhotoUse = 
     }
     await db().bioPhoto.create({ data: { id, pageId: page.id, publicId: stored.publicId, bytes: stored.bytes } });
     loose = null;
-    return { id };
+    return { id, ratio: Math.min(RATIO_MAX, Math.max(RATIO_MIN, Math.round((stored.width / stored.height) * 1000) / 1000)) };
   } catch (error) {
     await reportError("Store bio photo", error);
     return { message: OFFLINE };

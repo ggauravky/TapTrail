@@ -25,7 +25,10 @@ export function cardFace(card: Card, link?: LinkFacts): ViewCard {
   if (card.kind === "heading") return { ...bare, title: card.title };
   if (card.kind === "text") return { ...bare, text: card.text };
   const code = link?.open ? link.code : null;
-  if (card.kind === "image") return { ...bare, title: card.alt, image: card.image, code, locked: link?.locked ?? false };
+  if (card.kind === "image") {
+    const { alt, caption, image, shape, words, x, y, ratio } = card;
+    return { ...bare, title: alt, text: caption, image, code, locked: link?.locked ?? false, look: { shape, words, x, y, ratio } };
+  }
   const title = card.title || link?.code || "";
   const line = card.kind === "social" ? "" : card.note || (link ? under(link) : "");
   return {
@@ -37,6 +40,7 @@ export function cardFace(card: Card, link?: LinkFacts): ViewCard {
     code,
     locked: link?.locked ?? false,
     clicks: link?.clicks ?? null,
+    top: card.kind === "social" && card.top,
   };
 }
 
@@ -65,6 +69,6 @@ export function asKind(card: Card, kind: "link" | "featured" | "social"): Card {
   const { id, size, hidden, linkId, title, icon, image } = card;
   const rest = { id, hidden, linkId, title, icon, image };
   const note = "note" in card ? card.note : "";
-  if (kind === "social") return { kind, size: "small", ...rest };
+  if (kind === "social") return { kind, size: "small", top: false, ...rest };
   return { kind, size: kind === "featured" && size === "small" ? "large" : size, note, ...rest };
 }
