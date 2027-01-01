@@ -4,7 +4,7 @@ const BASE62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const CODE_LENGTH = 7;
 
 /** Names the app uses now, may use later, or that would mislead visitors. */
-const RESERVED = new Set(
+export const RESERVED = new Set(
   `about abuse account accounts admin administrator analytics api app apps assets assistants
   auth billing blog cdn clerk contact dashboard demo dev docs domain domains
   download edit embed error export faq favicon feedback files help home host

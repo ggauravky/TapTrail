@@ -59,13 +59,13 @@ export const publicIdFor = (id: string) =>
  * Only the new WebP is stored, never the file that was sent. Cloudinary leaves
  * place, camera and other details out of a picture it makes itself.
  */
-export async function uploadImage(bytes: Uint8Array<ArrayBuffer>, publicId: string) {
+export async function uploadImage(bytes: Uint8Array<ArrayBuffer>, publicId: string, fit = "c_limit,h_2000,w_2000") {
   const form = signedForm({
     public_id: publicId,
     type: "authenticated",
     allowed_formats: "jpg,png,webp",
     overwrite: "false",
-    transformation: "c_limit,h_2000,w_2000/f_webp/q_auto:good",
+    transformation: `${fit}/f_webp/q_auto:good`,
   });
   form.set("file", new Blob([bytes]));
   const reply = await post("upload", form);

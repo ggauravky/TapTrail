@@ -7,13 +7,14 @@ What protects TapTrail, what an admin sees, and what to do in an attack.
 | Layer | What it does |
 | --- | --- |
 | Vercel | Stops large network attacks on all plans, before they reach TapTrail |
-| Flood brake ([flood.ts](../lib/security/flood.ts)) | Counts requests of each network in memory and needs neither Redis nor the database. Short links: 600 at once, then 10 a second. Pages and AI apps: 3,000 at once, then 50 a second |
+| Flood brake ([flood.ts](../lib/security/flood.ts)) | Counts requests of each network in memory and needs neither Redis nor the database. Short links and bio pages: 600 at once, then 10 a second. Pages and AI apps: 3,000 at once, then 50 a second |
 | Limits ([rate-limit.ts](../lib/security/rate-limit.ts)) | Links, passwords, code guessing, keys, sign-ins, reports and more, shared by all servers through Redis |
 | Checks | Dangerous and imitated addresses, a browser check, owner checks on everything, limits on the size of requests |
 | Browser rules ([policy.ts](../lib/security/policy.ts)) | Pages load scripts only from TapTrail and Cloudflare's check. Pages of short links run one known script and nothing else |
 
 Good to know:
 
+- Bio pages show text from people to everyone. All of it goes through `escapeHtml()` in [view.ts](../lib/bio/view.ts), and the browser rules let nothing but one known script run.
 - The brake counts on each server for itself. With several servers running, a network can send more than the numbers above.
 - IPv6 addresses of one home count as one network. Visitors in the statistics are still counted by the whole address.
 - After 1,000 wrong passwords on one link within ten minutes, from everyone together, the link is shut for up to ten minutes. Someone could do this on purpose to lock a link. The other choice would be endless guessing.
@@ -42,7 +43,7 @@ Sentry gets one message when a kind passes its mark within one hour. The marks a
 1. **Look at Admin, Security.** Which kind grows, and is the site slow?
 2. **Site slow or down:** in Vercel, open the project, then Firewall, and turn on Attack Mode. It is free. Every visitor then passes a short check. AI apps, scripts and some link previews cannot pass it, so turn it off afterwards.
 3. **One address causes it:** Vercel's Firewall shows it. Block it there. The free plan has a few such rules.
-4. **Many false accounts, bad links or strange apps:** pause new accounts, new links or new AI apps in Admin, Security. Short links and people who are signed in go on.
+4. **Many false accounts, bad links or strange apps:** pause new accounts, new links, changes to bio pages or new AI apps in Admin, Security. Short links and people who are signed in go on.
 5. **An account was taken over:** open it under Admin, Users. Sign it out everywhere, and turn off its keys and apps. Block it only to stop its links too.
 6. **A secret got out:** make a new one in the service it belongs to, change it in Vercel and deploy. For `BETTER_AUTH_SECRET`, read [the note](sign-in.md#the-secret) first.
 7. Open the switches again. Each change is in the admin log.

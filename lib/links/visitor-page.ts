@@ -1,4 +1,8 @@
+import { escapeHtml } from "@/lib/escape-html";
 import { THEME_SCRIPT } from "@/lib/security/policy";
+
+export { escapeHtml };
+
 export type VisitorForm = {
   /** Without a password field the form is only a button. */
   password: boolean;
@@ -12,9 +16,6 @@ export type VisitorForm = {
 
 /** A way on that the visitor chooses. */
 export type VisitorLink = { href: string; label: string };
-
-export const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const formHtml = ({ password, button, error, from, visitId }: VisitorForm) => `<form method="post">
 <input type="hidden" name="from" value="${escapeHtml(from ?? "")}">

@@ -1,5 +1,6 @@
 import "server-only";
 import { after } from "next/server";
+import { refreshPages } from "@/lib/bio/cache";
 import { reportError } from "@/lib/errors";
 import { redis, redisKey } from "@/lib/redis";
 
@@ -68,8 +69,13 @@ async function removeKeys(codes: string[]): Promise<void> {
 /** Redis gets a second chance, because an old entry would keep a closed link alive. */
 export async function updateCache(codes: string[], closed: boolean): Promise<boolean> {
   if (codes.length === 0) return true;
+  // A bio page shows only links that work, so it is read again too. The link itself has
+  // the last word, so a page that could not be cleared opens nothing it should not.
+  const pages = refreshPages({ codes });
   const run = () => (closed ? blockCache(codes) : clearCache(...codes));
-  if (await run()) return true;
+  const done = await run();
+  await pages;
+  if (done) return true;
   await new Promise((resolve) => setTimeout(resolve, 500));
   return run();
 }

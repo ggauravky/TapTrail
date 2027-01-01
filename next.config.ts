@@ -1,6 +1,7 @@
 import createMDX from "@next/mdx";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { BIO_PATHS } from "./lib/bio/paths";
 import { SHORT_LINK_PATHS } from "./lib/links/code";
 import { pagePolicy, VISITOR_POLICY } from "./lib/security/policy";
 
@@ -16,6 +17,9 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // "@" starts a parallel route in the app folder, so a bio page lives at /p/name inside.
+  // These run before the route for short links.
+  rewrites: async () => BIO_PATHS.map((source) => ({ source, destination: "/p/:name" })),
   headers: async () => [
     {
       source: "/:path*",
@@ -32,7 +36,7 @@ const nextConfig: NextConfig = {
       ],
     },
     // The last rule wins. What a short link shows itself needs far less than our own pages.
-    ...[SHORT_LINK_PATHS, "/i/:id"].map((source) => ({
+    ...[SHORT_LINK_PATHS, "/i/:id", "/p/:name", ...BIO_PATHS].map((source) => ({
       source,
       headers: [{ key: "Content-Security-Policy", value: VISITOR_POLICY }],
     })),

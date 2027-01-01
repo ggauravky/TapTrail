@@ -38,6 +38,7 @@ async function User({ params }: Pick<PageProps<"/admin/users/[user]">, "params">
           {person ? <span>Joined <LocalDate iso={person.joined} /></span> : null}
           <span>{user.lastActive ? <>Active <LocalTime iso={user.lastActive} /></> : "No activity recorded"}</span>
           <Link href={`/admin/links?owner=${page}`} className={cn(textLink, "underline")}>Links</Link>
+          {user.page ? <Link href={`/admin/pages?owner=${page}`} className={cn(textLink, "underline")}>Bio page</Link> : null}
           {user.keys + user.apps > 0 ? (
             <Link href={`/admin/assistants/${page}`} className={cn(textLink, "underline")}>Assistant use</Link>
           ) : null}
@@ -53,7 +54,7 @@ async function User({ params }: Pick<PageProps<"/admin/users/[user]">, "params">
             note: user.lastSignIn ? <>Last sign-in <LocalTime iso={user.lastSignIn} /></> : undefined,
           },
           { label: "Keys and apps", value: number.format(user.keys + user.apps), note: `${count(user.keys, "API key")}, ${count(user.apps, "app")}` },
-          { label: "Reports", value: number.format(user.reports), note: "About their links" },
+          { label: "Reports", value: number.format(user.reports), note: "About their links and page" },
         ]}
       />
 

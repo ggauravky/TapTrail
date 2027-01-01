@@ -9,12 +9,13 @@ import { NewImageForm } from "@/components/new-image";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { answer } from "@/lib/answer";
-import { createLink, type FormState } from "@/lib/links/actions";
+import { createLink, createLinkHere, type MadeLink } from "@/lib/links/actions";
 import { cn } from "cn";
 
-function NewLinkForm({ host }: { host: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(
-    (previous, data) => answer(createLink(previous, data)),
+/** Opens the page of the new link, or hands over its id when `onMade` is given. */
+export function NewLinkForm({ host, onMade }: { host: string; onMade?: (id: string) => void }) {
+  const [state, action, pending] = useActionState<MadeLink, FormData>(
+    (previous, data) => answer(onMade ? createLinkHere(previous, data) : createLink(previous, data)),
     {},
   );
   const check = useBrowserCheck(pending);
@@ -25,6 +26,7 @@ function NewLinkForm({ host }: { host: string }) {
 
   // A Turnstile token works once, so every reply needs a new one.
   const answered = useEffectEvent(() => {
+    if (state.id) return onMade?.(state.id);
     check.reset();
     form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
   });

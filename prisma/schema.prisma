@@ -25,6 +25,7 @@ model User {
   images       LinkImage[]
   apiKeys      ApiKey[]
   assistantUse AssistantUse[]
+  bioPage      BioPage?
 
   @@index([lastActiveAt])
 }
@@ -137,6 +138,7 @@ model Link {
   visitors DailyVisitor[]
   reports  Report[]
   posters  QrPoster[]
+  bioItems BioItem[]
 
   @@unique([ownerId, requestKey])
   @@index([ownerId, createdAt(sort: Desc)])
@@ -244,6 +246,98 @@ model Report {
 
   @@index([closedAt, id])
   @@index([linkId])
+}
+
+/// A person's public page at /@name, see lib/bio. One for each account.
+model BioPage {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  ownerId     String    @unique
+  /// The name in use. Every name the page ever had is in BioName.
+  name        String    @db.VarChar(30)
+  title       String?   @db.VarChar(60)
+  about       String?   @db.VarChar(160)
+  photoId     String?   @unique @db.Uuid
+  /// Visitors see how often each link was opened from the page.
+  showCounts  Boolean   @default(false)
+  /// Goes up with every saved change, so an older tab cannot overwrite a newer one.
+  version     Int       @default(1)
+  /// Empty while only its owner sees it.
+  publishedAt DateTime? @db.Timestamptz(3)
+  /// Disabled by an admin. The owner cannot undo it.
+  blockedAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  owner   User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  photo   BioPhoto?    @relation("shown", fields: [photoId], references: [id])
+  photos  BioPhoto[]   @relation("all")
+  items   BioItem[]
+  names   BioName[]
+  reports PageReport[]
+}
+
+/// A short link on a page. The link keeps its own rules and does the counting.
+model BioItem {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  pageId    String    @db.Uuid
+  linkId    String    @db.Uuid
+  title     String    @db.VarChar(80)
+  position  Int       @db.SmallInt
+  hiddenAt  DateTime? @db.Timestamptz(3)
+  /// Taken off the page by its owner. Nothing is erased.
+  removedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  page BioPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  link Link    @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, linkId])
+  @@index([linkId])
+}
+
+/// Every name a page has or had. An old one leads to the new one and is never given to anyone else.
+model BioName {
+  /// How the name looks: "g0kul" and "go-kul" are both "gokul", see shapeOf() in lib/bio/names.ts.
+  shape     String   @id @db.VarChar(30)
+  name      String   @db.VarChar(30)
+  pageId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  page BioPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
+}
+
+/// Photos of a page, the earlier ones too. The files are in Cloudinary.
+model BioPhoto {
+  id        String    @id @default(uuid(4)) @db.Uuid
+  pageId    String    @db.Uuid
+  publicId  String    @unique @db.VarChar(120)
+  bytes     Int
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  /// An admin erased the file for good, because it was illegal or harmful.
+  erasedAt  DateTime? @db.Timestamptz(3)
+
+  page  BioPage  @relation("all", fields: [pageId], references: [id], onDelete: Cascade)
+  shown BioPage? @relation("shown")
+
+  @@index([pageId])
+}
+
+/// Like Report, for a page. A table of its own, because every Report belongs to a link.
+model PageReport {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  pageId    String       @db.Uuid
+  reason    ReportReason
+  details   String?      @db.VarChar(1000)
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  /// Empty while the report waits for an admin.
+  closedAt  DateTime?    @db.Timestamptz(3)
+
+  page BioPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([closedAt, id])
+  @@index([pageId])
 }
 
 /// Written in the same transaction as the change it describes. Never edited.

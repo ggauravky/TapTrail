@@ -1,11 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
+import { shapeOf } from "@/lib/bio/names";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
 import { linkIdByCode } from "@/lib/links/by-code";
-import { codeFrom, DETAILS_MAX, isReason } from "@/lib/reports/reasons";
+import { codeFrom, DETAILS_MAX, isReason, pageNameFrom } from "@/lib/reports/reasons";
 import { clientNetwork } from "@/lib/security/network";
 import { allowed } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
@@ -18,7 +19,7 @@ export type ReportState = {
   at?: number;
 };
 
-/** More reports about the same link would tell an admin nothing new. */
+/** More reports about the same link or page would tell an admin nothing new. */
 const OPEN_PER_LINK = 20;
 
 export async function sendReport(_: ReportState, data: FormData): Promise<ReportState> {
@@ -28,13 +29,14 @@ export async function sendReport(_: ReportState, data: FormData): Promise<Report
   };
   const fail = (state: ReportState): ReportState => ({ ...state, at: Date.now() });
 
-  const code = codeFrom(text("link"), env().NEXT_PUBLIC_APP_URL);
+  const name = pageNameFrom(text("link"), env().NEXT_PUBLIC_APP_URL);
+  const code = name ? null : codeFrom(text("link"), env().NEXT_PUBLIC_APP_URL);
   const reason = text("reason");
   const details = text("details");
-  if (!code || !isReason(reason) || details.length > DETAILS_MAX) {
+  if ((!code && !name) || !isReason(reason) || details.length > DETAILS_MAX) {
     return fail({
       errors: {
-        link: code ? undefined : "Enter a TapTrail link.",
+        link: code || name ? undefined : "Enter a TapTrail link or page.",
         reason: isReason(reason) ? undefined : "Choose a reason.",
         details: details.length > DETAILS_MAX ? `Use ${DETAILS_MAX} characters or fewer.` : undefined,
       },
@@ -61,7 +63,17 @@ export async function sendReport(_: ReportState, data: FormData): Promise<Report
       }
     }
 
-    const id = await linkIdByCode(code);
+    if (name) {
+      const page = await db().bioPage.findFirst({
+        where: { names: { some: { shape: shapeOf(name).slice(0, 30) } }, publishedAt: { not: null }, blockedAt: null },
+        select: { id: true, _count: { select: { reports: { where: { closedAt: null } } } } },
+      });
+      if (!page) return fail({ errors: { link: "There is no page with this name. Check it for typos." } });
+      if (page._count.reports < OPEN_PER_LINK) await db().pageReport.create({ data: { pageId: page.id, reason, details: details || null } });
+      return { ok: true, at: Date.now() };
+    }
+
+    const id = code && await linkIdByCode(code);
     const link = id && await db().link.findUnique({
       where: { id },
       select: { id: true, destination: true, _count: { select: { reports: { where: { closedAt: null } } } } },

@@ -26,14 +26,14 @@ export function AppHeader() {
   return (
     <HeaderFrame>
         <Wordmark href="/dashboard" />
-        <div className="ml-4 hidden h-full md:block">
+        <div className="ml-4 hidden h-full lg:block">
           <Suspense fallback={<Tabs />}>
             <AppNav />
           </Suspense>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <Suspense>
-            <AdminLink className="hidden md:inline-flex" />
+            <AdminLink className="hidden lg:inline-flex" />
           </Suspense>
           <Suspense fallback={<NewLinkPlaceholder className="mr-1" />}>
             <NewLinkButton host={appHost()} images={imagesOn()} className="mr-1" />
@@ -42,7 +42,7 @@ export function AppHeader() {
           <Suspense fallback={<AccountSpace />}>
             <Account />
           </Suspense>
-          <Suspense fallback={<span className="size-11 md:hidden" />}>
+          <Suspense fallback={<span className="size-11 lg:hidden" />}>
             <MobileNav>
               <Suspense>
                 <AdminLink className="mt-3 w-full border-t pt-1" />
@@ -59,7 +59,7 @@ export function AdminHeader() {
     <HeaderFrame>
         <Wordmark href="/admin" />
         <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm font-semibold text-muted-foreground">Admin</span>
-        <div className="ml-2 hidden h-full lg:block">
+        <div className="ml-2 hidden h-full xl:block">
           <Suspense fallback={<Tabs admin />}>
             <AppNav admin />
           </Suspense>
@@ -75,7 +75,7 @@ export function AdminHeader() {
           <Suspense fallback={<AccountSpace />}>
             <Account />
           </Suspense>
-          <Suspense fallback={<span className="size-11 lg:hidden" />}>
+          <Suspense fallback={<span className="size-11 xl:hidden" />}>
             <MobileNav admin>
               <Link
                 href="/dashboard"

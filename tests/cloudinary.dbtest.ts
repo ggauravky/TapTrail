@@ -24,6 +24,12 @@ describe.skipIf(!imagesOn())("Cloudinary", () => {
     expect((await fetch(url.replace(".webp", ".jpg"))).status).toBe(401);
   });
 
+  it("cuts the photo of a bio page to a square", async () => {
+    const photo = `${name}-photo`;
+    expect(await uploadImage(jpg, photo, "c_fill,h_480,w_480")).toMatchObject({ width: 480, height: 480 });
+    await destroyImage(photo);
+  });
+
   it("refuses a file that only starts like a picture", async () => {
     await expect(uploadImage(jpg.slice(0, 200), `${name}-broken`)).rejects.toThrow(ImageError);
   });

@@ -47,6 +47,14 @@ export const pages = {
     description: "Add a passkey to your TapTrail account and sign in with your fingerprint, face or screen lock. How to add, name and remove one, and what is stored.",
     changed: "2026-12-31",
   },
+  bio: {
+    path: "/docs/bio-page",
+    kind: "guide",
+    title: "Make a bio page for your links",
+    label: "Bio page",
+    description: "Put your links under one address, such as /@your-name. How to choose a name, add and order links, publish the page, and what its click counts mean.",
+    changed: "2027-01-01",
+  },
   mcp: {
     path: "/docs/mcp",
     kind: "guide",
@@ -214,7 +222,7 @@ export const pages = {
     label: "Privacy",
     title: "Privacy",
     description: "What TapTrail stores when someone opens a short link, who can see it, and what it never keeps.",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
   },
   terms: {
     path: "/terms",

@@ -56,7 +56,7 @@ const TWINS: Record<string, string> = {
 const DIGITS: Record<string, string> = { "0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t" };
 
 /** How a label reads at a glance. "1" can pass for both l and i, so there are two readings. */
-function readings(label: string): string[] {
+export function readings(label: string): string[] {
   const latin = Array.from(label.normalize("NFD").replace(/\p{M}/gu, ""), (c) => TWINS[c] ?? c).join("");
   const plain = latin.replace(/[013457]/g, (c) => DIGITS[c]);
   const withI = latin.replace(/1/g, "i").replace(/[03457]/g, (c) => DIGITS[c]);
@@ -75,6 +75,21 @@ function oneAway(a: string, b: string): boolean {
     restA === restB.slice(1) ||
     (restA[0] === restB[1] && restA[1] === restB[0] && restA.slice(2) === restB.slice(2))
   );
+}
+
+/** For names of pages: a brand itself, a disguised one, or one with a word such as "support". */
+export function copiesBrand(name: string): string | null {
+  const words = name.split("-");
+  const joined = words.join("");
+  for (const [brand, { name: real }] of Object.entries(BRANDS)) {
+    if (words.some((word) => readings(word).includes(brand)) && (words.length === 1 || words.some((word) => BAIT.has(word)))) return real;
+    for (const reading of readings(joined)) {
+      if (reading === brand) return real;
+      if (reading.startsWith(brand) && BAIT.has(reading.slice(brand.length))) return real;
+      if (reading.endsWith(brand) && BAIT.has(reading.slice(0, -brand.length))) return real;
+    }
+  }
+  return null;
 }
 
 const COMMON = new Set(["com", "net", "org"]);

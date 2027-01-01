@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
@@ -45,8 +45,10 @@ export type FormState = {
   at?: number;
 };
 
-export async function createLink(_: FormState, data: FormData): Promise<FormState> {
-  const userId = await requireUserId();
+/** A link that somebody just made, for a form that stays on its page. */
+export type MadeLink = FormState & { id?: string };
+
+async function makeLink(userId: string, data: FormData): Promise<MadeLink> {
   const fail = (state: FormState): FormState => ({ ...state, at: Date.now() });
 
   const destination = readDestination(text(data, "destination"));
@@ -67,7 +69,7 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   let link: Awaited<ReturnType<typeof insertLink>>;
   try {
     const submitted = await findSubmitted(userId, requestKey);
-    if (submitted && !submitted.deletedAt) redirect(`/dashboard/links/${submitted.id}`);
+    if (submitted && !submitted.deletedAt) return { ok: true, id: submitted.id };
     // Its link was deleted since, so sending the form again asks for a new one.
     if (submitted) requestKey = null;
 
@@ -101,7 +103,6 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
       alias?.value ?? null,
     );
   } catch (error) {
-    unstable_rethrow(error);
     await reportError("Create link", error);
     return fail({ message: OFFLINE });
   }
@@ -110,7 +111,19 @@ export async function createLink(_: FormState, data: FormData): Promise<FormStat
   // An earlier visit to this code may have cached "no such link".
   await updateCache([link.code], false);
   revalidatePath("/dashboard", "layout");
-  redirect(`/dashboard/links/${link.id}`);
+  return { ok: true, id: link.id };
+}
+
+/** Opens the page of the new link. */
+export async function createLink(_: FormState, data: FormData): Promise<FormState> {
+  const made = await makeLink(await requireUserId(), data);
+  if (made.id) redirect(`/dashboard/links/${made.id}`);
+  return made;
+}
+
+/** The same, but the page that asked stays open. */
+export async function createLinkHere(_: FormState, data: FormData): Promise<MadeLink> {
+  return { ...(await makeLink(await requireUserId(), data)), at: Date.now() };
 }
 
 async function change(

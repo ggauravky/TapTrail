@@ -10,6 +10,7 @@ import { cn } from "cn";
 const pages = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard/links", label: "Links" },
+  { href: "/dashboard/bio", label: "Bio page" },
   { href: "/dashboard/analytics", label: "Analytics" },
   { href: "/dashboard/assistants", label: "Assistants" },
 ] as const;
@@ -18,6 +19,7 @@ const adminPages = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/users", label: "Users" },
   { href: "/admin/links", label: "Links" },
+  { href: "/admin/pages", label: "Pages" },
   { href: "/admin/assistants", label: "Assistants" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/security", label: "Security" },
@@ -35,13 +37,13 @@ export function AppNav({ admin = false }: { admin?: boolean }) {
 /** `path` is empty while the page does not know its own address yet. */
 export function Tabs({ admin = false, path = "" }: { admin?: boolean; path?: string }) {
   return (
-    <nav aria-label="Main" className="hidden h-full items-center gap-1 md:flex">
+    <nav aria-label="Main" className="flex h-full items-center gap-1">
       {(admin ? adminPages : pages).map(({ href, label }) => (
         <Link
           key={href}
           href={href}
           aria-current={isOpen(href, path) ? "page" : undefined}
-          className="flex h-10 items-center rounded-full px-3.5 text-[0.9375rem] font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
+          className="flex h-10 items-center rounded-full px-3.5 text-[0.9375rem] whitespace-nowrap font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
         >
           {label}
         </Link>
@@ -63,13 +65,13 @@ export function MobileMenu({
   children,
 }: {
   items: readonly Item[];
-  hideFrom?: "md" | "lg";
+  hideFrom?: "md" | "lg" | "xl";
   children?: React.ReactNode;
 }) {
   const path = usePathname();
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
-  const hidden = hideFrom === "md" ? "md:hidden" : "lg:hidden";
+  const hidden = { md: "md:hidden", lg: "lg:hidden", xl: "xl:hidden" }[hideFrom];
   const current = (href: string) => /^\/(?:dashboard|admin)/.test(href) && isOpen(href, path);
   const close = () => menu.current?.hidePopover();
   // Also closes it for links inside `children` and for the back button.
@@ -131,5 +133,5 @@ export function MobileMenu({
 }
 
 export const MobileNav = ({ admin = false, children }: { admin?: boolean; children?: React.ReactNode }) => (
-  <MobileMenu items={admin ? adminPages : pages} hideFrom={admin ? "lg" : "md"}>{children}</MobileMenu>
+  <MobileMenu items={admin ? adminPages : pages} hideFrom={admin ? "xl" : "lg"}>{children}</MobileMenu>
 );
