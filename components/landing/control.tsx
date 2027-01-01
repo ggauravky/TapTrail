@@ -1,7 +1,7 @@
 import { KeyRound } from "lucide-react";
 import { Heading, More, Part, Phone, Sample, wrap } from "@/components/landing/parts";
 import { imagesOn } from "@/lib/images/limits";
-import { openDay, total } from "@/lib/landing/sample";
+import { portfolio, total } from "@/lib/landing/sample";
 import { FAILED_DAYS } from "@/lib/checks/result";
 import { OPEN_LINK, visitorTexts } from "@/lib/links/visitor-page";
 import { appHost } from "@/lib/links/short-url";
@@ -12,7 +12,7 @@ const CLICK_LIMIT = 100;
 const switches = [
   { id: "gate-locked", title: "Ask for a password", text: "Only people who know it get through" },
   { id: "gate-expired", title: "End on a date", text: "30 November, which has passed" },
-  { id: "gate-full", title: `Stop after ${CLICK_LIMIT} clicks`, text: `It has had ${total(openDay)}` },
+  { id: "gate-full", title: `Stop after ${CLICK_LIMIT} clicks`, text: `It has had ${total(portfolio)}` },
   { id: "gate-off", title: "Turn off", text: "You can turn it on again at any time" },
 ];
 
@@ -44,8 +44,8 @@ export const Control = () => (
           <div className="flex items-center gap-4 border-b p-5 sm:p-7">
             <span aria-hidden="true" className="h-7 w-3 rounded-[3px] bg-trail" />
             <div className="min-w-0 flex-1">
-              <p className="text-xl font-semibold tracking-tight">/{openDay.name}</p>
-              <p className="truncate text-muted-foreground">{openDay.destination}</p>
+              <p className="text-xl font-semibold tracking-tight">/{portfolio.name}</p>
+              <p className="truncate text-muted-foreground">{portfolio.destination}</p>
             </div>
           </div>
           <ul className="divide-y px-5 sm:px-7">
@@ -73,11 +73,11 @@ export const Control = () => (
             <div role="status" className="size-full">
               <div className="gate-page gate-open size-full flex-col">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/landing/kiln.svg" alt="" width="272" height="250" loading="lazy" className="h-62 w-full object-cover" />
+                <img src="/landing/portfolio.svg" alt="" width="272" height="250" loading="lazy" className="h-62 w-full object-cover" />
                 <div className="p-6">
-                  <p className="text-sm text-muted-foreground">mirasen.example</p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight">Open day</p>
-                  <p className="mt-2 text-pretty text-muted-foreground">Saturday, 10 to 4. Come and see the kiln, and try the wheel.</p>
+                  <p className="text-sm text-muted-foreground">ggauravky.vercel.app</p>
+                  <p className="mt-2 text-3xl font-bold tracking-tight">Gaurav</p>
+                  <p className="mt-2 text-pretty text-muted-foreground">AI/ML and full stack developer. Have a look at my projects.</p>
                 </div>
               </div>
               <Message name="gate-locked" texts={visitorTexts.locked}>
@@ -91,7 +91,7 @@ export const Control = () => (
               <Message name="gate-off" texts={visitorTexts.off} />
             </div>
           </Phone>
-          <figcaption className="mt-4 text-center text-sm text-muted-foreground">What visitors of {appHost()}/{openDay.name} see</figcaption>
+          <figcaption className="mt-4 text-center text-sm text-muted-foreground">What visitors of {appHost()}/{portfolio.name} see</figcaption>
           <Sample className="text-center" />
         </figure>
       </div>

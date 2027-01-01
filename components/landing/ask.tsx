@@ -2,20 +2,20 @@ import { Check, Power, X } from "lucide-react";
 import { LandingConnect } from "@/components/landing-connect";
 import { Bars, Heading, More, Part, Sample, SampleCode, wrap } from "@/components/landing/parts";
 import { siteUrl } from "@/lib/app-url";
-import { clicksThisWeek, clicksWeekBefore, openDay, week } from "@/lib/landing/sample";
+import { clicksThisWeek, clicksWeekBefore, portfolio, week } from "@/lib/landing/sample";
 import { appHost } from "@/lib/links/short-url";
 import { pages } from "@/lib/pages";
 import { NEW_LINKS_PER_DAY } from "@/lib/api/limits";
 import { cn } from "cn";
 
-const short = `${appHost()}/${openDay.name}`;
+const short = `${appHost()}/${portfolio.name}`;
 
 const LinkCard = ({ off = false }: { off?: boolean }) => (
   <div>
     <p className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
-      <span className={cn("h-7 w-3 rounded-[3px]", off ? "bg-input" : "bg-trail")} />/{openDay.name}
+      <span className={cn("h-7 w-3 rounded-[3px]", off ? "bg-input" : "bg-trail")} />/{portfolio.name}
     </p>
-    <p className="mt-2 text-muted-foreground wrap-anywhere">{openDay.destination}</p>
+    <p className="mt-2 text-muted-foreground wrap-anywhere">{portfolio.destination}</p>
     <p className="mt-6 flex items-center gap-2.5 font-semibold">
       {off ? <Power aria-hidden="true" className="size-5 text-muted-foreground" /> : <Check aria-hidden="true" className="size-5 text-trail" />}
       {off ? "Off" : "On"}
@@ -28,8 +28,8 @@ const talks: { id: string; /** Written out, because Tailwind reads class names f
   {
     id: "ask-make",
     shown: "group-has-[#ask-make:checked]/ask:block",
-    ask: "Shorten this, it’s my open day",
-    answer: `Done. ${short} leads to your open day.`,
+    ask: "Shorten this, it’s my portfolio",
+    answer: `Done. ${short} leads to your portfolio.`,
     result: <LinkCard />,
   },
   {

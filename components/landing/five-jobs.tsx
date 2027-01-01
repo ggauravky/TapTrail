@@ -1,6 +1,6 @@
 import { JobSteps } from "@/components/landing/job-steps";
 import { Heading, More, Part, SampleCode, wrap } from "@/components/landing/parts";
-import { clicksThisWeek, openDay, person, week } from "@/lib/landing/sample";
+import { clicksThisWeek, portfolio, person, week } from "@/lib/landing/sample";
 import { cn } from "cn";
 
 const steps = [
@@ -8,7 +8,7 @@ const steps = [
   { title: "Print it", text: "The same link is a QR code for your poster, table or window.", href: "#print", more: "QR codes and posters" },
   { title: "Put it on your page", text: "It can be a button on your bio page too.", href: "#page", more: "Your own page" },
   { title: "See who came", text: `${clicksThisWeek} clicks this week, most of them from Instagram.`, href: "#statistics", more: "Statistics" },
-  { title: "Change your mind", text: "New date? Point the link somewhere else. The printed code still works.", href: "#print", more: "Change a printed code" },
+  { title: "Change your mind", text: "New project? Point the link there. The printed code still works.", href: "#print", more: "Change a printed code" },
 ];
 
 /** One card in five states. `data-step` around it says which, and app/globals.css moves it there. */
@@ -23,17 +23,17 @@ const JobCard = () => (
     <div className="job-card">
       <div className="job-face flex flex-col bg-card p-6 dark:ring-1 dark:ring-white/10">
         <p className="flex items-center gap-3 text-3xl font-bold tracking-tight">
-          <span className="h-7 w-3 rounded-[3px] bg-trail" />/{openDay.name}
+          <span className="h-7 w-3 rounded-[3px] bg-trail" />/{portfolio.name}
         </p>
         <div className="relative mt-6 flex-1">
           <div className="job-1 absolute inset-0 flex flex-col justify-end">
             <p className="text-muted-foreground">Before</p>
-            <p className="mt-1 text-lg leading-snug text-muted-foreground line-through decoration-1 wrap-anywhere">{openDay.destination}</p>
+            <p className="mt-1 text-lg leading-snug text-muted-foreground line-through decoration-1 wrap-anywhere">{portfolio.destination}</p>
           </div>
           <div className="job-3 absolute inset-0 flex flex-col">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/landing/bowl.svg" alt="" width="240" height="170" loading="lazy" className="min-h-0 flex-1 rounded-xl object-cover" />
-            <p className="mt-4 rounded-full bg-primary py-3 text-center text-xl font-semibold text-primary-foreground">Visit my open day</p>
+            <img src="/landing/project.svg" alt="" width="240" height="170" loading="lazy" className="min-h-0 flex-1 rounded-xl object-cover" />
+            <p className="mt-4 rounded-full bg-primary py-3 text-center text-xl font-semibold text-primary-foreground">See my projects</p>
           </div>
           <div className="job-4 absolute inset-0 flex flex-col justify-end">
             <p className="text-5xl font-bold tracking-tight">{clicksThisWeek}</p>
@@ -47,7 +47,7 @@ const JobCard = () => (
         </div>
       </div>
       <div className="job-face job-back flex flex-col bg-landing-green p-6 text-white">
-        <p className="text-5xl leading-[0.95] font-bold tracking-[-0.04em]">Open day</p>
+        <p className="text-5xl leading-[0.95] font-bold tracking-[-0.04em]">See what I build</p>
         <p className="mt-3 text-lg text-landing-green-soft">{person.work}</p>
         <div className="mt-auto w-36 rounded-xl bg-white p-3">
           <SampleCode className="text-landing-green" />
@@ -55,8 +55,8 @@ const JobCard = () => (
       </div>
     </div>
     <div className="job-to rounded-full border bg-card px-5 py-2.5 shadow-card">
-      <span className="job-old truncate">→ …/events/2027/open-day</span>
-      <span className="job-new truncate font-semibold text-trail">→ …/events/2027/new-date</span>
+      <span className="job-old truncate">→ …vercel.app/projects</span>
+      <span className="job-new truncate font-semibold text-trail">→ …/projects/taptrail</span>
     </div>
   </div>
 );
@@ -71,7 +71,11 @@ export const FiveJobs = () => (
     </span>
     <div className={wrap}>
       <Heading id="story" title="Follow one link around.">
-        Mira shares one address for her open day. Here is what it can do.
+        Gaurav shares one link to{" "}
+        <a href={person.site} className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+          a portfolio
+        </a>
+        . Here is what it can do.
       </Heading>
       <JobSteps card={<JobCard />}>
         {steps.map(({ title, text, href, more }, index) => (

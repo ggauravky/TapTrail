@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Enter } from "@/components/landing/enter";
-import { siteUrl } from "@/lib/app-url";
+import { person } from "@/lib/landing/sample";
 import { PLAIN } from "@/lib/qr/design";
 import { drawQr, MARGIN } from "@/lib/qr/draw";
 import { cn } from "cn";
@@ -66,7 +66,7 @@ export const Phone = ({ className, children }: { className?: string; children: R
 );
 
 // It leads to TapTrail itself, because nobody owns the sample address and somebody may scan it.
-const { size, shapes } = drawQr(siteUrl().origin, PLAIN);
+const { size, shapes } = drawQr(person.site, PLAIN);
 const box = size - 2 * MARGIN;
 const CODE_ID = "sample-code";
 

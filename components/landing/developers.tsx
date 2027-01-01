@@ -6,12 +6,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { PER_DAY, PER_MINUTE } from "@/lib/api/limits";
 import { siteUrl } from "@/lib/app-url";
 import { answerExample, curlExample, javascriptExample } from "@/lib/docs/api-example";
-import { openDay } from "@/lib/landing/sample";
+import { portfolio } from "@/lib/landing/sample";
 import { pages } from "@/lib/pages";
 import { cn } from "cn";
 
 const base = new URL("/api/v1", siteUrl()).href;
-const example = { destination: `https://${openDay.destination}`, name: openDay.name, tag: "kiln", order: "open-day-2027" };
+const example = { destination: `https://${portfolio.destination}`, name: portfolio.name, tag: "work", order: "portfolio-2027" };
 const number = new Intl.NumberFormat("en");
 
 const facts: [string, React.ReactNode][] = [

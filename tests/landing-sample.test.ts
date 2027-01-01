@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkName } from "@/lib/bio/names";
-import { allClicks, campaign, clicksThisWeek, clicksWeekBefore, fileRows, links, openDay, person, sum, toSeries, total } from "@/lib/landing/sample";
+import { allClicks, campaign, clicksThisWeek, clicksWeekBefore, fileRows, links, portfolio, person, sum, toSeries, total } from "@/lib/landing/sample";
 import { checkAddress } from "@/lib/links/address";
 import { checkAlias } from "@/lib/links/code";
 
@@ -23,10 +23,10 @@ describe("the sample data of the landing page", () => {
     expect(campaign.clicks).toBe(181);
   });
 
-  it("uses names and addresses that TapTrail would accept, and that belong to nobody", () => {
+  it("uses names and addresses that TapTrail would accept, and that are on the portfolio", () => {
     for (const link of links) {
       expect(checkAlias(link.name)).toMatchObject({ ok: true });
-      expect(new URL(`https://${link.destination}`).hostname).toMatch(/\.example$/);
+      expect(new URL(`https://${link.destination}`).origin).toBe(person.site);
     }
     expect(checkName(person.page)).toMatchObject({ ok: true });
   });
@@ -37,11 +37,11 @@ describe("the sample data of the landing page", () => {
       const checked = checkAddress(destination, []);
       return checked.ok ? [] : [[name, checked.error]];
     });
-    expect(problems).toEqual([["kids-clay", "This address is not valid. Check it for typos."]]);
+    expect(problems).toEqual([["instax", "This address is not valid. Check it for typos."]]);
   });
 
   it("makes days that follow each other", () => {
-    const series = toSeries(openDay.days);
+    const series = toSeries(portfolio.days);
     expect([series[0].day, series[29].day]).toEqual(["2026-11-01", "2026-11-30"]);
     for (const { clicks, visitors } of series) expect(visitors).toBeLessThanOrEqual(clicks);
   });

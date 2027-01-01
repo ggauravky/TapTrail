@@ -80,7 +80,7 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 - "Sample data" stands once in each section that shows numbers. They add up; `tests/landing-sample.test.ts` checks it.
 - `index-list.tsx` lists every feature with its guide. A new guide belongs there; `tests/landing.test.ts` notices when one is missing.
 - General text says "your AI assistant". Apps are named only from `TESTED_APPS` in `lib/keys/connect.ts`.
-- Example links are short names such as `/open-day`, and example addresses end in `.example`.
+- The sample on the landing page is Gaurav’s portfolio: real pages, made-up numbers, and QR codes that open it. Elsewhere example links are short names such as `/open-day`, and example addresses end in `.example`. Invent no other people.
 - Posters are drawn by the studio's own code (`components/landing-art.tsx`), loaded when they are nearly on screen. Their boxes have the right shape from the start.
 - The page is the same for everyone and does not wait for the sign-in check. `components/visitor.tsx` only changes the buttons for people who are signed in.
 - Image links and the safe-link check are mentioned only if their keys are set when the site is built.

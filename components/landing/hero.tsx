@@ -2,8 +2,7 @@ import { Check, Lock } from "lucide-react";
 import Link from "next/link";
 import { HeroCode, HeroPause, HeroStage, HeroWord, PasteBox, type Code } from "@/components/landing/hero-stage";
 import { appHost } from "@/lib/links/short-url";
-import { siteUrl } from "@/lib/app-url";
-import { clicksThisWeek, clicksWeekBefore, openDay, person, total, week } from "@/lib/landing/sample";
+import { clicksThisWeek, clicksWeekBefore, portfolio, person, total, week } from "@/lib/landing/sample";
 import { PLAIN } from "@/lib/qr/design";
 import { drawQr, MARGIN } from "@/lib/qr/draw";
 import { cn } from "cn";
@@ -11,9 +10,9 @@ import { cn } from "cn";
 const words = ["portfolio", "menu", "event", "shop", "résumé", "podcast"];
 const heard = new Intl.ListFormat("en", { type: "disjunction" }).format(words);
 
-// It leads to TapTrail itself, because nobody owns the sample address and somebody may scan it.
-const { size, shapes } = drawQr(siteUrl().origin, PLAIN);
-const sample: Code = { size: size - 2 * MARGIN, d: shapes.map(({ d }) => d).join(""), label: openDay.name };
+// Somebody may scan it, so it leads to a real page.
+const { size, shapes } = drawQr(person.site, PLAIN);
+const sample: Code = { size: size - 2 * MARGIN, d: shapes.map(({ d }) => d).join(""), label: portfolio.name };
 
 type Place = {
   /** Sides of the stage, and the turn of the card. */
@@ -38,11 +37,11 @@ const cards: Place[] = [
     content: (
       <>
         <p className="flex items-center gap-2.5 text-[1.0625rem] font-bold">
-          <span className="h-4.5 w-2 rounded-[2px] bg-trail" />/{openDay.name}
+          <span className="h-4.5 w-2 rounded-[2px] bg-trail" />/{portfolio.name}
         </p>
-        <p className="mt-0.5 truncate text-muted-foreground">{openDay.destination}</p>
+        <p className="mt-0.5 truncate text-muted-foreground">{portfolio.destination}</p>
         <p className="mt-3.5 text-3xl leading-none font-bold tracking-tight">
-          {total(openDay)} <span className="text-sm font-medium tracking-normal text-muted-foreground">clicks</span>
+          {total(portfolio)} <span className="text-sm font-medium tracking-normal text-muted-foreground">clicks</span>
         </p>
       </>
     ),
@@ -89,7 +88,7 @@ const cards: Place[] = [
     content: (
       <>
         <Lock className="size-6" />
-        <p className="mt-5 text-[1.0625rem] font-bold">/class-photos</p>
+        <p className="mt-5 text-[1.0625rem] font-bold">/client-files</p>
         <p>Opens with a password</p>
       </>
     ),
@@ -109,8 +108,8 @@ const cards: Place[] = [
         </svg>
         <p className="text-lg font-bold">{person.name}</p>
         <p className="text-landing-green-soft">{person.work}</p>
-        <p className="mt-3.5 rounded-[10px] bg-white p-2 font-semibold text-landing-green">Shop the kiln</p>
-        <p className="mt-1.5 rounded-[10px] bg-white p-2 font-semibold text-landing-green">Book a class</p>
+        <p className="mt-3.5 rounded-[10px] bg-white p-2 font-semibold text-landing-green">See my projects</p>
+        <p className="mt-1.5 rounded-[10px] bg-white p-2 font-semibold text-landing-green">Book a call</p>
       </>
     ),
   },
@@ -176,8 +175,8 @@ const cards: Place[] = [
     face: "h-59 w-43 bg-landing-green p-4.5 text-white",
     content: (
       <>
-        <p className="text-[1.9375rem] leading-[0.95] font-bold tracking-[-0.04em]">Open day</p>
-        <p className="mt-2">Saturday, 10 to 4</p>
+        <p className="text-[1.9375rem] leading-[0.95] font-bold tracking-[-0.04em]">See what I build</p>
+        <p className="mt-2">{person.name}</p>
         <div className="mt-4 w-21 rounded-lg bg-white p-2">
           <HeroCode sample={sample} className="text-landing-green" />
         </div>
@@ -195,8 +194,8 @@ const cards: Place[] = [
       <>
         <p className="text-muted-foreground">Same printed code,</p>
         <p className="text-[1.0625rem] font-bold">new address</p>
-        <p className="mt-3.5 text-muted-foreground line-through">mirasen.example/26</p>
-        <p className="font-semibold text-trail">mirasen.example/27</p>
+        <p className="mt-3.5 text-muted-foreground line-through">…/projects</p>
+        <p className="font-semibold text-trail">…/projects/taptrail</p>
       </>
     ),
   },

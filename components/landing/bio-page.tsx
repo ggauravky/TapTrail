@@ -20,18 +20,18 @@ const looks = ["gallery", "festival", "night", "notebook", "terminal", "billboar
 const view: BioView = {
   name: person.page,
   title: person.name,
-  about: "I make bowls, cups and plates in a small kiln in Pune.",
-  photo: "/landing/mira.svg",
+  about: "AI/ML and full stack developer from Lucknow. I build intelligent apps and modern web products.",
+  photo: "/landing/gaurav.svg",
   cover: null,
   backdrop: null,
   theme: looks[0].theme,
   cards: [
-    card({ kind: "social", title: "Instagram", icon: "instagram", top: true }),
-    card({ kind: "social", title: "YouTube", icon: "youtube", top: true }),
-    card({ kind: "featured", title: "Visit my open day", text: "Saturday, 10 to 4", image: "/landing/bowl.svg" }),
-    { ...card({ kind: "gallery", title: "" }), pictures: [picture("cups", "New cups"), picture("shelf", "On the shelf"), picture("kiln", "The kiln")] },
-    card({ kind: "link", title: "Shop the kiln", icon: "shop", size: "small" }),
-    card({ kind: "link", title: "Book a class", icon: "calendar", size: "small" }),
+    card({ kind: "social", title: "GitHub", icon: "github", top: true }),
+    card({ kind: "social", title: "X", icon: "x", top: true }),
+    card({ kind: "featured", title: "See my projects", text: "Apps, AI and experiments", image: "/landing/project.svg" }),
+    { ...card({ kind: "gallery", title: "" }), pictures: [picture("chat", "Chat app"), picture("certificate", "TrueCert"), picture("photos", "Instax")] },
+    card({ kind: "link", title: "Read my blog", icon: "book", size: "small" }),
+    card({ kind: "link", title: "Book a call", icon: "calendar", size: "small" }),
   ],
 };
 // It is a picture inside another page, so its heading is no heading and its footer stays out.

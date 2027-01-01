@@ -8,9 +8,9 @@ import { pages } from "@/lib/pages";
 import { cn } from "cn";
 
 const people = [
-  { id: "role-owner", shown: "group-has-[#role-owner:checked]/team:block", name: "Mira", role: "Owner", at: 1 },
-  { id: "role-editor", shown: "group-has-[#role-editor:checked]/team:block", name: "Ravi", role: "Editor", at: 2 },
-  { id: "role-viewer", shown: "group-has-[#role-viewer:checked]/team:block", name: "Anu", role: "Viewer", at: 3 },
+  { id: "role-owner", shown: "group-has-[#role-owner:checked]/team:block", name: "Gaurav", role: "Owner", at: 1 },
+  { id: "role-editor", shown: "group-has-[#role-editor:checked]/team:block", name: "Teammate", role: "Editor", at: 2 },
+  { id: "role-viewer", shown: "group-has-[#role-viewer:checked]/team:block", name: "Client", role: "Viewer", at: 3 },
 ] as const;
 
 const rows = fileRows.map((row) => ({ ...row, checked: checkAddress(row.destination, []) }));
@@ -67,7 +67,7 @@ export const BiggerJobs = () => (
           </fieldset>
           <div role="status">
             {people.map(({ id, shown, name, at }) => (
-              <ul key={id} aria-label={`What ${name} may do`} className={cn("mt-4 hidden divide-y px-1", shown)}>
+              <ul key={id} aria-label={`${name}: what this role may do`} className={cn("mt-4 hidden divide-y px-1", shown)}>
                 {ROLE_TABLE.map((row) => {
                   const may = row[at] === "Yes";
                   return (

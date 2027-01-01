@@ -2,15 +2,15 @@ import { Heading, More, Part, wrap } from "@/components/landing/parts";
 import { panel } from "@/components/panel";
 import { Breakdown, StatStrip, trend } from "@/components/stats";
 import { TrailChart } from "@/components/trail-chart";
-import { links, openDay, sum, toSeries, total } from "@/lib/landing/sample";
+import { links, portfolio, sum, toSeries, total } from "@/lib/landing/sample";
 import { pages } from "@/lib/pages";
 import { cn } from "cn";
 
 /** Written out, because Tailwind reads class names from the source. */
 const shown: Record<string, string> = {
-  "kiln-shop": "group-has-[#stat-kiln-shop:checked]/stats:block",
-  "open-day": "group-has-[#stat-open-day:checked]/stats:block",
-  "book-a-class": "group-has-[#stat-book-a-class:checked]/stats:block",
+  "latest-app": "group-has-[#stat-latest-app:checked]/stats:block",
+  gaurav: "group-has-[#stat-gaurav:checked]/stats:block",
+  "book-a-call": "group-has-[#stat-book-a-call:checked]/stats:block",
 };
 const oneDecimal = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const notes = [
@@ -24,7 +24,7 @@ export const Statistics = () => (
   <Part id="statistics" ground="white">
     <div className={wrap}>
       <Heading id="statistics" title="Know which poster worked.">
-        Every link and every printed code has its own numbers. Choose one of Mira’s links.
+        Every link and every printed code has its own numbers. Choose one of Gaurav’s links.
       </Heading>
     </div>
     <figure className="mx-auto mt-10 w-full max-w-[84rem] px-2 sm:mt-14 sm:px-6">
@@ -38,7 +38,7 @@ export const Statistics = () => (
                   key={name}
                   className="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-4 py-2.5 transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
                 >
-                  <input type="radio" name="stat" id={`stat-${name}`} defaultChecked={name === openDay.name} autoComplete="off" className="sr-only" />
+                  <input type="radio" name="stat" id={`stat-${name}`} defaultChecked={name === portfolio.name} autoComplete="off" className="sr-only" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">/{name}</span>
                     <span className="block truncate text-sm text-muted-foreground">{destination}</span>
