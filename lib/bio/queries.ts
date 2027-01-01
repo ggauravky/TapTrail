@@ -1,7 +1,7 @@
 import "server-only";
 import { io } from "next/cache";
 import type { LinkItem } from "@/components/link-actions";
-import { hasLink, pictureIds, reconcile, type Design } from "@/lib/bio/design";
+import { linkItems, reconcile, withPictures, type Design } from "@/lib/bio/design";
 import { readDesign } from "@/lib/bio/design-schema";
 import { plainDesign } from "@/lib/bio/find";
 import { db } from "@/lib/db";
@@ -103,13 +103,6 @@ export async function getEditorPage(ownerId: string): Promise<EditorPage | null>
     version: page.design?.draftVersion ?? 0,
     changed: !sameDesign(draft, live),
     fresh: page.publishedAt === null && !page.design && page.items.length === 0,
-    links: await editorLinks(ownerId, [...new Set(draft.cards.filter(hasLink).map((card) => card.linkId))]),
+    links: await editorLinks(ownerId, linkItems(draft).map(({ linkId }) => linkId)),
   };
-}
-
-/** Takes out pictures that an admin erased, or that never belonged to the page. */
-export function withPictures(design: Design, kept: Set<string>): Design {
-  if (pictureIds(design).every((id) => kept.has(id))) return design;
-  const own = (id: string | null) => (id && kept.has(id) ? id : null);
-  return { ...design, photo: own(design.photo), cover: design.cover && own(design.cover.image) ? design.cover : null, cards: design.cards.map((card) => ("image" in card ? { ...card, image: own(card.image) } : card)) };
 }

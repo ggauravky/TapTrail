@@ -3,7 +3,7 @@ import type { Palette, Theme } from "@/lib/bio/design";
 type Template = { id: string; name: string; text: string; theme: Theme };
 
 const palette = (bg: string, bg2: string, card: string, text: string, accent: string): Palette => ({ bg, bg2, card, text, accent });
-const base = { mode: "auto", font: "sans", shape: "round", spacing: "normal", shadow: "none", button: "card", background: "plain", align: "center" } as const;
+const base = { mode: "auto", font: "sans", shape: "round", spacing: "normal", shadow: "none", button: "card", background: "plain", align: "center", portrait: "circle" } as const;
 const make = (id: string, name: string, text: string, light: Palette, dark: Palette, look: Partial<Theme> = {}): Template => ({
   id, name, text, theme: { ...base, ...look, template: id, light, dark },
 });
@@ -43,6 +43,15 @@ export const templates: Template[] = [
   }),
   make("coast", "Coast", "Clear and fresh", palette("#e2f4f6", "#c6e7ec", "#ffffff", "#0c3540", "#00687a"), palette("#07242c", "#0d3a46", "#0e323c", "#dff5f9", "#74d3e3"), {
     button: "solid", shape: "pill", background: "dots",
+  }),
+  make("postcard", "Postcard", "For travel photos", palette("#eef3f6", "#d5e2ea", "#ffffff", "#1c2f3c", "#a8431f"), palette("#15212a", "#213440", "#1e2e39", "#eaf2f7", "#ffb08f"), {
+    font: "elegant", shape: "soft", shadow: "soft", portrait: "arch", spacing: "airy",
+  }),
+  make("film", "Film", "Dark, with large pictures", palette("#101010", "#242424", "#1c1c1c", "#f7f7f7", "#ffcf3f"), palette("#101010", "#242424", "#1c1c1c", "#f7f7f7", "#ffcf3f"), {
+    mode: "dark", font: "heavy", shape: "square", portrait: "square", align: "left", spacing: "tight",
+  }),
+  make("scrapbook", "Scrapbook", "Photos with a personal note", palette("#f3ecff", "#dccdf5", "#ffffff", "#33214f", "#8a2f7c"), palette("#231833", "#3a2a52", "#302244", "#f5eeff", "#f4a6e6"), {
+    font: "hand", shape: "soft", shadow: "hard", background: "dots", portrait: "soft",
   }),
 ];
 

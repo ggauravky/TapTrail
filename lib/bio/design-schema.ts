@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { CARD_TEXT_MAX, CARDS_MAX, choices, coverLooks, NOTE_MAX, RATIO_MAX, RATIO_MIN, shapes, sizes, words, type Design, type Palette, type Theme } from "@/lib/bio/design";
+import { CARD_TEXT_MAX, CARDS_MAX, choices, coverLooks, DIM_MAX, GALLERY_MAX, galleryShapes, NOTE_MAX, RATIO_MAX, RATIO_MIN, shapes, sizes, words, type Design, type Palette, type Theme } from "@/lib/bio/design";
 import { icons, type IconName } from "@/lib/bio/icons";
 import { ABOUT_MAX, cleanText, ITEM_TITLE_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
 import { linkItems } from "@/lib/bio/design";
@@ -29,15 +29,18 @@ export const themeSchema = z.object({
   button: keys(choices.button),
   background: keys(choices.background),
   align: keys(choices.align),
+  portrait: keys(choices.portrait).default("circle"),
   light: palette,
   dark: palette,
 }) satisfies z.ZodType<Theme>;
 
-const base = { id: z.string().regex(/^[\w-]{1,40}$/), size: keys(sizes), hidden: z.boolean() };
+const cardId = z.string().regex(/^[\w-]{1,40}$/);
+// What was added later has a default, so a design from before still looks the same.
+const moment = z.iso.datetime().nullable().default(null);
+const base = { id: cardId, size: keys(sizes), hidden: z.boolean(), from: moment, until: moment };
 const icon = z.union([z.literal("none"), z.string().refine((name): name is IconName => Object.hasOwn(icons, name))]).nullable();
 const image = z.uuid().nullable();
 const linked = { linkId: z.uuid(), title: line(ITEM_TITLE_MAX), icon, image };
-// What was added later has a default, so a design from before still looks the same.
 const percent = z.int().min(0).max(100).default(50);
 const picture = z
   .object({
@@ -56,6 +59,15 @@ const card = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("heading"), title: line(ITEM_TITLE_MAX), ...base }),
   z.object({ kind: z.literal("text"), text: lines(CARD_TEXT_MAX), ...base }),
   picture,
+  z
+    .object({
+      kind: z.literal("gallery"),
+      shape: keys(galleryShapes),
+      pictures: z.array(z.object({ id: cardId, image: z.uuid(), alt: line(NOTE_MAX), caption: line(ITEM_TITLE_MAX), linkId: z.uuid().nullable(), x: percent, y: percent })).max(GALLERY_MAX),
+      ...base,
+    })
+    // Half of a phone is too narrow for a row to swipe.
+    .transform((card) => ({ ...card, size: card.size === "large" ? card.size : ("wide" as const) })),
 ]);
 
 export const designSchema = z
@@ -65,6 +77,8 @@ export const designSchema = z
     about: line(ABOUT_MAX),
     photo: z.uuid().nullable(),
     cover: z.object({ image: z.uuid(), look: keys(coverLooks), x: percent, y: percent }).nullable().default(null),
+    backdrop: z.object({ image: z.uuid(), x: percent, y: percent, dim: z.int().min(0).max(DIM_MAX) }).nullable().default(null),
+    highlight: cardId.nullable().default(null),
     showCounts: z.boolean(),
     theme: themeSchema,
     cards: z.array(card).max(CARDS_MAX),

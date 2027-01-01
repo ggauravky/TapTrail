@@ -103,7 +103,7 @@ const draft = async (change: Partial<Design>) => {
   return saveDraft(page.version, { ...page.design, ...change });
 };
 let made = 0;
-const entry = (one: { id: string }, title = "Shop", hidden = false): Card => ({ id: `c${++made}`, kind: "link", size: "wide", hidden, linkId: one.id, title, note: "", icon: null, image: null });
+const entry = (one: { id: string }, title = "Shop", hidden = false): Card => ({ id: `c${++made}`, kind: "link", size: "wide", hidden, from: null, until: null, linkId: one.id, title, note: "", icon: null, image: null });
 const linksOf = (design: Design) => design.cards.map((card) => ("linkId" in card ? card.linkId : null));
 
 let shop: { id: string; code: string };
@@ -231,8 +231,8 @@ describe("saving the page", () => {
     const before = (await current()).design;
     const { theme } = templates[3];
     const cards: Card[] = [
-      { id: "h", kind: "heading", size: "wide", hidden: false, title: "My shops" }, { id: "t", kind: "text", size: "small", hidden: false, text: "Line one\nLine two" },
-      { ...entry(shop), id: "a", size: "small" }, { id: "b", kind: "featured", size: "large", hidden: false, linkId: shop.id, title: "Again", note: "New", icon: "star", image: null },
+      { id: "h", kind: "heading", size: "wide", hidden: false, from: null, until: null, title: "My shops" }, { id: "t", kind: "text", size: "small", hidden: false, from: null, until: null, text: "Line one\nLine two" },
+      { ...entry(shop), id: "a", size: "small" }, { id: "b", kind: "featured", size: "large", hidden: false, from: null, until: null, linkId: shop.id, title: "Again", note: "New", icon: "star", image: null },
     ];
     expect(await save({ theme, cards })).toMatchObject({ ok: true });
     const { html } = await visit();
@@ -243,15 +243,15 @@ describe("saving the page", () => {
     await save(before);
   });
   it("names the card that is not finished", async () => {
-    expect(await save({ cards: [entry(shop), { id: "empty", kind: "text", size: "wide", hidden: false, text: " " }] })).toMatchObject({ ok: false, card: "empty" });
-    expect(await draft({ cards: [entry(shop), { id: "empty", kind: "text", size: "wide", hidden: false, text: "" }] })).toMatchObject({ ok: true });
+    expect(await save({ cards: [entry(shop), { id: "empty", kind: "text", size: "wide", hidden: false, from: null, until: null, text: " " }] })).toMatchObject({ ok: false, card: "empty" });
+    expect(await draft({ cards: [entry(shop), { id: "empty", kind: "text", size: "wide", hidden: false, from: null, until: null, text: "" }] })).toMatchObject({ ok: true });
     expect(await save({ cards: [entry(shop)] })).toMatchObject({ ok: true });
   });
   it("takes over what an older version of the app saves", async () => {
-    await save({ cards: [entry(shop), { id: "h", kind: "heading", size: "wide", hidden: false, title: "Stays" }] });
+    await save({ cards: [entry(shop), { id: "h", kind: "heading", size: "wide", hidden: false, from: null, until: null, title: "Stays" }] });
     const page = await db().bioPage.findUniqueOrThrow({ where: { ownerId: ids.MAYA }, select: { id: true } });
     await db().bioPage.update({ where: { id: page.id }, data: { title: "From the old app", version: { increment: 1 } } });
-    await redis().del(redisKey(`bio2:${shapeOf(NAME)}`));
+    await redis().del(redisKey(`bio4:${shapeOf(NAME)}`));
     const { html } = await visit();
     expect(html).toContain("From the old app");
     expect(html).toContain("Stays");
@@ -407,7 +407,7 @@ describe("the photo", () => {
   const shown = async () => (await photo(at(`/p/${NAME}/photo`), named(NAME))).status;
   const onCard = async (id: string) => (await picture(at(`/p/${NAME}/image/${id}`), { params: Promise.resolve({ name: NAME, id }) })).status;
   const preview = async (id: string) => (await ownPhoto(at(`/api/bio/photo/${id}`), { params: Promise.resolve({ id }) })).status;
-  const imageCard = (image: string): Extract<Card, { kind: "image" }> => ({ id: `p${++made}`, kind: "image", size: "wide", hidden: false, image, alt: "A pot", caption: "", linkId: null, words: "over", shape: "original", ratio: 1, x: 50, y: 50 });
+  const imageCard = (image: string): Extract<Card, { kind: "image" }> => ({ id: `p${++made}`, kind: "image", size: "wide", hidden: false, from: null, until: null, image, alt: "A pot", caption: "", linkId: null, words: "over", shape: "original", ratio: 1, x: 50, y: 50 });
 
   it("is public only once it is published, and every file is kept", async () => {
     const first = (await upload()).id!;
@@ -455,6 +455,52 @@ describe("the photo", () => {
     await save({ cover: null });
     expect(await onCard(mine)).toBe(404);
   });
+  it("fill a gallery, where each leads to its own link", async () => {
+    const [one, two, three] = [(await upload("card")).id!, (await upload("card")).id!, (await upload("card")).id!];
+    const shot = (image: string, more: object = {}) => ({ id: `g${++made}`, image, alt: "", caption: "", linkId: null, x: 50, y: 50, ...more });
+    const gallery = { id: "gal", kind: "gallery", size: "wide", hidden: false, from: null, until: null, shape: "square", pictures: [shot(one, { caption: "Pots", linkId: shop.id }), shot(two), shot(three, { caption: "Not mine", linkId: foreign.id })] } satisfies Card;
+    expect((await save({ cards: [{ ...gallery, pictures: gallery.pictures.slice(0, 1) }] })).card).toBe("gal");
+    expect((await save({ cards: [{ ...gallery, pictures: gallery.pictures.map((picture) => ({ ...picture, caption: "" })) }] })).card).toBe("gal");
+    expect((await save({ cards: [gallery] })).ok).toBe(true);
+    const { html } = await visit();
+    expect(html).toContain(`href="/${shop.code}?via=bio"`);
+    expect(html).not.toContain(foreign.code);
+    expect([await onCard(one), await onCard(two), await onCard(three)]).toEqual([200, 200, 200]);
+    await updateLink(shop.id, {}, form({ destination: "https://shop.example/secret-path", expiresAt: new Date(Date.now() + 86_400_000).toISOString() }));
+    await setLinkActive(shop.id, false);
+    const closed = (await visit()).html;
+    await setLinkActive(shop.id, true);
+    expect(closed).toContain(one);
+    expect(closed).not.toContain(`${shop.code}?via=bio`);
+    await save({ cards: [entry(shop)] });
+    expect(await onCard(one)).toBe(404);
+  });
+  it("can lie behind the page, and only the owner's own", async () => {
+    const mine = (await upload("card")).id!;
+    const backdrop = { image: mine, x: 50, y: 50, dim: 55 };
+    await save({ backdrop });
+    expect((await visit()).html).toContain(`style="--dim:0.55"`);
+    expect(await onCard(mine)).toBe(200);
+    as(ids.EVE);
+    await save({ backdrop });
+    expect((await current()).design.backdrop).toBeNull();
+    as(ids.MAYA);
+    await save({ backdrop: null });
+    expect(await onCard(mine)).toBe(404);
+  });
+  it("and its card are public only between two dates, also from the cache", async () => {
+    const mine = (await upload("card")).id!;
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const sale = { ...imageCard(mine), caption: "Secret sale" };
+    expect((await save({ cards: [{ ...sale, from: at(5000), until: at(1000) }] })).card).toBe(sale.id);
+    // Saved once. The visits after it read the page from Redis.
+    await save({ cards: [entry(shop), { ...sale, from: at(4000), until: at(8000) }] });
+    expect([(await visit()).html.includes("Secret sale"), await onCard(mine)]).toEqual([false, 404]);
+    await new Promise((resolve) => setTimeout(resolve, 4100));
+    expect([(await visit()).html.includes("Secret sale"), await onCard(mine)]).toEqual([true, 200]);
+    await new Promise((resolve) => setTimeout(resolve, 4100));
+    expect([(await visit()).html.includes("Secret sale"), await onCard(mine)]).toEqual([false, 404]);
+  }, 30_000);
   it("can be on a card, and nobody can use a picture of someone else", async () => {
     const mine = (await upload("card")).id!;
     const unused = (await upload("card")).id!;
@@ -511,12 +557,12 @@ describe("going online and offline", () => {
   it("cannot be brought back by a slow visit that read the old page", async () => {
     await save({ published: false });
     const { writePage } = await import("@/lib/bio/cache");
-    await writePage(shapeOf(NAME), { page: { name: NAME, ownerId: ids.MAYA, title: null, about: null, photo: null, cover: null, theme: templates[0].theme, cards: [], files: {} } });
+    await writePage(shapeOf(NAME), { page: { name: NAME, ownerId: ids.MAYA, title: null, about: null, photo: null, cover: null, backdrop: null, theme: templates[0].theme, cards: [], files: {} } });
     expect((await visit()).status).toBe(404);
     await save();
   });
   it("works from the database when Redis has nothing", async () => {
-    await redis().del(redisKey(`bio2:${shapeOf(NAME)}`));
+    await redis().del(redisKey(`bio4:${shapeOf(NAME)}`));
     expect((await visit()).status).toBe(200);
   });
 });

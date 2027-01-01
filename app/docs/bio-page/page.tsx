@@ -3,6 +3,7 @@ import { DocsPage } from "@/components/docs-page";
 import { Section } from "@/components/text-page";
 import { CARDS_MAX } from "@/lib/bio/design";
 import { ABOUT_MAX, ITEMS_MAX } from "@/lib/bio/limits";
+import { GALLERY_MAX, GALLERY_MIN } from "@/lib/bio/design";
 import { templates } from "@/lib/bio/templates";
 import { pageMetadata, pages } from "@/lib/pages";
 
@@ -39,6 +40,20 @@ export default function BioPageGuide() {
         <p>“Hide” keeps a card for later without showing it. Removing a card never deletes the short link behind it.</p>
       </Section>
 
+      <Section title="Galleries, dates and the highlight">
+        <p>
+          A gallery holds {GALLERY_MIN} to {GALLERY_MAX} pictures that visitors swipe through. Each picture can have its own
+          title and link. You can choose several files at once.
+        </p>
+        <p>
+          “Show only for a time” gives a card a start, an end or both, for a sale or an event. Outside that time visitors do
+          not get the card, and it stays in your editor.
+        </p>
+        <p>
+          “Highlight this card” puts a ring around one card. It pulses twice when the page opens, and stays still for people
+          who turned motion off on their device.
+        </p>
+      </Section>
       <Section title="Pictures, cover and icons">
         <p>
           A picture card can open one of your links. Press “Add a link” on the card, and every press on the picture is counted
@@ -58,7 +73,12 @@ export default function BioPageGuide() {
         <p>
           Choose one of {templates.length} templates and look at it before you apply it. A template changes the look and never your
           links, and “Undo” brings the old look back. After that, change colours, font, background, corners, spacing, shadows and
-          buttons, for light and for dark. TapTrail warns you when a text is hard to read on its background.
+          buttons, for light and for dark. TapTrail warns you when a text is hard to read on its background. Some fonts look
+          different on each device, because TapTrail uses the fonts that are already there.
+        </p>
+        <p>
+          You can also put a picture behind the whole page and darken it until the text is easy to read. Under “Colours from a
+          picture”, press one of your pictures to try colours that go with it.
         </p>
       </Section>
 

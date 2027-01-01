@@ -1,3 +1,4 @@
+import { withAddresses } from "@/lib/bio/cards";
 import type { PublicPage } from "@/lib/bio/find";
 import { bioPath } from "@/lib/bio/paths";
 import { BIO_STYLE, bioBody, themeClass, themeCss } from "@/lib/bio/view";
@@ -12,8 +13,9 @@ const OWNER_STYLE = `.own{position:sticky;top:0;z-index:1;display:flex;flex-wrap
 
 /** One small HTML answer without scripts to load, as for shared images. */
 export function bioHtml(page: PublicPage, appUrl: string, owner = false): string {
-  const { name, photo, cover, cards, theme } = page;
-  const links = cards.filter((card) => card.code).length;
+  const { name, photo, cover, backdrop, cards, theme } = page;
+  const links = cards.flatMap((card) => card.pictures ?? [card]).filter((card) => card.code).length;
+  const image = (id: string) => `/p/${name}/image/${id}`;
   const title = escapeHtml(page.title ? `${page.title} (@${name})` : `@${name}`);
   const about = escapeHtml(page.about || `${links === 1 ? "One link" : `${links} links`} from @${name} on TapTrail.`);
   const at = (path: string) => escapeHtml(new URL(path, appUrl).href);
@@ -42,11 +44,12 @@ ${themeCss(theme)}
 ${BIO_STYLE}${owner ? `\n${OWNER_STYLE}` : ""}
 </style>
 </head>
-<body>${owner ? ownerBar : ""}<div class="${themeClass(theme)}">${bioBody({
+<body>${owner ? ownerBar : ""}<div class="${themeClass(theme, backdrop !== null)}">${bioBody({
     ...page,
     photo: photo && `/p/${name}/photo?v=${photo}`,
-    cover: cover && { ...cover, image: `/p/${name}/image/${cover.image}` },
-    cards: cards.map((card) => ({ ...card, image: card.image && `/p/${name}/image/${card.image}` })),
+    cover: cover && { ...cover, image: image(cover.image) },
+    backdrop: backdrop && { ...backdrop, image: image(backdrop.image) },
+    cards: cards.map((card) => withAddresses(card, image)),
   })}</div></body>
 </html>`;
 }
