@@ -268,7 +268,7 @@ export function PasteBox({ host, last = false, children }: { host: string; /** T
               setTyped(event.target.value);
               setProblem((now) => ({ address: now.address, name: checkName(event.target.value) }));
             }}
-            className="-ml-1.5 h-11 min-w-24 flex-1 bg-transparent pr-3 text-[1.0625rem] font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground"
+            className="-ml-1.5 h-11 min-w-24 max-[23rem]:ml-0 flex-1 bg-transparent pr-3 text-[1.0625rem] font-semibold outline-none placeholder:font-normal placeholder:text-muted-foreground"
           />
         </div>
       ) : null}

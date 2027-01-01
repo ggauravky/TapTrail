@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { inlineLink, Section, Table, TextPage } from "@/components/text-page";
 import { SESSION_DAYS } from "@/lib/sign-in/paths";
+import { PENDING_MINUTES } from "@/lib/landing/pending-time";
 import { pageMetadata, pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
@@ -195,6 +196,7 @@ export default function PrivacyPage() {
           caption="What TapTrail saves in your browser"
           head={["What for", "When", "How long"]}
           rows={[
+            ["The link you pasted, until you sign in", "When you press “Shorten” on the home page", `Up to ${PENDING_MINUTES} minutes`],
             ["Your session", "When you sign in", `${SESSION_DAYS} days`],
             ["That someone is signed in, for the right buttons", "When you sign in", `${SESSION_DAYS} days`],
             ["Protecting the way to Google and back", "When you continue with Google", "Up to 10 minutes"],
@@ -206,7 +208,12 @@ export default function PrivacyPage() {
           ]}
         />
         <p>
-          The last two are kept in your browser’s storage and are not sent to TapTrail. Signing out removes the first two.
+          A pasted link waits in your browser with its long address and short name. TapTrail stores it only after you have signed in
+          and the short link is made. Making the link or closing its window removes the cookie.
+        </p>
+        <p>
+          The last two are kept in your browser’s storage and are not sent to TapTrail. Signing out removes your session and the note
+          that someone is signed in.
           Google and the browser check by Cloudflare can set cookies of their own on their own addresses.
         </p>
       </Section>

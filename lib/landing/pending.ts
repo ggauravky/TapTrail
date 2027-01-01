@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { siteUrl } from "@/lib/app-url";
+import { PENDING_MINUTES } from "@/lib/landing/pending-time";
 import { checkAddress } from "@/lib/links/address";
 import { checkAlias } from "@/lib/links/name-rules";
 
@@ -21,7 +22,6 @@ export type Pending = {
 };
 
 export const PENDING_COOKIE = "pending_link";
-const MINUTES = 30;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Lines instead of JSON, which doubles each backslash: the longest address has to fit into 4 KB. */
@@ -34,7 +34,7 @@ export function unpackPending(value: string | undefined, now = Date.now()): Pend
   if (parts.length !== 5) return null;
   const [key, since, own, alias, address] = parts;
   const age = now - parseInt(since, 36);
-  if (!UUID.test(key) || !(age >= 0 && age < MINUTES * 60_000)) return null;
+  if (!UUID.test(key) || !(age >= 0 && age < PENDING_MINUTES * 60_000)) return null;
   const checked = checkAddress(address, []);
   if (!checked.ok || checked.value !== address || (alias && !checkAlias(alias).ok)) return null;
   return { key, address, alias, own: own === "1" };
@@ -50,7 +50,7 @@ export async function readPending(): Promise<Pending | null> {
 export async function keepPending(pending: Pending): Promise<void> {
   (await cookies()).set(PENDING_COOKIE, packPending(pending), {
     path: "/",
-    maxAge: MINUTES * 60,
+    maxAge: PENDING_MINUTES * 60,
     httpOnly: true,
     sameSite: "lax",
     secure: siteUrl().protocol === "https:",

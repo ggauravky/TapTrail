@@ -82,14 +82,9 @@ Already written into the page: what is stored for API keys, uploads, teams and i
 - Stored answers for an "Idempotency-Key" and the rows of uploaded files have no end date.
 - When someone deletes their account, invites that were sent to their address keep it. The page says so.
 
-## A link pasted on the landing page
+## A link pasted on the landing page: done
 
-True once the new landing page is live. Change the page in the same release:
-
-- Under “Cookies and browser storage”, the sentence "If you only read the public pages, you get no cookie" stays true. Pasting a link is more than reading.
-- The table there needs one more row. What for: "The link you pasted, until you sign in". When: "When you press Shorten on the home page". How long: "Up to 30 minutes".
-- That cookie holds the long address, the short name and a random number. TapTrail stores the address only once you are signed in and the link is made. Closing the popup deletes the cookie.
-- To stop abuse, TapTrail counts pasted links per network for ten minutes, with the same coded network as for sign-ins.
+The cookie row and a sentence about it are on the page. Deploy them together with the new landing page.
 
 ## Coming in later phases
 

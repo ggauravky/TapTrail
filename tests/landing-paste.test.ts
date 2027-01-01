@@ -16,6 +16,7 @@ describe("the name suggested for a pasted address", () => {
     ["https://site.example/r%C3%A9sum%C3%A9", "resume"],
     ["https://site.example/events/2027-open-day", "2027-open-day"],
     ["https://site.example/workshop/index.html", "workshop"],
+    ["https://site.example/blog/how-to-glaze-a-bowl-without-any-cracks", "how-to-glaze-a-bowl-without"],
   ])("%s → %s", (address, name) => {
     expect(suggestName(address)).toBe(name);
     expect(checkAlias(name).ok).toBe(true);
@@ -33,6 +34,7 @@ describe("the name suggested for a pasted address", () => {
     "https://site.example/dashboard",
     "https://site.example/%E0%A4%A",
     "https://site.example/日本語",
+    `https://site.example/${"averylongword".repeat(5)}`,
     "no address",
   ])("suggests nothing for %s", (address) => {
     expect(suggestName(address)).toBe("");
@@ -40,6 +42,7 @@ describe("the name suggested for a pasted address", () => {
 
   it("is never longer than a name may be", () => {
     expect(checkAlias(suggestName(`https://site.example/${"long-words-".repeat(20)}`)).ok).toBe(true);
+    expect(suggestName(`https://site.example/${"long-words-".repeat(20)}`).length).toBeLessThanOrEqual(30);
   });
 });
 

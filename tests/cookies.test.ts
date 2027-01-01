@@ -26,3 +26,9 @@ it("knows every place that saves something in a browser", () => {
     "lib/teams/shown.ts",
   ]);
 });
+
+it("tells on the privacy page about the cookie of a pasted link", () => {
+  const page = read("app/privacy/page.tsx");
+  expect(page).toContain("The link you pasted, until you sign in");
+  expect(page).toContain("`Up to ${PENDING_MINUTES} minutes`");
+});

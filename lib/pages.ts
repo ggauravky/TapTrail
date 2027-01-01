@@ -254,7 +254,7 @@ export const pages = {
     label: "Privacy",
     title: "Privacy",
     description: "What TapTrail stores when someone opens a short link, who can see it, and what it never keeps.",
-    changed: "2027-01-01",
+    changed: "2027-01-02",
   },
   terms: {
     path: "/terms",
