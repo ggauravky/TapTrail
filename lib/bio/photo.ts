@@ -1,6 +1,5 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { refreshPages } from "@/lib/bio/cache";
 import { PHOTOS_MAX } from "@/lib/bio/limits";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
@@ -13,8 +12,12 @@ import { allowed } from "@/lib/security/rate-limit";
 
 export type PhotoReply = { id?: string; message?: string };
 
-/** Stores a square photo and shows it on the page. The one before it stays stored. */
-export async function storePhoto(userId: string, file: unknown): Promise<PhotoReply> {
+/** A square for the photo of a person. Pictures on cards keep their shape, and CSS cuts them. */
+const shapes = { photo: "c_fill,h_480,w_480", card: "c_limit,h_1000,w_1000" } as const;
+export type PhotoUse = keyof typeof shapes;
+
+/** Stores a picture for the page. Nobody but its owner sees it before a design with it is published. */
+export async function storePhoto(userId: string, file: unknown, use: PhotoUse = "photo"): Promise<PhotoReply> {
   const bytes = file instanceof File && file.size > 0 && file.size <= IMAGE_BYTES ? new Uint8Array(await file.arrayBuffer()) : null;
   if (!bytes || !inspectImage(bytes)) return { message: "Use a JPG, PNG or WebP picture of up to 4 MB." };
   // Set once Cloudinary may have the file and no page uses it yet.
@@ -28,7 +31,7 @@ export async function storePhoto(userId: string, file: unknown): Promise<PhotoRe
     if (!page) return { message: "Choose a name for your page first." };
     if (page.blockedAt) return { message: "TapTrail disabled this page, so it cannot be changed." };
     if (page._count.photos >= PHOTOS_MAX) {
-      return { message: `You reached the limit of ${PHOTOS_MAX} photos. Earlier ones count too, because TapTrail keeps them.` };
+      return { message: `You reached the limit of ${PHOTOS_MAX} pictures. Earlier ones count too, because TapTrail keeps them.` };
     }
     if (!(await allowed("imageDay", userId))) return { message: "You reached today’s limit of 30 images." };
 
@@ -36,18 +39,14 @@ export async function storePhoto(userId: string, file: unknown): Promise<PhotoRe
     loose = publicIdFor(id);
     let stored: Awaited<ReturnType<typeof uploadImage>>;
     try {
-      stored = await uploadImage(bytes, loose, "c_fill,h_480,w_480");
+      stored = await uploadImage(bytes, loose, shapes[use]);
     } catch (error) {
       if (error instanceof ImageError) return { message: error.message };
       await reportError("Upload bio photo", error);
       return { message: IMAGES_DOWN };
     }
-    await db().bioPage.update({
-      where: { id: page.id },
-      data: { photo: { create: { id, pageId: page.id, publicId: stored.publicId, bytes: stored.bytes } } },
-    });
+    await db().bioPhoto.create({ data: { id, pageId: page.id, publicId: stored.publicId, bytes: stored.bytes } });
     loose = null;
-    await refreshPages({ pageId: page.id });
     return { id };
   } catch (error) {
     await reportError("Store bio photo", error);

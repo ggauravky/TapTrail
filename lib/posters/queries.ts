@@ -34,12 +34,12 @@ function toPoster({ link, ...row }: Row): Poster[] {
   return content.success && template ? [{ ...row, content: content.data, template, code: link.code }] : [];
 }
 
-/** The designs of a user or of one link, with how often each was scanned in the period. */
-export async function listPosters(ownerId: string, range: Range, linkId?: string): Promise<PosterScans[]> {
+/** The designs of an owner, of one link or of one campaign, with how often each was scanned in the period. */
+export async function listPosters(ownerId: string, range: Range, linkId?: string, campaignId?: string): Promise<PosterScans[]> {
   if (linkId !== undefined && !isUuid(linkId)) return [];
   await io();
   const rows = await db().qrPoster.findMany({
-    where: { ...visible(ownerId), ...(linkId ? { linkId } : {}) },
+    where: { ...visible(ownerId), ...(linkId ? { linkId } : {}), ...(campaignId ? { link: { deletedAt: null, campaignId } } : {}) },
     orderBy: { createdAt: "desc" },
     select: fields,
   });

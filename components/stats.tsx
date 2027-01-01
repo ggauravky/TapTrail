@@ -61,7 +61,7 @@ export function trend(now: number, before: number, range: Range): string {
 const oneDecimal = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 
 /** The three counts, the same on every page. `many` when they cover several links. */
-export const counts = (stats: Stats, range: Range, many = false): Stat[] => [
+export const counts = (stats: Pick<Stats, "clicks" | "clicksBefore" | "visitorsPerDay" | "bots">, range: Range, many = false): Stat[] => [
   { label: "Clicks", value: number.format(stats.clicks), note: trend(stats.clicks, stats.clicksBefore, range) },
   {
     label: "Daily unique visitors",
@@ -72,13 +72,13 @@ export const counts = (stats: Stats, range: Range, many = false): Stat[] => [
 ];
 
 /** Without `range` while the address is still being read: the same size, with nothing chosen. */
-export function RangePicker({ path, range }: { path: string; range?: Range }) {
+export function RangePicker({ path, range, link }: { path: string; range?: Range; link?: string }) {
   return (
     <nav aria-label="Period" className="flex rounded-full bg-muted p-1">
       {RANGES.map((days) => (
         <Link
           key={days}
-          href={`${path}?days=${days}` as never}
+          href={`${path}?days=${days}${link ? `&link=${link}` : ""}` as never}
           scroll={false}
           aria-current={days === range ? "true" : undefined}
           className="flex min-h-10 items-center rounded-full px-3 font-semibold text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:bg-card aria-[current=true]:text-foreground aria-[current=true]:shadow-xs sm:min-h-8 dark:aria-[current=true]:bg-accent"
@@ -131,12 +131,12 @@ export function ChartPanel({
           </summary>
           <div className="mt-2 max-h-80 overflow-auto rounded-lg border">
             <table className="w-full text-left tabular-nums">
-              <caption className="sr-only">{kind === "calls" ? "Calls" : "Clicks and daily unique visitors"}</caption>
+              <caption className="sr-only">{kind === "calls" ? "Calls" : kind === "total" ? "Clicks" : "Clicks and daily unique visitors"}</caption>
               <thead className="sticky top-0 bg-muted text-sm">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-semibold">Day</th>
                   <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Calls" : "Clicks"}</th>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Worked" : "Daily unique visitors"}</th>
+                  {kind === "total" ? null : <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Worked" : "Daily unique visitors"}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -144,7 +144,7 @@ export function ChartPanel({
                   <tr key={day.day} className="border-t">
                     <th scope="row" className="px-4 py-2 font-normal">{dayName.format(new Date(day.day))}</th>
                     <td className="px-4 py-2 text-right">{number.format(day.clicks)}</td>
-                    <td className="px-4 py-2 text-right">{number.format(day.visitors)}</td>
+                    {kind === "total" ? null : <td className="px-4 py-2 text-right">{number.format(day.visitors)}</td>}
                   </tr>
                 ))}
               </tbody>

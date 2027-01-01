@@ -7,6 +7,7 @@ const background = vi.hoisted((): Promise<unknown>[] => []);
 
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void background.push(task()) }));
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth", () => ({ requireUserId: async () => owner.id }));
 vi.mock("@/lib/security/rate-limit", () => ({
   allowed: async (rule: string) => {

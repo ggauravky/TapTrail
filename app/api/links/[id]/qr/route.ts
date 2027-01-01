@@ -1,12 +1,12 @@
-import { currentUserId } from "@/lib/auth";
+import { spaceFor } from "@/lib/teams/space";
 import { getOwnLink } from "@/lib/links/queries";
 import { qrPng, qrSvg } from "@/lib/qr/plain";
 
 export async function GET(request: Request, { params }: RouteContext<"/api/links/[id]/qr">) {
-  const userId = await currentUserId();
-  if (!userId) return new Response("Sign in first", { status: 401 });
+  const space = await spaceFor("view");
+  if (!space) return new Response("Sign in first", { status: 401 });
 
-  const link = await getOwnLink(userId, (await params).id);
+  const link = await getOwnLink(space.id, (await params).id);
   if (!link) return new Response("Not found", { status: 404 });
 
   const query = new URL(request.url).searchParams;

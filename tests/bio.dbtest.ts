@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
     if (error.digest) throw error;
   },
 }));
-vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id, currentUserId: async () => who.id || null }));
+vi.mock("@/lib/auth", () => ({ requireUserId: async () => who.id, currentUserId: async () => who.id || null, userOf: async () => (who.id ? { id: who.id } : null), visitorOf: async () => (who.id ? { id: who.id, closed: null } : null) }));
 vi.mock("@/lib/security/turnstile", () => ({ verifyTurnstile: async () => true }));
 vi.mock("@/lib/security/rate-limit", async (load) => ({
   ...(await load<typeof import("@/lib/security/rate-limit")>()),
@@ -50,12 +50,16 @@ import { GET as openCode } from "@/app/[code]/route";
 import { GET as ownPhoto } from "@/app/api/bio/photo/[id]/route";
 import { POST as sendPhoto } from "@/app/api/bio/photo/route";
 import { GET as card } from "@/app/p/[name]/card/route";
+import { GET as picture } from "@/app/p/[name]/image/[id]/route";
 import { GET as photo } from "@/app/p/[name]/photo/route";
 import { GET as open } from "@/app/p/[name]/route";
 import { stopAccount } from "@/lib/accounts/delete";
 import { dismissPageReports, erasePhoto, setLinkBlocked, setPageBlocked, setUserBlocked } from "@/lib/admin/actions";
 import { openPageReports, searchPages } from "@/lib/admin/pages";
-import { claimName, findChoices, getChoice, removePhoto, savePage, type PageInput } from "@/lib/bio/actions";
+import { checkNameFree, claimName, findChoices, getChoice, publicDesign, publishPage, saveDraft, takeOffline, type DraftReply } from "@/lib/bio/actions";
+import type { Card, Design } from "@/lib/bio/design";
+import { bioStats } from "@/lib/bio/stats";
+import { templates } from "@/lib/bio/templates";
 import { shapeOf } from "@/lib/bio/names";
 import { getEditorPage } from "@/lib/bio/queries";
 import { db } from "@/lib/db";
@@ -87,16 +91,19 @@ const claim = (name: string) => claimName({}, form({ name }));
 const link = (ownerId: string, code: string, more: object = {}) =>
   db().link.create({ data: { ownerId, code: `${code}-${tag}`, destination: `https://${code}.example/secret-path`, host: `${code}.example`, ...more } as never, select: { id: true, code: true } });
 const current = async () => (await getEditorPage(who.id))!;
-/** Saves the page as it is, with some parts changed. */
-const save = async (change: Partial<PageInput> = {}) => {
+type Change = Partial<Omit<Design, "cards">> & { cards?: Card[]; published?: boolean };
+/** Publishes the page as it is, with some parts changed. Or takes it offline. */
+const save = async ({ published = true, ...change }: Change = {}): Promise<DraftReply> => {
   const page = await current();
-  return savePage({
-    version: page.version, title: page.title, about: page.about, showCounts: page.showCounts, published: page.published,
-    items: page.items.map((item) => ({ id: item.link.id, title: item.title, hidden: item.hidden })),
-    ...change,
-  });
+  return published ? publishPage(page.version, { ...page.design, ...change }) : takeOffline();
 };
-const entry = (one: { id: string }, title = "Shop", hidden = false) => ({ id: one.id, title, hidden });
+const draft = async (change: Partial<Design>) => {
+  const page = await current();
+  return saveDraft(page.version, { ...page.design, ...change });
+};
+let made = 0;
+const entry = (one: { id: string }, title = "Shop", hidden = false): Card => ({ id: `c${++made}`, kind: "link", size: "wide", hidden, linkId: one.id, title, note: "", icon: null, image: null });
+const linksOf = (design: Design) => design.cards.map((card) => ("linkId" in card ? card.linkId : null));
 
 let shop: { id: string; code: string };
 let blog: { id: string; code: string };
@@ -129,7 +136,7 @@ afterAll(async () => {
 describe("choosing a name", () => {
   it("makes an offline page that nobody can open", async () => {
     expect(await claim(NAME)).toMatchObject({ ok: true });
-    expect(await current()).toMatchObject({ name: NAME, published: false, items: [] });
+    expect(await current()).toMatchObject({ name: NAME, published: false, fresh: true, version: 0, design: { cards: [] } });
     expect((await visit()).status).toBe(404);
   });
   it("refuses the name and its lookalikes to others, in any capitals", async () => {
@@ -155,9 +162,20 @@ describe("choosing a name", () => {
   });
 });
 
+it("tells while typing whether a name is free, and offers others", async () => {
+  as(ids.RACE);
+  expect(await checkNameFree(`new-${tag}`)).toMatchObject({ free: true });
+  const taken = await checkNameFree(NAME.toUpperCase());
+  expect(taken.free).toBe(false);
+  expect(taken.others.length).toBeGreaterThan(0);
+  expect(taken.others).not.toContain(NAME);
+  expect(await checkNameFree("admin")).toMatchObject({ free: false });
+  expect(await checkNameFree(null as never)).toMatchObject({ free: false });
+});
+
 describe("saving the page", () => {
   it("publishes links in their order and shows no email", async () => {
-    expect(await save({ title: "Maya K", about: "Pots & plants", published: true, items: [entry(shop), entry(blog, "Blog")] })).toMatchObject({ ok: true });
+    expect(await save({ title: "Maya K", about: "Pots & plants", cards: [entry(shop), entry(blog, "Blog")] })).toMatchObject({ ok: true });
     const { status, html } = await visit();
     expect(status).toBe(200);
     expect(html).toContain("Pots &#38; plants");
@@ -166,58 +184,115 @@ describe("saving the page", () => {
     expect(html).not.toMatch(/site\.example|secret-path|test_bio/);
   });
   it("shows a new order, and hides links, at once", async () => {
-    await save({ items: [entry(blog, "Blog"), entry(shop)] });
+    await save({ cards: [entry(blog, "Blog"), entry(shop)] });
     let { html } = await visit();
     expect(html.indexOf(blog.code)).toBeLessThan(html.indexOf(shop.code));
-    await save({ items: [entry(blog, "Blog", true), entry(shop)] });
+    await save({ cards: [entry(blog, "Blog", true), entry(shop)] });
     ({ html } = await visit());
     expect(html).not.toContain(blog.code);
-    await save({ items: [entry(shop), entry(blog, "Blog")] });
+    await save({ cards: [entry(shop), entry(blog, "Blog")] });
   });
-  it("refuses an old copy from another tab, but not the same change sent twice", async () => {
-    const page = await current();
-    const input: PageInput = { version: page.version, title: "Tab one", about: "", showCounts: false, published: true, items: [entry(shop)] };
-    const first = await savePage(input);
-    const again = await savePage(input);
+  it("shows a draft to nobody until it is published, and can go back to the public version", async () => {
+    await save({ title: "Public", cards: [entry(shop), entry(blog, "Blog")] });
+    expect(await draft({ title: "Secret plan", cards: [entry(blog, "Blog")] })).toMatchObject({ ok: true });
+    let { html } = await visit();
+    expect(html).toContain("Public");
+    expect(html).toContain(shop.code);
+    expect(html).not.toContain("Secret plan");
+    expect(await current()).toMatchObject({ changed: true, design: { title: "Secret plan" } });
+    const { design } = await publicDesign();
+    expect(design).toMatchObject({ title: "Public" });
+    expect(linksOf(design!)).toEqual([shop.id, blog.id]);
+    await save();
+    ({ html } = await visit());
+    expect(html).toContain("Secret plan");
+    expect(await current()).toMatchObject({ changed: false });
+    await save({ title: "Maya K", cards: [entry(shop), entry(blog, "Blog")] });
+  });
+  it("never overwrites a newer draft in silence, but takes the same one twice", async () => {
+    const { version, design } = await current();
+    const mine = { ...design, title: "Tab one" };
+    const first = await saveDraft(version, mine);
+    const again = await saveDraft(version, mine);
     expect([first.ok, again.ok, again.version]).toEqual([true, true, first.version]);
-    expect(await savePage({ ...input, title: "Tab two" })).toMatchObject({ ok: false, message: expect.stringMatching(/another tab/) });
-    expect((await current()).title).toBe("Tab one");
-    const [left, right] = await Promise.all([save({ title: "Left" }), save({ title: "Right" })]);
-    expect([left.ok, right.ok].toSorted()).toEqual([false, true]);
+    const late = await saveDraft(version, { ...design, title: "Tab two" });
+    expect(late).toMatchObject({ ok: false, newer: { version: first.version, design: { title: "Tab one" } } });
+    expect(Object.keys(late.newer!.links).toSorted()).toEqual([shop.id, blog.id].toSorted());
+    expect(await publishPage(version, { ...design, title: "Tab two" })).toMatchObject({ ok: false, newer: { version: first.version } });
+    expect((await current()).design.title).toBe("Tab one");
+    const now = (await current()).version;
+    const both = await Promise.all(["Left", "Right"].map((title) => saveDraft(now, { ...design, title })));
+    expect(both.filter((reply) => reply.ok)).toHaveLength(1);
+    expect(both.filter((reply) => reply.newer)).toHaveLength(1);
+    await save({ cards: [entry(shop)] });
+  });
+  it("keeps every look, size and kind of card", async () => {
+    const before = (await current()).design;
+    const { theme } = templates[3];
+    const cards: Card[] = [
+      { id: "h", kind: "heading", size: "wide", hidden: false, title: "My shops" }, { id: "t", kind: "text", size: "small", hidden: false, text: "Line one\nLine two" },
+      { ...entry(shop), id: "a", size: "small" }, { id: "b", kind: "featured", size: "large", hidden: false, linkId: shop.id, title: "Again", note: "New", icon: "star", image: null },
+    ];
+    expect(await save({ theme, cards })).toMatchObject({ ok: true });
+    const { html } = await visit();
+    for (const part of ["My shops", "Line one", "Again", theme.light.bg]) expect(html).toContain(part);
+    expect(html.split(`/${shop.code}?via=bio`)).toHaveLength(3);
+    expect(await db().bioItem.count({ where: { page: { ownerId: ids.MAYA }, linkId: shop.id } })).toBe(1);
+    expect((await current()).design).toMatchObject({ theme, cards });
+    await save(before);
+  });
+  it("names the card that is not finished", async () => {
+    expect(await save({ cards: [entry(shop), { id: "empty", kind: "text", size: "wide", hidden: false, text: " " }] })).toMatchObject({ ok: false, card: "empty" });
+    expect(await draft({ cards: [entry(shop), { id: "empty", kind: "text", size: "wide", hidden: false, text: "" }] })).toMatchObject({ ok: true });
+    expect(await save({ cards: [entry(shop)] })).toMatchObject({ ok: true });
+  });
+  it("takes over what an older version of the app saves", async () => {
+    await save({ cards: [entry(shop), { id: "h", kind: "heading", size: "wide", hidden: false, title: "Stays" }] });
+    const page = await db().bioPage.findUniqueOrThrow({ where: { ownerId: ids.MAYA }, select: { id: true } });
+    await db().bioPage.update({ where: { id: page.id }, data: { title: "From the old app", version: { increment: 1 } } });
+    await redis().del(redisKey(`bio2:${shapeOf(NAME)}`));
+    const { html } = await visit();
+    expect(html).toContain("From the old app");
+    expect(html).toContain("Stays");
+    expect((await current()).design.title).toBe("From the old app");
+    await save({ title: "Maya K", cards: [entry(shop)] });
+    expect((await visit()).html).toContain("Maya K");
   });
   it("keeps a link that was taken off, and its place comes back", async () => {
     const before = await db().bioItem.findFirstOrThrow({ where: { linkId: blog.id } });
     expect(before.removedAt).not.toBeNull();
-    await save({ items: [entry(shop), entry(blog, "Blog")] });
+    await save({ cards: [entry(shop), entry(blog, "Blog")] });
     const after = await db().bioItem.findMany({ where: { linkId: blog.id } });
     expect(after).toHaveLength(1);
     expect(after[0]).toMatchObject({ id: before.id, removedAt: null });
   });
-  it("refuses links of others, doubles, too many and wrong texts", async () => {
-    const wrong: Partial<PageInput>[] = [
-      { items: [entry(foreign)] },
-      { items: [entry(shop), entry(shop)] },
-      { items: [entry(shop, "  ")] },
-      { items: [entry(shop, "x".repeat(81))] },
-      { items: Array.from({ length: 31 }, () => entry({ id: crypto.randomUUID() })) },
-      { title: "x".repeat(61) },
-      { about: "x".repeat(161) },
-      { version: 0 },
+  it("takes out links of others, and refuses too many cards and wrong texts", async () => {
+    expect(await save({ cards: [entry(shop), entry(foreign), entry(blog, "Blog")] })).toMatchObject({ ok: true });
+    expect(linksOf((await current()).design)).toEqual([shop.id, blog.id]);
+    expect((await visit()).html).not.toContain(foreign.code);
+    const wrong: Partial<Design>[] = [
+      { cards: [entry(shop, "  ")] }, { cards: [entry(shop, "x".repeat(321))] },
+      { cards: Array.from({ length: 31 }, () => entry({ id: crypto.randomUUID() })) },
+      { cards: Array.from({ length: 51 }, () => entry(shop)) },
+      { title: "x".repeat(241) }, { about: "x".repeat(641) }, { photo: "nonsense" },
     ];
     for (const change of wrong) expect(await save(change), JSON.stringify(change).slice(0, 80)).toMatchObject({ ok: false });
-    expect((await current()).items.map((item) => item.link.id)).toEqual([shop.id, blog.id]);
+    expect((await publishPage(0.5, (await current()).design)).ok).toBe(false);
+    expect(linksOf((await current()).design)).toEqual([shop.id, blog.id]);
   });
   it("holds thirty links", async () => {
     const many = await Promise.all(Array.from({ length: 28 }, (_, at) => link(ids.MAYA, `many${at}`)));
-    expect(await save({ items: [entry(shop), entry(blog, "Blog"), ...many.map((one, at) => entry(one, `Link ${at}`))] })).toMatchObject({ ok: true });
-    expect((await visit()).html.match(/<li>/g)).toHaveLength(30);
-    await save({ items: [entry(shop), entry(blog, "Blog")] });
+    expect(await save({ cards: [entry(shop), entry(blog, "Blog"), ...many.map((one, at) => entry(one, `Link ${at}`))] })).toMatchObject({ ok: true });
+    expect((await visit()).html.match(/<li /g)).toHaveLength(30);
+    await save({ cards: [entry(shop), entry(blog, "Blog")] });
   });
   it("stops at the limit for changes and while changes are paused", async () => {
     limit.blocked = "change";
     expect((await save()).ok).toBe(false);
     expect((await claim(`other-${tag}`)).ok).toBeFalsy();
-    expect((await removePhoto()).ok).toBe(false);
+    expect((await takeOffline()).ok).toBe(false);
+    limit.blocked = "draft";
+    expect((await draft({ title: "Faster" })).ok).toBe(false);
   });
 });
 
@@ -228,22 +303,23 @@ describe("links with rules", () => {
     const closed = await Promise.all([
       link(ids.MAYA, "off", { disabledAt: now }), link(ids.MAYA, "bad", { blockedAt: now }), link(ids.MAYA, "old", { expiresAt: past }), link(ids.MAYA, "full", { clickLimit: 1, totalClicks: 1 }),
     ]);
-    expect(await save({ items: [entry(shop), entry(blog, "Blog"), ...closed.map((one) => entry(one, "Closed"))] })).toMatchObject({ ok: true });
+    expect(await save({ cards: [entry(shop), entry(blog, "Blog"), ...closed.map((one) => entry(one, "Closed"))] })).toMatchObject({ ok: true });
     const { html } = await visit();
     for (const { code } of closed) expect(html).not.toContain(code);
-    expect((await current()).items.map((item) => item.link.state)).toEqual(["on", "on", "off", "blocked", "expired", "full"]);
+    const { design, links } = await current();
+    expect(linksOf(design).map((id) => links[id!].state)).toEqual(["on", "on", "off", "blocked", "expired", "full"]);
   });
   it("shows a locked or limited link without telling where it leads, and the link keeps its rules", async () => {
     const locked = await link(ids.MAYA, "locked", { passwordHash: "x" });
     const limited = await link(ids.MAYA, "limited", { clickLimit: 5 });
-    await save({ items: [entry(shop), entry(blog, "Blog"), entry(locked, "Secret"), entry(limited, "Few")] });
+    await save({ cards: [entry(shop), entry(blog, "Blog"), entry(locked, "Secret"), entry(limited, "Few")] });
     const { html } = await visit();
     expect(html).toContain("Needs a password");
     expect(html).not.toMatch(/locked\.example|limited\.example/);
     const reply = await openCode(at(`/${locked.code}?via=bio`) as never, { params: Promise.resolve({ code: locked.code }) });
     expect(reply.headers.get("location")).toBeNull();
     expect(await reply.text()).toContain('type="password"');
-    await save({ items: [entry(shop), entry(blog, "Blog")] });
+    await save({ cards: [entry(shop), entry(blog, "Blog")] });
   });
   it("changes at once when a link is turned off, blocked or changed elsewhere", async () => {
     expect((await visit()).html).toContain(blog.code);
@@ -278,12 +354,20 @@ describe("clicks", () => {
     await click(shop.id, null);
     await click(shop.id, "bio", "BOT");
     await click(shop.id, "bio", "HUMAN", new Date(Date.now() - 86_400_000)); // Before the link was on the page.
-    expect((await current()).items[0].clicks).toBe(2);
+    expect((await current()).links[shop.id].clicks).toBe(2);
     await save({});
     expect((await visit()).html).not.toMatch(/\d clicks?</);
     await save({ showCounts: true });
     expect((await visit()).html).toContain("2 clicks<");
     await save({ showCounts: false });
+    const all = await bioStats(ids.MAYA, 7);
+    expect(all).toMatchObject({ clicks: 2, devices: [{ label: "Desktop", clicks: 2 }], everywhere: null });
+    expect(all!.cards[0]).toMatchObject({ id: shop.id, clicks: 2 });
+    expect(all!.series.at(-1)).toMatchObject({ clicks: 2 });
+    const one = await bioStats(ids.MAYA, 7, shop.id);
+    expect(one!.everywhere!.sources).toEqual(expect.arrayContaining([{ label: "Bio page", clicks: 3 }, { label: "QR code", clicks: 1 }]));
+    expect(await bioStats(ids.MAYA, 7, foreign.id)).toBeNull();
+    expect(await bioStats(ids.EVE, 7, shop.id)).toBeNull();
   });
 });
 
@@ -310,48 +394,73 @@ describe("adding links", () => {
 });
 
 describe("the photo", () => {
-  const upload = async () => {
+  const upload = async (use = "photo") => {
     const data = new FormData();
     data.set("image", new Blob([png], { type: "image/png" }), "me.png");
+    data.set("use", use);
     const sent = new Request(new URL("/api/bio/photo", env().NEXT_PUBLIC_APP_URL), { method: "POST", body: data });
     const body = await sent.arrayBuffer();
     const reply = await sendPhoto(new Request(sent.url, { method: "POST", body, headers: { "content-type": sent.headers.get("content-type") ?? "", "content-length": String(body.byteLength) } }));
     return (await reply.json()) as { id?: string; message?: string };
   };
   const shown = async () => (await photo(at(`/p/${NAME}/photo`), named(NAME))).status;
+  const onCard = async (id: string) => (await picture(at(`/p/${NAME}/image/${id}`), { params: Promise.resolve({ name: NAME, id }) })).status;
   const preview = async (id: string) => (await ownPhoto(at(`/api/bio/photo/${id}`), { params: Promise.resolve({ id }) })).status;
+  const imageCard = (image: string): Card => ({ id: `p${++made}`, kind: "image", size: "wide", hidden: false, image, alt: "A pot", linkId: null });
 
-  it("is shown on the page, replaced and removed, and every file is kept", async () => {
+  it("is public only once it is published, and every file is kept", async () => {
+    const first = (await upload()).id!;
+    expect(first).toBeTruthy();
+    await draft({ photo: first });
     expect(await shown()).toBe(404);
-    const first = await upload();
-    expect(first.id).toBeTruthy();
+    await save();
     expect(await shown()).toBe(200);
-    const second = await upload();
-    expect((await current()).photo).toBe(second.id);
-    expect(await preview(first.id!)).toBe(404);
-    expect((await removePhoto()).ok).toBe(true);
+    const second = (await upload()).id!;
+    await save({ photo: second });
+    expect((await current()).design.photo).toBe(second);
+    await save({ photo: null });
     expect(await shown()).toBe(404);
     expect(store.files.size).toBe(2);
   });
+  it("can be on a card, and nobody can use a picture of someone else", async () => {
+    const mine = (await upload("card")).id!;
+    const unused = (await upload("card")).id!;
+    await save({ cards: [entry(shop), imageCard(mine)] });
+    expect([await onCard(mine), await onCard(unused)]).toEqual([200, 404]);
+    as(ids.EVE);
+    await save({ cards: [{ ...imageCard(mine), id: "steal", hidden: true }], photo: mine });
+    expect((await current()).design).toMatchObject({ photo: null, cards: [{ image: null }] });
+    expect(await preview(mine)).toBe(404);
+    as(ids.ADMIN);
+    const [found] = (await searchPages(NAME, "all", "", "")).pages;
+    expect(found.pictures).toContain(mine);
+    expect(found.texts).toContain("A pot");
+    expect((await erasePhoto(mine, "Harmful")).ok).toBe(true);
+    expect(await onCard(mine)).toBe(404);
+    expect((await visit()).html).not.toContain(mine);
+    as(ids.MAYA);
+    await save({ cards: [entry(shop), entry(blog, "Blog")] });
+  });
   it("is private while offline, and an admin can erase it for good", async () => {
-    const { id } = await upload();
+    const id = (await upload()).id!;
+    await save({ photo: id });
     await save({ published: false });
     expect(await shown()).toBe(404);
-    expect(await preview(id!)).toBe(200);
+    expect(await preview(id)).toBe(200);
     as(ids.EVE);
-    expect(await preview(id!)).toBe(404);
-    await expect(erasePhoto(id!, "A good reason")).rejects.toThrow();
+    expect(await preview(id)).toBe(404);
+    await expect(erasePhoto(id, "A good reason")).rejects.toThrow();
     as(ids.ADMIN);
-    expect(await preview(id!)).toBe(200);
-    expect((await erasePhoto(id!, "")).ok).toBe(false);
+    expect(await preview(id)).toBe(200);
+    expect((await erasePhoto(id, "")).ok).toBe(false);
     store.down = true;
-    expect((await erasePhoto(id!, "Harmful")).ok).toBe(false);
+    expect((await erasePhoto(id, "Harmful")).ok).toBe(false);
     store.down = false;
-    expect((await erasePhoto(id!, "Harmful")).ok).toBe(true);
-    expect(await preview(id!)).toBe(404);
+    expect((await erasePhoto(id, "Harmful")).ok).toBe(true);
+    expect(await preview(id)).toBe(404);
     as(ids.MAYA);
-    expect((await current()).photo).toBeNull();
-    await save({ published: true });
+    expect((await current()).design.photo).toBeNull();
+    await save();
   });
 });
 
@@ -363,18 +472,18 @@ describe("going online and offline", () => {
     expect(status).toBe(404);
     expect(html).not.toContain(shop.code);
     expect((await card(at(`/p/${NAME}/card`), named(NAME))).status).toBe(404);
-    await save({ published: true });
+    await save();
     expect((await visit()).status).toBe(200);
   });
   it("cannot be brought back by a slow visit that read the old page", async () => {
     await save({ published: false });
     const { writePage } = await import("@/lib/bio/cache");
-    await writePage(shapeOf(NAME), { page: { name: NAME, title: null, about: null, photo: null, items: [] } });
+    await writePage(shapeOf(NAME), { page: { name: NAME, ownerId: ids.MAYA, title: null, about: null, photo: null, theme: templates[0].theme, cards: [], files: {} } });
     expect((await visit()).status).toBe(404);
-    await save({ published: true });
+    await save();
   });
   it("works from the database when Redis has nothing", async () => {
-    await redis().del(redisKey(`bio1:${shapeOf(NAME)}`));
+    await redis().del(redisKey(`bio2:${shapeOf(NAME)}`));
     expect((await visit()).status).toBe(200);
   });
 });
@@ -425,7 +534,7 @@ describe("reports and admins", () => {
     expect((await setPageBlocked(id, true)).ok).toBe(true);
     expect((await visit()).status).toBe(404);
     as(ids.MAYA);
-    expect((await save({ published: true })).ok).toBe(false);
+    expect((await save()).ok).toBe(false);
     expect((await claim(`maya6-${tag}`)).ok).toBeFalsy();
     expect((await visit()).status).toBe(404);
     const reply = await openCode(at(`/${shop.code}`) as never, { params: Promise.resolve({ code: shop.code }) });
@@ -449,7 +558,7 @@ it("closes the page of a deleted account and keeps its name", async () => {
   as(ids.GONE);
   const name = `gone-${tag}`;
   await claim(name);
-  await save({ published: true });
+  await save();
   expect((await visit(name)).status).toBe(200);
   await stopAccount(ids.GONE);
   expect((await visit(name)).status).toBe(404);

@@ -20,6 +20,8 @@
     "@better-auth/mcp": "1.7.32",
     "@better-auth/oauth-provider": "1.7.32",
     "@better-auth/passkey": "1.7.32",
+    "@dnd-kit/dom": "0.5.4",
+    "@dnd-kit/react": "0.5.4",
     "@marsidev/react-turnstile": "1.7.0",
     "@mdx-js/loader": "3.1.1",
     "@mdx-js/react": "3.1.1",

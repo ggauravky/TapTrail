@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 const who = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/auth", () => ({
   requireUserId: async () => {
     if (!who.id) throw new Error("sign in");

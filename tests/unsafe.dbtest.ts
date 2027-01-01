@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 const who = vi.hoisted(() => ({ id: "" }));
 const google = vi.hoisted(() => ({ threat: null as string | null, asked: [] as string[] }));
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw Object.assign(new Error(`redirect ${to}`), { digest: "NEXT_REDIRECT" });

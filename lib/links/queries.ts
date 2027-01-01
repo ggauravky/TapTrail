@@ -23,6 +23,7 @@ export const getOwnLink = cache(async (ownerId: string, id: string) => {
       owner: { select: { blockedAt: true, deletedAt: true } },
       image: { select: { id: true, title: true } },
       check: true,
+      campaign: { select: { id: true, name: true, removedAt: true } },
     },
   });
 });
@@ -36,6 +37,7 @@ type Row = LinkRules & {
   createdAt: Date;
   image: { id: string; title: string | null } | null;
   check: CheckRow | null;
+  campaign: { id: string; name: string; removedAt: Date | null } | null;
 };
 
 /** What the browser needs to show and change a link. The password hash stays here. */
@@ -52,6 +54,7 @@ export const toItem = (row: Row, now: Date): LinkItem => ({
   clickLimit: row.clickLimit,
   locked: row.passwordHash !== null,
   tags: row.tags,
+  campaign: row.campaign && !row.campaign.removedAt ? { id: row.campaign.id, name: row.campaign.name } : null,
   clicks: row.totalClicks,
   created: row.createdAt.toISOString(),
 });
@@ -71,26 +74,27 @@ function matching(ownerId: string, view: ListView, now: Date): Prisma.Sql {
   if (view.show === "off") parts.push(Prisma.sql`NOT ${on}`);
   if (view.show === "broken") parts.push(on, broken);
   if (view.tag) parts.push(Prisma.sql`${view.tag} = ANY(l."tags")`);
+  if (view.campaign) parts.push(Prisma.sql`l."campaignId" = ${view.campaign}::uuid`);
   // One line for each text, and a word has no line break, so it is never found across two of them.
   for (const word of wordsOf(view.q)) {
     parts.push(Prisma.sql`strpos(lower(concat_ws(E'\n', l."code", ${target}, array_to_string(l."tags", E'\n'))), ${word}) > 0`);
   }
   return Prisma.join(parts, " AND ");
 }
-const from = Prisma.sql`FROM "Link" l LEFT JOIN "LinkImage" i ON i."linkId" = l."id" LEFT JOIN "LinkCheck" c ON c."linkId" = l."id"`;
+const from = Prisma.sql`FROM "Link" l LEFT JOIN "LinkImage" i ON i."linkId" = l."id" LEFT JOIN "LinkCheck" c ON c."linkId" = l."id" LEFT JOIN "Campaign" g ON g."id" = l."campaignId" AND g."removedAt" IS NULL`;
 
-type RawRow = Omit<Row, "owner" | "image" | "check"> & { check: Omit<CheckRow, "checkedAt"> & { checkedAt: string | null } | null; imageId: string | null; imageTitle: string | null };
+type RawRow = Omit<Row, "owner" | "image" | "check" | "campaign"> & { check: Omit<CheckRow, "checkedAt"> & { checkedAt: string | null } | null; imageId: string | null; imageTitle: string | null; campaignId: string | null; campaignName: string | null };
 
 /** `owner` is left out: blocked people never get here, see lib/auth.ts. */
 async function rowsOf(ownerId: string, view: ListView, now: Date, take: number, skip: number): Promise<LinkItem[]> {
   const order = view.sort === "clicks" ? Prisma.sql`l."totalClicks" DESC, l."createdAt" DESC, l."id" DESC` : Prisma.sql`l."createdAt" DESC, l."id" DESC`;
   const rows = await db().$queryRaw<RawRow[]>`
     SELECT l."id", l."code", l."destination", l."disabledAt", l."blockedAt", l."expiresAt", l."clickLimit", l."passwordHash",
-      l."tags", l."totalClicks", l."createdAt", i."id" AS "imageId", i."title" AS "imageTitle",
+      l."tags", l."totalClicks", l."createdAt", i."id" AS "imageId", i."title" AS "imageTitle", g."id" AS "campaignId", g."name" AS "campaignName",
       CASE WHEN c."linkId" IS NULL THEN NULL ELSE to_jsonb(c) END AS "check"
     ${from} WHERE ${matching(ownerId, view, now)} ORDER BY ${order} LIMIT ${take} OFFSET ${skip}`;
-  return rows.map(({ imageId, imageTitle, check, ...row }) =>
-    toItem({ ...row, check: check && { ...check, checkedAt: check.checkedAt === null ? null : new Date(check.checkedAt) }, owner: { blockedAt: null, deletedAt: null }, image: imageId ? { id: imageId, title: imageTitle } : null }, now),
+  return rows.map(({ imageId, imageTitle, campaignId, campaignName, check, ...row }) =>
+    toItem({ ...row, check: check && { ...check, checkedAt: check.checkedAt === null ? null : new Date(check.checkedAt) }, owner: { blockedAt: null, deletedAt: null }, image: imageId ? { id: imageId, title: imageTitle } : null, campaign: campaignId && campaignName !== null ? { id: campaignId, name: campaignName, removedAt: null } : null }, now),
   );
 }
 
@@ -141,6 +145,9 @@ export async function newestLinks(ownerId: string, take: number): Promise<LinkIt
   await io();
   return rowsOf(ownerId, everything, new Date(), take, 0);
 }
+
+/** The first links that a view finds. */
+export const findOwnLinks = (ownerId: string, view: ListView, take: number) => rowsOf(ownerId, view, new Date(), take, 0);
 
 /** For actions on "all matching". */
 export async function matchingIds(ownerId: string, view: ListView): Promise<string[]> {

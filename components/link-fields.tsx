@@ -2,6 +2,7 @@
 
 import { ChevronDown, X } from "lucide-react";
 import { useState } from "react";
+import { CampaignField } from "@/components/campaign-field";
 import { Field } from "@/components/field";
 import type { LinkItem } from "@/components/link-actions";
 import { Button } from "@/components/ui/button";
@@ -171,12 +172,14 @@ export function AliasField({
   );
 }
 
-/** Tags, end date, click limit and password: the same for an address and an image. */
-export function LinkOptions({ link, errors = {} }: { link?: LinkItem; errors?: Errors }) {
+/** Campaign, tags, end date, click limit and password: the same for an address and an image. */
+export function LinkOptions({ link, campaign = "", errors = {} }: { link?: LinkItem; /** Chosen at the start, for a new link. */ campaign?: string; errors?: Errors }) {
   const [limit, setLimit] = useState(link?.clickLimit?.toString() ?? "");
   const [password, setPassword] = useState("");
   const [removing, setRemoving] = useState(false);
   return (
+    <>
+    <CampaignField initial={link?.campaign?.id ?? campaign} error={errors.campaign} />
     <Section
       title="Limits, password and tags"
       force={Boolean(errors.tags || errors.expiresAt || errors.clickLimit || errors.password)}
@@ -230,6 +233,7 @@ export function LinkOptions({ link, errors = {} }: { link?: LinkItem; errors?: E
         ) : null}
       </div>
     </Section>
+    </>
   );
 }
 
@@ -239,9 +243,11 @@ export function LinkFields({
   errors = {},
   confirmHost,
   threat,
+  campaign,
   children,
 }: {
   link?: LinkItem;
+  campaign?: string;
   errors?: Errors;
   /** The host that looks like a well-known site, when the owner has to confirm it. */
   confirmHost?: string;
@@ -301,7 +307,7 @@ export function LinkFields({
       ) : null}
       {children}
 
-      <Section title="Campaign tags (UTM)">
+      <Section title="UTM tags">
         <p className="text-muted-foreground">
           {address.trim()
             ? "Added to the address, for analytics tools on the page it leads to."
@@ -331,7 +337,7 @@ export function LinkFields({
         ) : null}
       </Section>
 
-      <LinkOptions link={link} errors={errors} />
+      <LinkOptions link={link} campaign={campaign} errors={errors} />
     </>
   );
 }

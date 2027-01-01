@@ -1,14 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import nextConfig from "@/next.config";
-import type { PublicPage } from "@/lib/bio/find";
+import { step } from "@/components/use-bio-draft";
+import { asKind, cardFace, duplicated, firstTitle, isShown, type LinkFacts } from "@/lib/bio/cards";
+import { contrast } from "@/lib/bio/colors";
+import { contrastProblems, linkItems, reconcile, type Card, type Design } from "@/lib/bio/design";
+import { designSchema, readDesign } from "@/lib/bio/design-schema";
+import type { PublicCard, PublicPage } from "@/lib/bio/find";
+import { iconFor } from "@/lib/bio/icons";
 import { cleanText } from "@/lib/bio/limits";
-import { checkName, shapeOf } from "@/lib/bio/names";
+import { checkName, nameIdeas, shapeOf } from "@/lib/bio/names";
 import { moved } from "@/lib/bio/order";
 import { bioHtml } from "@/lib/bio/page";
-import { bioBody } from "@/lib/bio/view";
+import { firstTheme, templates } from "@/lib/bio/templates";
+import { bioBody, themeCss } from "@/lib/bio/view";
 import { RESERVED } from "@/lib/links/code";
 import { sourceName, toCopySource } from "@/lib/links/source";
 import { codeFrom, pageNameFrom } from "@/lib/reports/reasons";
+
+vi.mock("@/lib/bio/actions", () => ({ publishPage: async () => ({}), saveDraft: async () => ({}) }));
 
 const APP = "https://taptrail.test";
 
@@ -34,41 +43,145 @@ describe("names of bio pages", () => {
 });
 
 describe("the public page", () => {
-  const item = { code: "abc", title: "Shop", host: "www.shop.example", locked: false, image: false, expiresAt: null, clicks: null };
-  const page: PublicPage = { name: "maya", title: null, about: null, photo: null, items: [item] };
-  const view = { ...page, photo: null };
+  const card: PublicCard = { kind: "link", size: "wide", code: "abc", title: "Shop", text: "shop.example", icon: "link", image: null, locked: false, clicks: null, expiresAt: null };
+  const page: PublicPage = { name: "maya", ownerId: "user_secret", title: null, about: null, photo: null, theme: firstTheme, cards: [card], files: {} };
   const attack = `"><script>alert(1)</script><img src=x onerror='x'>&`;
 
   it("never lets text from people become HTML", () => {
-    const html = bioHtml({ ...page, title: attack, about: attack, items: [{ ...item, title: attack, host: attack }] }, APP);
+    const kinds = (["link", "featured", "social", "heading", "text", "image"] as const).map((kind) => ({ ...card, kind, title: attack, text: attack }));
+    const html = bioHtml({ ...page, title: attack, about: attack, cards: kinds }, APP);
     expect(html.match(/<script>/g)).toHaveLength(1); // Our own theme script.
-    expect(html).not.toMatch(/<img|onerror='/);
+    expect(html).not.toMatch(/<img src=x|onerror='/);
     expect(html).toContain("&#60;script&#62;");
   });
   it("leads to the short link with the source bio, and shows counts only when asked", () => {
-    const html = bioBody(view);
+    const html = bioBody(page);
     expect(html).toContain('href="/abc?via=bio"');
-    expect(html).toContain("<small>shop.example</small>");
+    expect(html).toContain('<small dir="auto">shop.example</small>');
     expect(html).not.toMatch(/\bclicks?</);
-    expect(bioBody({ ...view, items: [{ ...item, clicks: 1 }] })).toContain("1 click<");
-    expect(bioBody({ ...view, items: [{ ...item, clicks: 1234 }] })).toContain("1,234 clicks<");
+    expect(bioBody({ ...page, cards: [{ ...card, clicks: 1 }] })).toContain("1 click<");
+    expect(bioBody({ ...page, cards: [{ ...card, clicks: 1234 }] })).toContain("1,234 clicks<");
   });
-  it("does not say the same thing twice", () => {
-    expect(bioBody({ ...view, items: [{ ...item, title: "shop.example" }] })).not.toContain("<small>");
-  });
-  it("keeps the address of a locked link to itself", () => {
-    const html = bioBody({ ...view, items: [{ ...item, host: null, locked: true }] });
-    expect(html).toContain("Needs a password");
-    expect(html).not.toContain("shop.example");
-  });
-  it("has one main part, none in the preview, and is kept out of search engines", () => {
+  it("has one main part, none in the preview, says nothing about its owner, and is kept out of search engines", () => {
     const html = bioHtml(page, APP);
     expect(html.match(/<main/g)).toHaveLength(1);
-    expect(bioBody(view, true)).not.toContain("<main");
+    expect(bioBody(page, true)).not.toContain("<main");
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(html).toContain(`${APP}/p/maya/card`);
-    expect(bioBody({ ...view, items: [] })).toContain("No links here yet.");
+    expect(html).not.toMatch(/user_secret|dashboard/);
+    expect(bioHtml(page, APP, true)).toContain("/dashboard/bio");
+    expect(bioBody({ ...page, cards: [] })).toContain("No links here yet.");
   });
+});
+
+const base = { size: "wide", hidden: false } as const;
+const id = (n: number) => `00000000-0000-7000-8000-00000000000${n}`;
+const linkCard = (n: number, title = `Link ${n}`): Card => ({ ...base, id: `c${n}`, kind: "link", linkId: id(n), title, note: "", icon: null, image: null });
+const design = (...cards: Card[]): Design => ({ v: 1, title: "", about: "", photo: null, showCounts: false, theme: firstTheme, cards });
+const plain = { title: "", about: "", photo: null, showCounts: false };
+
+describe("cards", () => {
+  const link: LinkFacts = { code: "abc", open: true, host: "www.instagram.com", locked: false, image: false, clicks: null };
+  it("take the logo of their address, or the chosen one, or none", () => {
+    const one = linkCard(1) as Extract<Card, { kind: "link" }>;
+    expect(cardFace(one, link)).toMatchObject({ icon: "instagram", text: "instagram.com", code: "abc" });
+    expect(cardFace({ ...one, icon: "none" }, link).icon).toBeNull();
+    expect(cardFace({ ...one, icon: "star" }, link).icon).toBe("star");
+  });
+  it("keep where a locked or limited link leads to themselves", () => {
+    expect(cardFace(linkCard(1), { ...link, locked: true, host: null })).toMatchObject({ icon: "lock", text: "Needs a password" });
+    expect(cardFace(linkCard(1), { ...link, host: null })).toMatchObject({ icon: "link", text: "" });
+    expect(firstTitle({ ...link, host: null })).toBe("abc");
+    expect(firstTitle(link)).toBe("Instagram");
+  });
+  it("do not say the same thing twice", () => expect(cardFace(linkCard(1, "instagram.com"), link).text).toBe(""));
+  it("are left out when hidden, empty or without a working link", () => {
+    expect(isShown(linkCard(1), link)).toBe(true);
+    expect(isShown({ ...linkCard(1), hidden: true }, link)).toBe(false);
+    expect(isShown(linkCard(1), { ...link, open: false })).toBe(false);
+    expect(isShown(linkCard(1))).toBe(false);
+    expect(isShown({ ...base, id: "t", kind: "text", text: "" })).toBe(false);
+  });
+  it("can be copied and changed to another kind without losing the link", () => {
+    const twice = duplicated(design(linkCard(1), linkCard(2)), "c1", "new");
+    expect(twice.cards.map((card) => card.id)).toEqual(["c1", "new", "c2"]);
+    expect(linkItems(twice)).toHaveLength(2);
+    expect(asKind(asKind(linkCard(1), "social"), "featured")).toMatchObject({ kind: "featured", linkId: id(1), title: "Link 1" });
+  });
+});
+
+describe("logos", () => {
+  it.each([["instagram.com", "instagram"], ["www.github.com", "github"], ["m.youtube.com", "youtube"], ["x.com", "x"], ["in.linkedin.com", "briefcase"]])("%s", (host, icon) => expect(iconFor(host)).toBe(icon));
+  it.each(["notinstagram.com", "instagram.com.evil.example", "example.com"])("none for %s", (host) => expect(iconFor(host)).toBeNull());
+});
+
+describe("templates", () => {
+  it("has at least ten, each with another name", () => {
+    expect(templates.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(templates.map(({ id: one }) => one)).size).toBe(templates.length);
+  });
+  it.each(templates)("$name is easy to read in light and dark, and can be stored", ({ id: name, theme }) => {
+    expect(contrastProblems({ ...theme, mode: "auto" })).toEqual([]);
+    expect(theme.template).toBe(name);
+    expect(designSchema.safeParse({ ...design(), theme }).success).toBe(true);
+    for (const css of [themeCss(theme), themeCss({ ...theme, mode: "auto" })]) {
+      for (const block of css.match(/\{[^{}]*--bg:[^{}]*\}/g) ?? []) {
+        const value = (key: string) => new RegExp(`--${key}:(#[0-9a-f]{6})`).exec(block)?.[1] ?? "";
+        expect(contrast(value("soft"), value("bg")), block).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(value("on"), value("accent")), block).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+  it("warns about colours that are hard to read", () => {
+    expect(contrastProblems({ ...firstTheme, mode: "light", light: { ...firstTheme.light, text: firstTheme.light.bg } }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a stored design", () => {
+  it("refuses code in colours, unknown choices, wrong ids and too many cards", () => {
+    const theme = (light: object) => ({ ...design(), theme: { ...firstTheme, light: { ...firstTheme.light, ...light } } });
+    for (const wrong of [
+      theme({ bg: "red;}body{display:none" }), theme({ text: "url(//evil.example)" }),
+      { ...design(), theme: { ...firstTheme, font: "Comic" } }, design({ ...linkCard(1), linkId: "x" } as Card),
+      design(...Array.from({ length: 51 }, (_, at) => ({ ...linkCard(1), id: `c${at}` }))), design(linkCard(1), linkCard(1)), { v: 2 }, null,
+    ]) expect(designSchema.safeParse(wrong).success, JSON.stringify(wrong)?.slice(0, 60)).toBe(false);
+    expect(readDesign({ broken: true })).toBeNull();
+  });
+  it("cuts a long text, and never in the middle of an emoji", () => {
+    const title = `${"x".repeat(59)}😀`;
+    expect(designSchema.parse({ ...design(), title }).title).toBe("x".repeat(59));
+    expect(designSchema.parse({ ...design(), title: "Hi 😀" }).title).toBe("Hi 😀");
+  });
+  it("follows changes that an older version of the app made to the list of links", () => {
+    const before = design({ ...base, id: "h", kind: "heading", title: "Hi" }, linkCard(1), linkCard(2));
+    const after = reconcile(before, { ...plain, title: "New" }, [{ linkId: id(2), title: "Renamed", hidden: true }, { linkId: id(3), title: "Third", hidden: false }]);
+    expect(after.title).toBe("New");
+    expect(after.cards.map((card) => [card.kind, "title" in card && card.title, card.hidden])).toEqual([["heading", "Hi", false], ["link", "Renamed", true], ["link", "Third", false]]);
+  });
+});
+
+describe("undo and redo", () => {
+  const start = { past: [], now: design(), future: [], group: null };
+  const title = (text: string) => ({ type: "change" as const, to: (now: Design) => ({ ...now, title: text }), group: "title" });
+  it("takes typing in one field as one step", () => {
+    const typed = ["M", "Ma", "May"].reduce((state, text) => step(state, title(text)), start as Parameters<typeof step>[0]);
+    expect(typed.past).toHaveLength(1);
+    const back = step(typed, { type: "undo" });
+    expect(back.now.title).toBe("");
+    expect(step(back, { type: "redo" }).now.title).toBe("May");
+    expect(step(step(typed, { type: "pause" }), title("Maya")).past).toHaveLength(2);
+  });
+  it("forgets what was undone after a new change, and does nothing without steps", () => {
+    const changed = step(step(step(start, title("A")), { type: "undo" }), title("B"));
+    expect(changed.future).toEqual([]);
+    expect(step(start, { type: "undo" })).toBe(start);
+    expect(step(start, { type: "change", to: (now) => now })).toBe(start);
+  });
+});
+
+it("offers names that could be taken", () => {
+  for (const typed of ["Maya Khan", "maya", "", "admin", "मा", "x"]) for (const name of nameIdeas(typed)) expect(checkName(name).ok, `${typed}: ${name}`).toBe(true);
+  expect(nameIdeas("Maya Khan").length).toBeGreaterThan(0);
 });
 
 it("moves one entry and nothing else", () => {

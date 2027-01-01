@@ -53,3 +53,19 @@ export function checkName(input: string): Checked {
   if (brand) return no(`This name could be mistaken for ${brand}. Choose another.`);
   return { ok: true, value };
 }
+
+/** Other names for someone whose wish is taken or not allowed. All of them pass checkName(). */
+export function nameIdeas(typed: string): string[] {
+  const base = typed
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, NAME_MAX - 6)
+    .replace(/-+$/, "");
+  if (!base) return [];
+  return [base, `${base}-links`, `hey-${base}`, `${base}-page`, `its-${base}`, `${base}-online`.slice(0, NAME_MAX), `${base}-2`, `${base}-7`].filter((name) => {
+    const checked = checkName(name);
+    return checked.ok && checked.value !== typed;
+  });
+}

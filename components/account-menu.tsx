@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, UserRound, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { startTransition } from "react";
 import { Initial } from "@/components/initial";
@@ -24,6 +24,10 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         <MenuItem render={<Link href="/dashboard/account" />}>
           <UserRound aria-hidden="true" />
           Account
+        </MenuItem>
+        <MenuItem render={<Link href="/dashboard/teams" />}>
+          <UsersRound aria-hidden="true" />
+          Teams
         </MenuItem>
         <MenuItem onClick={() => startTransition(() => signOut())}>
           <LogOut aria-hidden="true" />

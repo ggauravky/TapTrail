@@ -23,6 +23,7 @@ const plain = {
   tags: true,
   totalClicks: true,
   createdAt: true,
+  campaignId: true,
 } satisfies Prisma.LinkSelect;
 
 const select = {
@@ -122,11 +123,12 @@ function fromCursor(cursor: string): { createdAt: Date; id: string } | null {
 }
 
 /** Null when the cursor is not one of ours. */
-export async function listOwn(ownerId: string, limit: number, cursor?: string) {
+export async function listOwn(ownerId: string, limit: number, cursor?: string, only: Prisma.LinkWhereInput = {}) {
   const after = cursor ? fromCursor(cursor) : undefined;
   if (after === null) return null;
   const rows = await db().link.findMany({
     where: {
+      ...only,
       ownerId,
       deletedAt: null,
       ...(after && {

@@ -10,14 +10,15 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 import { answer } from "@/lib/answer";
 import { createLink, createLinkHere, type MadeLink } from "@/lib/links/actions";
+import { shownSpace } from "@/lib/teams/shown";
 import { cn } from "cn";
 
 /** Opens the page of the new link, or hands over its id when `onMade` is given. */
-export function NewLinkForm({ host, onMade }: { host: string; onMade?: (id: string) => void }) {
-  const [state, action, pending] = useActionState<MadeLink, FormData>(
-    (previous, data) => answer(onMade ? createLinkHere(previous, data) : createLink(previous, data)),
-    {},
-  );
+export function NewLinkForm({ host, campaign, onMade }: { host: string; campaign?: string; onMade?: (id: string) => void }) {
+  const [state, action, pending] = useActionState<MadeLink, FormData>((previous, data) => {
+    data.set("space", shownSpace());
+    return answer(onMade ? createLinkHere(previous, data) : createLink(previous, data));
+  }, {});
   const check = useBrowserCheck(pending);
   const [alias, setAlias] = useState("");
   // The same for every try from this form, so a double submit cannot make two links.
@@ -37,7 +38,7 @@ export function NewLinkForm({ host, onMade }: { host: string; onMade?: (id: stri
   return (
     <form ref={form} action={action} onSubmit={check.used} noValidate className="space-y-5">
       <input type="hidden" name="requestKey" value={requestKey} />
-      <LinkFields errors={state.errors} confirmHost={state.confirmHost} threat={state.threat}>
+      <LinkFields errors={state.errors} confirmHost={state.confirmHost} threat={state.threat} campaign={campaign}>
         <AliasField host={host} value={alias} onChange={setAlias} error={state.errors?.alias} />
       </LinkFields>
       {check.widget}
@@ -59,7 +60,7 @@ const kinds = [
 ] as const;
 
 /** An address or a picture. Both forms stay, so switching loses nothing that was typed. */
-function NewLinkForms({ host }: { host: string }) {
+function NewLinkForms({ host, campaign }: { host: string; campaign?: string }) {
   const [kind, setKind] = useState<(typeof kinds)[number]["id"]>("address");
   const [imageSeen, setImageSeen] = useState(false);
   return (
@@ -87,11 +88,11 @@ function NewLinkForms({ host }: { host: string }) {
         ))}
       </fieldset>
       <div hidden={kind !== "address"}>
-        <NewLinkForm host={host} />
+        <NewLinkForm host={host} campaign={campaign} />
       </div>
       {imageSeen ? (
         <div hidden={kind !== "image"}>
-          <NewImageForm host={host} />
+          <NewImageForm host={host} campaign={campaign} />
         </div>
       ) : null}
     </>
@@ -124,12 +125,15 @@ export function NewLinkButton({
   host,
   images,
   label,
+  campaign,
   className,
 }: {
   host: string;
   /** False when no image service is set up. */
   images: boolean;
   label?: string;
+  /** The campaign that is chosen in the form at the start. */
+  campaign?: string;
   className?: string;
 }) {
   const path = usePathname();
@@ -140,7 +144,7 @@ export function NewLinkButton({
         <Label>{label}</Label>
       </DialogTrigger>
       <DialogContent title={images ? "New link" : "Shorten a link"}>
-        {images ? <NewLinkForms host={host} /> : <NewLinkForm host={host} />}
+        {images ? <NewLinkForms host={host} campaign={campaign} /> : <NewLinkForm host={host} campaign={campaign} />}
       </DialogContent>
     </Dialog>
   );

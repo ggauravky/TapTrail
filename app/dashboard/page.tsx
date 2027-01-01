@@ -9,7 +9,7 @@ import { PageHead } from "@/components/page-head";
 import { Breakdown, ChartPanel, counts, StatStrip } from "@/components/stats";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { requireUserId } from "@/lib/auth";
+import { canEdit, requireSpace } from "@/lib/teams/space";
 import { countBroken, countLinks, newestLinks } from "@/lib/links/queries";
 import { getAllStats, getTopLinks } from "@/lib/stats/queries";
 
@@ -19,15 +19,15 @@ const RECENT = 6;
 const number = new Intl.NumberFormat("en");
 
 async function Overview() {
-  const userId = await requireUserId();
+  const space = await requireSpace();
   const [links, count, broken, stats, top] = await Promise.all([
-    newestLinks(userId, RECENT),
-    countLinks(userId),
-    countBroken(userId),
-    getAllStats(userId, 30),
-    getTopLinks(userId, 30),
+    newestLinks(space.id, RECENT),
+    countLinks(space.id),
+    countBroken(space.id),
+    getAllStats(space.id, 30),
+    getTopLinks(space.id, 30),
   ]);
-  if (count === 0) return <NoLinks />;
+  if (count === 0) return <NoLinks space={space} />;
 
   const best = top[0];
   return (
@@ -96,7 +96,7 @@ async function Overview() {
             className="h-11 bg-card pl-10 text-base md:text-base dark:bg-card"
           />
         </Form>
-        <RecentLinks links={links} />
+        <RecentLinks links={links} canEdit={canEdit(space)} />
       </section>
     </div>
   );

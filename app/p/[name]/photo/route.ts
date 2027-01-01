@@ -14,8 +14,9 @@ export async function GET({ headers }: Request, { params }: RouteContext<"/p/[na
   const { name } = await params;
   try {
     const found = await findPage(name, headers);
-    if (!("page" in found) || !found.page.photo) return refuse(404, "Not found");
-    const reply = imageReply(await fetchImage(found.page.photo.publicId));
+    const file = "page" in found && found.page.photo ? found.page.files[found.page.photo] : undefined;
+    if (!file) return refuse(404, "Not found");
+    const reply = imageReply(await fetchImage(file));
     // A few minutes in this one browser, so a second look at the page costs nothing.
     reply.headers.set("Cache-Control", "private, max-age=300");
     return reply;

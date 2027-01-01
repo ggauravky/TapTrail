@@ -193,9 +193,9 @@ export const PageSwitch = ({ id, name, blocked }: { id: string; name: string; bl
     />
   );
 
-export const ErasePhoto = ({ id, name }: { id: string; name: string }) => (
+export const ErasePhoto = ({ id, name, label = "Erase photo" }: { id: string; name: string; label?: string }) => (
   <ReasonButton
-    label="Erase photo"
+    label={label}
     busy="Erasing…"
     title="Erase this photo for good?"
     about={`@${name}`}

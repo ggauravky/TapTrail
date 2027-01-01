@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { EditorHeader } from "@/components/editor-header";
 import { EditorSkeleton } from "@/components/links-states";
 import { PosterStudio } from "@/components/poster-studio";
-import { requireUserId } from "@/lib/auth";
+import { requireSpace } from "@/lib/teams/space";
 import { getOwnLink, toItem } from "@/lib/links/queries";
 import { TEMPLATES, templates } from "@/lib/posters/content";
 import { getPoster } from "@/lib/posters/queries";
@@ -19,14 +19,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /** `?design=` opens a saved design. Without it, the template starts with its sample. */
 async function Editor({ params, searchParams }: Props) {
-  const userId = await requireUserId();
+  const space = await requireSpace();
   const [{ id, template: name }, { design }] = await Promise.all([params, searchParams]);
   const template = TEMPLATES.find((known) => known === name);
   const [row, saved, styles, kit] = await Promise.all([
-    getOwnLink(userId, id),
-    typeof design === "string" ? getPoster(userId, design) : null,
-    listStyles(userId),
-    getKit(userId),
+    getOwnLink(space.id, id),
+    typeof design === "string" ? getPoster(space.id, design) : null,
+    listStyles(space.id),
+    getKit(space.id),
   ]);
   if (!row || !template) notFound();
   // A design opens only on its own link and template, because its printed copies belong to them.

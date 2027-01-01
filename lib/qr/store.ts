@@ -2,13 +2,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireUserId } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { NAME_MAX } from "@/lib/qr/design";
 import { cleanPng, LOGO_BYTES } from "@/lib/qr/png";
 import { allowed } from "@/lib/security/rate-limit";
+import { actingSpace, Denied, hold } from "@/lib/teams/space";
 
 /** Shared by everything a user saves in the QR studio. */
 
@@ -56,20 +56,23 @@ export async function storeLogo(tx: Prisma.TransactionClient, ownerId: string, l
 
 /** Runs one change per user at a time, so limits also hold when two arrive together. */
 export async function change<Reply extends Saved>(where: string, run: (tx: Prisma.TransactionClient, ownerId: string) => Promise<Reply>): Promise<Reply | Saved> {
-  const ownerId = await requireUserId();
+  const space = await actingSpace();
+  if ("refused" in space) return no(space.refused);
+  const ownerId = space.id;
   try {
-    if (!(await allowed("qr", ownerId))) return no(TOO_FAST);
+    if (!(await allowed("qr", space.userId))) return no(TOO_FAST);
     await db().user.createMany({ data: { id: ownerId }, skipDuplicates: true });
     const reply = await db().$transaction(async (tx) => {
       const [user] = await tx.$queryRaw<{ closed: boolean }[]>`
         SELECT "blockedAt" IS NOT NULL OR "deletedAt" IS NOT NULL AS closed FROM "User" WHERE id = ${ownerId} FOR UPDATE`;
-      if (user.closed) throw new Refused("This account is blocked or deleted, so it cannot save anything.");
+      if (user.closed) throw new Refused(`This ${space.team ? "team" : "account"} is blocked or deleted, so it cannot save anything.`);
+      await hold(tx, space);
       return run(tx, ownerId);
     });
     if (reply.ok) revalidatePath("/dashboard/links", "layout");
     return reply;
   } catch (error) {
-    if (error instanceof Refused) return no(error.message);
+    if (error instanceof Refused || error instanceof Denied) return no(error.message);
     await reportError(where, error);
     return no(OFFLINE);
   }

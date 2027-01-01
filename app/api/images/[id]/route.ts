@@ -5,6 +5,7 @@ import { reportError } from "@/lib/errors";
 import { fetchImage } from "@/lib/images/cloudinary";
 import { imageReply } from "@/lib/images/reply";
 import { isLinkId } from "@/lib/links/queries";
+import { teamSpace } from "@/lib/teams/space";
 
 /** For its owner, also while the link is off, and for admins who judge a report. */
 export async function GET(_: Request, { params }: RouteContext<"/api/images/[id]">) {
@@ -17,7 +18,8 @@ export async function GET(_: Request, { params }: RouteContext<"/api/images/[id]
         select: { ownerId: true, publicId: true, erasedAt: true, link: { select: { deletedAt: true } } },
       })
     : null;
-  const own = image?.ownerId === userId && !image.link.deletedAt;
+  const own =
+    image && !image.link.deletedAt && (image.ownerId === userId || (await teamSpace(userId, image.ownerId)) !== null);
   if (!image || image.erasedAt || (!own && !(await adminEmail(userId)))) {
     return new Response("Not found", { status: 404 });
   }

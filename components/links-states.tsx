@@ -4,8 +4,21 @@ import { MissingLinks } from "@/components/missing-links";
 import { Skeleton } from "@/components/ui/skeleton";
 import { imagesOn } from "@/lib/images/limits";
 import { appHost } from "@/lib/links/short-url";
+import { canEdit, type Space } from "@/lib/teams/space";
 
-export function NoLinks() {
+export function NoLinks({ space }: { space: Space }) {
+  if (space.team) {
+    const edit = canEdit(space);
+    return (
+      <MessagePanel
+        heading="h2"
+        title="This team has no links yet"
+        text={edit ? "Everyone in the team sees the links you make here, and editors can change them." : "They show up here as soon as an editor of the team makes one."}
+      >
+        {edit ? <NewLinkButton host={appHost()} images={imagesOn()} label="Shorten a link" /> : null}
+      </MessagePanel>
+    );
+  }
   return (
     <MessagePanel
       heading="h2"

@@ -16,14 +16,18 @@ const contents = {
     label: "Totals per day",
     text: "One row for each link and day, with clicks, unique visitors on that day, and bot visits. Someone who returns the next day is a new visitor, so don’t add the visitors up.",
   },
+  campaigns: {
+    label: "Totals per campaign",
+    text: "One row for each campaign and day, with clicks, visitors and bot visits. Visitors are counted per link and day, then added up, so don’t read them as people.",
+  },
 } as const;
 type Rows = keyof typeof contents;
 
 const day = (daysAgo: number) =>
   new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
 
-function ExportForm({ linkId, onDone }: { linkId?: string; onDone: () => void }) {
-  const [rows, setRows] = useState<Rows>("clicks");
+function ExportForm({ linkId, campaignId, kinds, onDone }: Pick<Props, "linkId" | "campaignId"> & { kinds: readonly Rows[]; onDone: () => void }) {
+  const [rows, setRows] = useState<Rows>(kinds[0]);
   const [from, setFrom] = useState(() => day(29));
   const [to, setTo] = useState(() => day(0));
   const [error, setError] = useState<string>();
@@ -33,7 +37,7 @@ function ExportForm({ linkId, onDone }: { linkId?: string; onDone: () => void })
     start(async () => {
       setError(undefined);
       try {
-        const query = new URLSearchParams({ rows, from, to, ...(linkId && { link: linkId }) });
+        const query = new URLSearchParams({ rows, from, to, ...(linkId && { link: linkId }), ...(campaignId && { campaign: campaignId }) });
         const reply = await fetch(`/api/export?${query}`);
         const isCsv = reply.headers.get("content-type")?.startsWith("text/csv");
         if (!reply.ok || !isCsv) {
@@ -63,10 +67,10 @@ function ExportForm({ linkId, onDone }: { linkId?: string; onDone: () => void })
       }}
       className="space-y-5"
     >
-      <fieldset>
+      <fieldset hidden={kinds.length === 1}>
         <legend className="text-base font-semibold">What do you need?</legend>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          {(Object.keys(contents) as Rows[]).map((value) => (
+          {kinds.map((value) => (
             <label
               key={value}
               className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input px-2 text-center font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
@@ -97,8 +101,16 @@ function ExportForm({ linkId, onDone }: { linkId?: string; onDone: () => void })
   );
 }
 
-/** Downloads the clicks of one link, or of all links when none is given. */
-export function ExportButton({ linkId, name }: { linkId?: string; name: string }) {
+type Props = {
+  linkId?: string;
+  campaignId?: string;
+  name: string;
+  /** What the person can choose between. */
+  kinds?: readonly Rows[];
+};
+
+/** Downloads the clicks of one link or campaign, or of all links when none is given. */
+export function ExportButton({ linkId, campaignId, name, kinds = ["clicks", "days"] }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -107,7 +119,7 @@ export function ExportButton({ linkId, name }: { linkId?: string; name: string }
         Export
       </DialogTrigger>
       <DialogContent title="Export clicks" description={name}>
-        <ExportForm linkId={linkId} onDone={() => setOpen(false)} />
+        <ExportForm linkId={linkId} campaignId={campaignId} kinds={kinds} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );

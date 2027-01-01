@@ -11,7 +11,7 @@ import { LocalDate, LocalTime } from "@/components/local-time";
 import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
 import { TrailMarker } from "@/components/trail-marker";
 import { markActive } from "@/lib/activity";
-import { requireUserId } from "@/lib/auth";
+import { canEdit, requireSpace } from "@/lib/teams/space";
 import { toCheck } from "@/lib/checks/result";
 import { getOwnLink, toItem } from "@/lib/links/queries";
 import { appHost } from "@/lib/links/short-url";
@@ -22,8 +22,8 @@ import { parseRange } from "@/lib/stats/series";
 type Props = PageProps<"/dashboard/links/[id]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const userId = await requireUserId();
-  const link = await getOwnLink(userId, (await params).id);
+  const space = await requireSpace();
+  const link = await getOwnLink(space.id, (await params).id);
   return { title: link?.code ?? "Link not found" };
 }
 
@@ -46,16 +46,16 @@ const notices = {
 };
 
 async function LinkDetail({ params, searchParams }: Props) {
-  const userId = await requireUserId();
+  const space = await requireSpace();
   const [{ id }, { days }] = await Promise.all([params, searchParams]);
   const range = parseRange(days);
   const [row, stats, posters] = await Promise.all([
-    getOwnLink(userId, id),
-    getStats(userId, id, range),
-    listPosters(userId, range, id),
+    getOwnLink(space.id, id),
+    getStats(space.id, id, range),
+    listPosters(space.id, range, id),
   ]);
   if (!row || !stats) notFound();
-  markActive(userId);
+  markActive(space.userId);
   const link = toItem(row, new Date());
   const designs = posters
     .flatMap(({ id: design, name, template, scans }) =>
@@ -151,6 +151,17 @@ async function LinkDetail({ params, searchParams }: Props) {
               ) : null}
             </ul>
           ) : null}
+          {link.campaign ? (
+            <p className="mt-2 text-muted-foreground">
+              In the campaign{" "}
+              <Link
+                href={`/dashboard/campaigns/${link.campaign.id}`}
+                className="rounded-sm font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+              >
+                {link.campaign.name}
+              </Link>
+            </p>
+          ) : null}
           {link.tags.length > 0 ? (
             <ul aria-label="Tags" className="mt-3 flex flex-wrap gap-1.5">
               {link.tags.map((tag) => (
@@ -161,7 +172,7 @@ async function LinkDetail({ params, searchParams }: Props) {
             </ul>
           ) : null}
         </div>
-        <LinkToolbar link={link} />
+        <LinkToolbar link={link} canEdit={canEdit(space)} />
       </div>
 
       {link.state === "on" ? null : (
@@ -171,7 +182,7 @@ async function LinkDetail({ params, searchParams }: Props) {
       )}
 
       {link.image || link.state === "blocked" ? null : (
-        <LinkCheck id={link.id} check={toCheck(row.check, row.destination)} on={link.state === "on"} />
+        <LinkCheck id={link.id} check={toCheck(row.check, row.destination)} on={link.state === "on"} canEdit={canEdit(space)} />
       )}
 
       <section aria-labelledby="trail" className="space-y-4 sm:space-y-6">

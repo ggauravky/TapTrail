@@ -68,7 +68,7 @@ type Changes = ReturnType<typeof useLinkChanges>;
 type Select = { chosen: boolean; toggle: () => void };
 
 /** `select` is only set while links are being chosen. The whole row is then a checkbox. */
-function Row({ link, select, onToggle, onDelete }: Pick<Changes, "onToggle" | "onDelete"> & { link: LinkItem; select?: Select }) {
+function Row({ link, canEdit, select, onToggle, onDelete }: Pick<Changes, "onToggle" | "onDelete"> & { link: LinkItem; canEdit: boolean; select?: Select }) {
   const name =
     "truncate rounded-sm text-[1.0625rem] font-semibold outline-none after:absolute after:inset-0 focus-visible:after:rounded-lg focus-visible:after:ring-3 focus-visible:after:ring-ring/60 focus-visible:after:ring-inset";
   return (
@@ -137,7 +137,7 @@ function Row({ link, select, onToggle, onDelete }: Pick<Changes, "onToggle" | "o
       </p>
       {select ? null : (
         <div className="relative z-10 -mr-2">
-          <RowActions link={link} onToggle={() => onToggle(link)} onDelete={() => onDelete(link)} />
+          <RowActions link={link} canEdit={canEdit} onToggle={() => onToggle(link)} onDelete={() => onDelete(link)} />
         </div>
       )}
     </li>
@@ -146,25 +146,26 @@ function Row({ link, select, onToggle, onDelete }: Pick<Changes, "onToggle" | "o
 
 export function LinkRows({
   links,
+  canEdit,
   select,
   onToggle,
   onDelete,
-}: Pick<Changes, "onToggle" | "onDelete"> & { links: LinkItem[]; select?: (link: LinkItem) => Select }) {
+}: Pick<Changes, "onToggle" | "onDelete"> & { links: LinkItem[]; canEdit: boolean; select?: (link: LinkItem) => Select }) {
   return (
     <ul className="divide-y overflow-hidden rounded-xl border bg-card shadow-card">
       {links.map((link) => (
-        <Row key={link.id} link={link} select={select?.(link)} onToggle={onToggle} onDelete={onDelete} />
+        <Row key={link.id} link={link} canEdit={canEdit} select={select?.(link)} onToggle={onToggle} onDelete={onDelete} />
       ))}
     </ul>
   );
 }
 
 /** The newest links on the dashboard. */
-export function RecentLinks({ links }: { links: LinkItem[] }) {
+export function RecentLinks({ links, canEdit }: { links: LinkItem[]; canEdit: boolean }) {
   const { shown, region, onToggle, onDelete } = useLinkChanges({ links, found: links.length });
   return (
     <div ref={region} tabIndex={-1} className="outline-none">
-      <LinkRows links={shown.links} onToggle={onToggle} onDelete={onDelete} />
+      <LinkRows links={shown.links} canEdit={canEdit} onToggle={onToggle} onDelete={onDelete} />
     </div>
   );
 }

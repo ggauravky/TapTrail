@@ -4,7 +4,7 @@ import { ExportButton } from "@/components/export-button";
 import { NoLinks, StatsSkeleton } from "@/components/links-states";
 import { PageHead } from "@/components/page-head";
 import { Breakdown, ChartPanel, CountingNote, counts, RangePicker, StatStrip } from "@/components/stats";
-import { requireUserId } from "@/lib/auth";
+import { requireSpace } from "@/lib/teams/space";
 import { countLinks } from "@/lib/links/queries";
 import { getAllStats, getTopLinks } from "@/lib/stats/queries";
 import { parseRange } from "@/lib/stats/series";
@@ -19,14 +19,14 @@ async function Period({ searchParams }: Pick<Props, "searchParams">) {
 }
 
 async function Analytics({ searchParams }: Pick<Props, "searchParams">) {
-  const userId = await requireUserId();
+  const space = await requireSpace();
   const range = parseRange((await searchParams).days);
   const [links, stats, top] = await Promise.all([
-    countLinks(userId),
-    getAllStats(userId, range),
-    getTopLinks(userId, range),
+    countLinks(space.id),
+    getAllStats(space.id, range),
+    getTopLinks(space.id, range),
   ]);
-  if (links === 0) return <NoLinks />;
+  if (links === 0) return <NoLinks space={space} />;
 
   return (
     <div className="space-y-4 sm:space-y-6">
