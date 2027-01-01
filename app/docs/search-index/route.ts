@@ -1,4 +1,8 @@
+import ApiGuide from "../api/page";
 import BioPageGuide from "../bio-page/page";
+import CampaignsGuide from "../campaigns/page";
+import CsvGuide from "../csv-upload/page";
+import TeamsGuide from "../teams/page";
 import BitlyPage from "../bitly-alternative/page";
 import PrintedPage from "../change-qr-code-link/page";
 import ClicksPage from "../how-clicks-are-counted/page";
@@ -38,6 +42,10 @@ const guides = [
   GeminiCliPage,
   OtherAppsPage,
   BioPageGuide,
+  CampaignsGuide,
+  CsvGuide,
+  TeamsGuide,
+  ApiGuide,
   PrintedPage,
   ScansPage,
   LocksPage,

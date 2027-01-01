@@ -73,6 +73,7 @@ async function readOverview(range: Range) {
           SELECT "id", "lastActiveAt" AS "at" FROM "User" WHERE "lastActiveAt" >= ${month}::timestamptz
           UNION ALL
           SELECT u."id", (SELECT max(l."createdAt") FROM "Link" l WHERE l."ownerId" = u."id") FROM "User" u
+          WHERE NOT EXISTS (SELECT 1 FROM "Team" t WHERE t."id" = u."id")
         ) seen GROUP BY "id"
       ) people WHERE "at" >= ${month}::timestamptz`,
     db().dailyStat.groupBy({
@@ -88,7 +89,7 @@ async function readOverview(range: Range) {
       orderBy: { _sum: { totalClicks: "desc" } },
       take: TOP,
     }),
-    db().user.count({ where: { blockedAt: { not: null } } }),
+    db().user.count({ where: { blockedAt: { not: null }, team: null } }),
   ]);
 
   const rows = days.map((row) => ({

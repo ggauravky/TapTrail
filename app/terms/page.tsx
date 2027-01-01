@@ -25,7 +25,11 @@ export default function TermsPage() {
         <p>
           You sign in with a Google account or a passkey, so whoever can use one of these can use your links here. An AI assistant
           that you connect acts for you: you are responsible for the links it makes. You can disconnect it at any time on the
-          Assistants page.
+          Assistants page. The same is true for programs that use one of your API keys.
+        </p>
+        <p>
+          The links of a team belong to the team. Its owners decide who is in it, and they can change, delete or keep the links that
+          you made there, also after you leave. Invite only people who expect it.
         </p>
       </Section>
 
@@ -62,7 +66,7 @@ export default function TermsPage() {
 
       <Section title="What can happen to links and accounts">
         <p>
-          Admins can turn off a link, block the site it leads to, or block an account. A blocked account can only be
+          Admins can turn off a link, block the site it leads to, or block an account or a team. A blocked account can only be
           deleted by its owner. Its links, API keys and connected apps stop working.
         </p>
         <p>

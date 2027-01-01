@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Badge, count, rowList, textLink } from "@/components/admin";
 import { CloseUserAccess, SignOutUser, UserSwitch } from "@/components/admin-controls";
@@ -9,7 +9,7 @@ import { LocalDate, LocalTime } from "@/components/local-time";
 import { StatStrip } from "@/components/stats";
 import { requireAdmin } from "@/lib/admin/access";
 import { actionNames, type ActionName } from "@/lib/admin/log";
-import { isUserId } from "@/lib/admin/people";
+import { isTeamId, isUserId } from "@/lib/admin/people";
 import { getUser } from "@/lib/admin/security";
 import { cn } from "cn";
 
@@ -19,6 +19,7 @@ const number = new Intl.NumberFormat("en");
 async function User({ params }: Pick<PageProps<"/admin/users/[user]">, "params">) {
   await requireAdmin();
   const id = decodeURIComponent((await params).user);
+  if (isTeamId(id)) redirect(`/admin/teams?q=${id}`);
   const user = isUserId(id) ? await getUser(id) : null;
   if (!user) notFound();
   const { person, blocked, deleted } = user;

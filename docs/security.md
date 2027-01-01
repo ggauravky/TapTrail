@@ -43,7 +43,8 @@ Sentry gets one message when a kind passes its mark within one hour. The marks a
 1. **Look at Admin, Security.** Which kind grows, and is the site slow?
 2. **Site slow or down:** in Vercel, open the project, then Firewall, and turn on Attack Mode. It is free. Every visitor then passes a short check. AI apps, scripts and some link previews cannot pass it, so turn it off afterwards.
 3. **One address causes it:** Vercel's Firewall shows it. Block it there. The free plan has a few such rules.
-4. **Many false accounts, bad links or strange apps:** pause new accounts, new links, changes to bio pages or new AI apps in Admin, Security. Short links and people who are signed in go on.
+4. **Many false accounts, bad links or strange apps:** pause new accounts, new links, changes to bio pages, new AI apps, teams, the public API or CSV uploads in Admin, Security. Short links and people who are signed in go on.
 5. **An account was taken over:** open it under Admin, Users. Sign it out everywhere, and turn off its keys and apps. Block it only to stop its links too.
-6. **A secret got out:** make a new one in the service it belongs to, change it in Vercel and deploy. For `BETTER_AUTH_SECRET`, read [the note](sign-in.md#the-secret) first.
+6. **A team or an API key breaks the rules:** block the team under Admin, Teams, or revoke the key under Admin, API.
+7. **A secret got out:** make a new one in the service it belongs to, change it in Vercel and deploy. For `BETTER_AUTH_SECRET`, read [the note](sign-in.md#the-secret) first.
 7. Open the switches again. Each change is in the admin log.

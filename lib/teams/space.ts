@@ -86,18 +86,15 @@ export class Denied extends Error {
   }
 }
 
-const allowedRoles = (need: Need) => (["OWNER", "EDITOR", "VIEWER"] as const).filter((role) => may(role, need));
-
 /**
  * Call inside the transaction that writes. It asks again and keeps the answer true until
  * the end: removing someone, or changing their role, waits for a write that has begun.
  */
 export async function hold(tx: Prisma.TransactionClient, space: Space, need: Need = "edit"): Promise<void> {
   if (!space.team) return;
-  const rows = await tx.$queryRaw<unknown[]>`
-    SELECT 1 FROM "TeamMember" m JOIN "Team" t ON t."id" = m."teamId"
-    WHERE m."teamId" = ${space.id} AND m."userId" = ${space.userId} AND m."removedAt" IS NULL AND t."closedAt" IS NULL
-      AND m."role"::text = ANY(${allowedRoles(need)}::text[])
-    FOR SHARE OF m`;
-  if (rows.length === 0) throw new Denied();
+  // Changes of a team lock this row too, see lockTeam(). The place is read after it, not
+  // with it: a query that had to wait would still answer with what was true before.
+  const [team] = await tx.$queryRaw<unknown[]>`SELECT 1 FROM "Team" WHERE "id" = ${space.id} AND "closedAt" IS NULL FOR SHARE`;
+  const place = team ? await tx.teamMember.findFirst({ where: { teamId: space.id, userId: space.userId, removedAt: null }, select: { role: true } }) : null;
+  if (!place || !may(place.role, need)) throw new Denied();
 }

@@ -77,8 +77,8 @@ export default function PrivacyPage() {
           result and its time with the link. You can turn this off for each link.
         </p>
         <p>
-          If you make a bio page, TapTrail stores its name, your photo, the texts you write and the links you choose. Once you
-          publish it, anyone with its address can see all of this, but never your email address. The photo is stored at
+          If you make a bio page, TapTrail stores its name, your pictures, the texts you write, the links you choose and the design, also as a draft. Once you
+          publish it, anyone with its address can see all of this, but never your email address. Pictures are stored at
           Cloudinary, and the place and camera details are removed on your device first. If you take the page offline or change
           something, nobody else sees the old version, but TapTrail keeps earlier names, photos and removed links.
         </p>
@@ -111,6 +111,33 @@ export default function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="When you use the API or upload a file">
+        <p>
+          For a key to the API, TapTrail stores the same as for an assistant’s key, plus what it may do and when it ends, and counts
+          its requests and errors for each day. The answer to a request that carries an “Idempotency-Key” is stored with that key,
+          so a repeat gets the same answer.
+        </p>
+        <p>
+          When you upload a CSV file, TapTrail stores the name of the file, its rows, and what became of each row, but not the file
+          itself. This record stays, like your links.
+        </p>
+      </Section>
+
+      <Section title="When you work in a team">
+        <p>
+          TapTrail stores the name of the team, who is in it, in which role and since when, and who made each link. Everyone in a team sees the
+          names of the others. Owners also see their email addresses, open invites and a history of who did what.
+        </p>
+        <p>
+          If an owner invites you, TapTrail stores the email address they entered, also when you never accept. Only a hash of the
+          invite link is stored. TapTrail sends no email to this address.
+        </p>
+        <p>
+          Nobody in a team sees your own links, your bio page or your connected assistants. When you leave, the links you made stay in the
+          team, and so does the record that you were there.
+        </p>
+      </Section>
+
       <Section title="What admins can see">
         <p>A few people run TapTrail. To keep it working and to stop harmful links, they can see:</p>
         <ul>
@@ -121,6 +148,8 @@ export default function PrivacyPage() {
             the name, last 4 characters and dates of your API keys, the name and dates of apps you signed in from, and the
             daily counts of what assistants did with them, but never the keys
           </li>
+          <li>all teams, with their members, history and how many links they have</li>
+          <li>the names and daily counts of API keys, and how many rows were uploaded, but no keys and no files</li>
           <li>all bio pages, also those that are not published, with their earlier names</li>
             <li>reports about links and bio pages</li>
         </ul>
@@ -129,7 +158,7 @@ export default function PrivacyPage() {
           and the first and last are not stored in readable form.
         </p>
         <p>
-          Admins can disable a link or a bio page, erase a photo that is illegal or harmful, block an account and block destinations. Every such change is logged with the
+          Admins can disable a link or a bio page, erase a photo that is illegal or harmful, block an account or a team, give a team another owner, and block destinations. Every such change is logged with the
           admin’s email address, what they changed, and when.
         </p>
       </Section>
@@ -188,7 +217,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           You can delete your account on the Account page. This erases your name, email address, Google account ID, passkeys,
-          sessions and app permissions here. Your links stop working, and nobody else can take their names. The links, their click counts
+          sessions and app permissions here. Your links stop working, and nobody else can take their names. Teams in which you are alone close. An invite that an owner made for your address stays stored with their team. The links, their click counts
           and the records of your API keys stay stored under an account ID without a name. To have those erased too, or to ask
           a question, open an issue on <a href={`${site.repo}/issues`} className={inlineLink}>GitHub</a>.
           Issues are public, so don’t write your email address there.

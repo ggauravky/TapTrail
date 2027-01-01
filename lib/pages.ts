@@ -29,7 +29,7 @@ export const pages = {
     title: "TapTrail docs",
     label: "Docs",
     description: "Guides for TapTrail: connect your AI assistant, change printed QR codes, set passwords and end dates, and understand your click counts.",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
   },
   start: {
     path: "/docs/getting-started",
@@ -53,6 +53,38 @@ export const pages = {
     title: "Make a bio page for your links",
     label: "Bio page",
     description: "Put your links under one address, such as /@your-name. How to choose a name, add and order links, publish the page, and what its click counts mean.",
+    changed: "2027-01-01",
+  },
+  campaigns: {
+    path: "/docs/campaigns",
+    kind: "guide",
+    title: "Group links into campaigns",
+    label: "Campaigns",
+    description: "Put links that belong together into a campaign, see their clicks as one number, and compare campaigns. How counting works when a link moves.",
+    changed: "2027-01-01",
+  },
+  csv: {
+    path: "/docs/csv-upload",
+    kind: "guide",
+    title: "Make many short links from a CSV file",
+    label: "CSV upload",
+    description: "Upload a spreadsheet and get a short link for every row. The columns, dates and time zones, what happens to rows with a problem, and the limits.",
+    changed: "2027-01-01",
+  },
+  teams: {
+    path: "/docs/teams",
+    kind: "guide",
+    title: "Share links with a team",
+    label: "Teams",
+    description: "Work on short links together without sharing a password. How to invite people, what owners, editors and viewers can do, and how to leave or close a team.",
+    changed: "2027-01-01",
+  },
+  api: {
+    path: "/docs/api",
+    kind: "guide",
+    title: "TapTrail API: make short links from your own programs",
+    label: "API",
+    description: "Make, change and list short links and read their clicks over a free JSON API. Keys, examples with curl and JavaScript, limits, errors and OpenAPI file.",
     changed: "2027-01-01",
   },
   mcp: {
@@ -230,7 +262,7 @@ export const pages = {
     label: "Terms of use",
     title: "Terms of use",
     description: "What TapTrail links may be used for, what happens to harmful links, and how to report one.",
-    changed: "2026-12-31",
+    changed: "2027-01-01",
   },
 } satisfies Record<string, PublicPage>;
 

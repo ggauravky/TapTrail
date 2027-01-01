@@ -13,9 +13,12 @@ import {
   eraseImage,
   erasePhoto,
   closeUserAccess,
+  makeTeamOwner,
+  revokeApiToken,
   setLinkBlocked,
   setPageBlocked,
   setPaused,
+  setTeamBlocked,
   setUserBlocked,
   signOutUser,
   unblockDomain,
@@ -220,6 +223,27 @@ export const UserSwitch = ({ id, email, blocked }: { id: string; email: string; 
       run={() => setUserBlocked(id, true)}
     />
   );
+
+export const TeamSwitch = ({ id, name, blocked }: { id: string; name: string; blocked: boolean }) =>
+  blocked ? (
+    <PlainButton label="Unblock" about={name} run={() => setTeamBlocked(id, false)} />
+  ) : (
+    <ConfirmButton
+      label="Block"
+      title="Block this team?"
+      about={name}
+      text="All links and API keys of the team stop working at once. Members can still look at the team, and their own links go on working. Unblocking brings everything back."
+      run={() => setTeamBlocked(id, true)}
+    />
+  );
+
+export const MakeOwner = ({ team, id, email }: { team: string; id: string; email: string }) => (
+  <PlainButton label="Make owner" about={email} run={() => makeTeamOwner(team, id)} />
+);
+
+export const RevokeToken = ({ id, name }: { id: string; name: string }) => (
+  <ConfirmButton label="Revoke" title="Revoke this API key?" about={name} text="Programs that use it lose access at once, and nobody can undo this. Links they made keep working." run={() => revokeApiToken(id)} />
+);
 
 export const DismissReports = ({ linkId, code }: { linkId: string; code: string }) => (
   <PlainButton label="Dismiss" about={`reports for ${code}`} run={() => dismissReports(linkId)} />
