@@ -123,14 +123,20 @@ export function HeroWord({ words }: { words: readonly string[] }) {
   }, [still]);
 
   return (
-    <span aria-hidden="true" className="grid justify-items-center pb-[0.14em] text-trail *:col-start-1 *:row-start-1">
-      {turn > 0 ? (
-        <span key={`out-${turn}`} className="hero-word-out">
-          {words[(turn - 1) % words.length]}
+    <span aria-hidden="true" className="hero-word">
+      {/* All words lie in the box without width, except the one that shows. So its width can move from one to the next. */}
+      {words.map((word, index) => (
+        <span key={word} data-word={word} data-on={index === turn % words.length || undefined} className="hero-word-size" />
+      ))}
+      <span className="absolute inset-0 grid grid-cols-[100%] place-items-center overflow-clip rounded-[inherit] *:col-start-1 *:row-start-1">
+        {turn > 0 ? (
+          <span key={`out-${turn}`} className="hero-word-out">
+            {words[(turn - 1) % words.length]}
+          </span>
+        ) : null}
+        <span key={`in-${turn}`} className={turn > 0 ? "hero-word-in" : undefined}>
+          {words[turn % words.length]}
         </span>
-      ) : null}
-      <span key={`in-${turn}`} className={turn > 0 ? "hero-word-in" : undefined}>
-        {words[turn % words.length]}
       </span>
     </span>
   );

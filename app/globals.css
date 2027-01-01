@@ -232,6 +232,52 @@
       translate 450ms ease-in,
       opacity 400ms ease-in;
   }
+  /* The changing word of the headline, in a box with the two bars of the logo at its corners. */
+  .hero-word {
+    position: relative;
+    display: flex;
+    width: max-content;
+    margin: 0.27em auto 0.28em;
+    padding: 0.1em 0.3em 0.2em;
+    border: max(2px, 0.045em) solid var(--trail);
+    border-radius: 0.24em;
+    background: var(--trail-tint);
+    color: var(--trail);
+    white-space: nowrap;
+    rotate: -1.5deg;
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      width: 0.13em;
+      height: 0.34em;
+      border-radius: 0.04em;
+      background: var(--landing-sun);
+    }
+    &::before {
+      bottom: -0.15em;
+      left: -0.2em;
+    }
+    &::after {
+      top: -0.15em;
+      right: -0.2em;
+    }
+  }
+  .hero-word-size {
+    display: grid;
+    grid-template-columns: 0fr;
+    visibility: hidden;
+
+    &[data-on] {
+      grid-template-columns: 1fr;
+    }
+    &::before {
+      content: attr(data-word);
+      min-width: 0;
+      overflow: hidden;
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .hero-card {
       animation: hero-fly 750ms var(--wait) var(--ease-landing) backwards;
@@ -247,6 +293,9 @@
     }
     .hero-name {
       animation: hero-name 350ms var(--ease-landing) backwards;
+    }
+    .hero-word-size {
+      transition: grid-template-columns 450ms var(--ease-landing);
     }
     .hero-word-in {
       animation: hero-word-in 450ms 160ms var(--ease-landing) backwards;
