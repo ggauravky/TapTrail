@@ -8,6 +8,18 @@ import { pageMetadata, pages } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.csv);
 
+const prompt = `Turn my list into a CSV file in UTF-8 that I can upload to TapTrail.
+
+First row: destination,name,tags,expires_at,click_limit
+
+- destination: the full address, beginning with https://. Never guess an address. Leave out a row without one, and tell me which.
+- name: the end of the short link, such as spring-sale. Leave it empty unless I gave one.
+- tags: up to 10, with commas between them and quotes around all of them, such as "spring, poster".
+- expires_at: such as 2027-12-31 18:00. Ask me if a date can be read in two ways.
+- click_limit: a whole number, or empty.
+
+At most ${ROWS_MAX} rows in a file. Make more files if there are more. At the end, tell me how many rows each file has.`;
+
 export default function CsvGuide() {
   return (
     <DocsPage page={pages.csv}>
@@ -46,6 +58,11 @@ https://example.com/spring,,"spring, poster",,
 https://example.com/menu,,menu,2027-12-31 18:00,500`}
         />
         <p>There is no column for passwords, because files get copied and sent around. Set a password on the link itself.</p>
+      </Section>
+
+      <Section title="Let an AI assistant make the file">
+        <p>Give an assistant your list, in any form, together with this prompt. Then upload the file it makes. The preview still checks every row.</p>
+        <Code label="Prompt" what="Copy prompt" text={prompt} />
       </Section>
 
       <Section title="Dates and time zones">

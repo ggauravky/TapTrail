@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useBrowserCheck } from "@/components/browser-check";
+import { CopyButton } from "@/components/copy-button";
 import { Field } from "@/components/field";
 import { CopyRow, KeyMark } from "@/components/key-parts";
 import { LocalDate, LocalTime } from "@/components/local-time";
@@ -17,6 +18,7 @@ import { answer } from "@/lib/answer";
 import { createToken, revokeToken, type TokenState } from "@/lib/api/actions";
 import { LIFETIMES, NEW_LINKS_PER_DAY, PER_DAY, PER_MINUTE, TOKEN_NAME_MAX, TOKENS_MAX } from "@/lib/api/limits";
 import type { TokenItem } from "@/lib/api/queries";
+import { apiPrompt } from "@/lib/docs/api-prompt";
 import { shownSpace } from "@/lib/teams/shown";
 import { cn } from "cn";
 
@@ -191,6 +193,17 @@ export function ApiTokens({ tokens, endpoint, team }: { tokens: TokenItem[]; end
         <CreateForm action={action} state={state} pending={pending} team={team} />
       )}
       {tokens.length > 0 ? <TokenList tokens={tokens} /> : null}
+      <section className={cn(panel, "p-5 sm:p-6")}>
+        <h2 className="text-xl font-semibold">Let an AI agent add it to your project</h2>
+        <p className="mt-1 text-pretty text-muted-foreground">
+          Paste this prompt into Claude Code, Cursor, Codex or another coding agent. It reads the API by itself, writes the code and tells you where your
+          key belongs. The prompt does not hold your key, so keep that out of the chat.
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <CopyButton text={apiPrompt(endpoint)} label="Copy prompt" className="border bg-background hover:bg-accent" />
+          <a href="/docs/api.md" target="_blank" rel="noreferrer" className={textLink}>What the agent reads <ArrowUpRight aria-hidden="true" className="size-4" /></a>
+        </div>
+      </section>
       <section>
         <h2 className="text-xl font-semibold">What you need to know</h2>
         <dl className="mt-3 divide-y border-y">
