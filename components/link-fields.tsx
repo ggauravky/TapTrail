@@ -240,6 +240,7 @@ export function LinkOptions({ link, campaign = "", errors = {} }: { link?: LinkI
 /** Every setting a link can have, shared by the forms that create and edit one. */
 export function LinkFields({
   link,
+  start = "",
   errors = {},
   confirmHost,
   threat,
@@ -247,6 +248,8 @@ export function LinkFields({
   children,
 }: {
   link?: LinkItem;
+  /** The address of a new link that is there from the start. */
+  start?: string;
   campaign?: string;
   errors?: Errors;
   /** The host that looks like a well-known site, when the owner has to confirm it. */
@@ -256,7 +259,7 @@ export function LinkFields({
   /** Shown right after the address. */
   children?: React.ReactNode;
 }) {
-  const [address, setAddress] = useState(link?.destination ?? "");
+  const [address, setAddress] = useState(link?.destination ?? start);
   // The address is the only copy of these values, so the two can never disagree.
   const utm = readUtm(address);
   const hasUtm = UTM_FIELDS.some((field) => utm[field]);

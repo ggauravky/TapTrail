@@ -65,7 +65,7 @@ export function ThemeSwitch() {
                 key={value}
                 // A key press chooses too, but leaves the choice open.
                 onClick={(event) => (event.detail > 0 ? popover.current?.hidePopover() : undefined)}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 select-none hover:bg-accent has-checked:font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:min-h-9"
+                className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 select-none hover:bg-accent has-checked:font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:min-h-9"
               >
                 <input
                   type="radio"

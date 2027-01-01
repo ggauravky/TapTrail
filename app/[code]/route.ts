@@ -12,7 +12,7 @@ import { isCodeShape, isReserved } from "@/lib/links/code";
 import { findLink } from "@/lib/links/find-link";
 import { SOURCE_PARAM, toSource } from "@/lib/links/source";
 import { linkState } from "@/lib/links/state";
-import { visitorPage, type VisitorForm } from "@/lib/links/visitor-page";
+import { OPEN_LINK, visitorPage, visitorTexts, type VisitorForm } from "@/lib/links/visitor-page";
 import { readForm } from "@/lib/security/body";
 import { note } from "@/lib/security/events";
 import { flooding, slowDown } from "@/lib/security/flood";
@@ -42,12 +42,9 @@ function page(status: number, title: string, text: string, form?: VisitorForm): 
   });
 }
 
-const missing = () =>
-  page(404, "This trail ends here", "The address may be mistyped, or the link was turned off.");
-const expired = () =>
-  page(410, "This link has expired", "Its owner set a date for it to stop working. Ask them for a new link.");
-const full = () =>
-  page(410, "This link is used up", "It reached the number of visits its owner allowed. Ask them for a new link.");
+const missing = () => page(404, ...visitorTexts.off);
+const expired = () => page(410, ...visitorTexts.expired);
+const full = () => page(410, ...visitorTexts.full);
 const tooMany = () => page(429, "Too many tries", "Wait a minute, then open the link again.");
 const broken = () => page(503, "That did not work", "TapTrail could not open this link. Try again in a moment.");
 /**
@@ -74,9 +71,9 @@ function letThrough(url: string, status: 302 | 303, passwordHash: string | null,
 }
 
 function askPassword({ referrerHost: from, visitId }: ClickInput, error?: string, status = error ? 403 : 200) {
-  return page(status, "This link is locked", "Enter the password you were given for it.", {
+  return page(status, ...visitorTexts.locked, {
     password: true,
-    button: "Open link",
+    button: OPEN_LINK,
     error,
     from,
     visitId,

@@ -22,19 +22,23 @@ Tokens live in `app/globals.css`. Components use the token names, never raw colo
 | `trail-soft` | `#5a9c7d` | `#3f8465` | Repeat clicks |
 | `trail-tint` | `#e6f3ec` | `#173527` | Behind a chosen option, bars in lists |
 
-Yellow belongs to the logo and to nothing else in the interface. Dark mode has its own values: surfaces get lighter as they rise, and shadows matter less. A dark panel inside a light page gets the class `dark`. Text keeps a contrast of at least 4.5:1.
+Yellow belongs to the logo and to the drawings on the landing page. It is never on a button, a link or text.
+
+The landing page has grounds of its own, all with a dark value: `landing` and `landing-dot` behind the hero, and `landing-green`, `landing-sun` and `landing-night` for cards, each with a text colour that stays readable on it. `tests/landing-sample.test.ts` checks that.
+
+Dark mode has its own values: surfaces get lighter as they rise, and shadows matter less. A dark panel inside a light page gets the class `dark`. Text keeps a contrast of at least 4.5:1.
 
 The pages for visitors of a link (`lib/links/visitor-page.ts`, `lib/images/page.ts`) are plain HTML and repeat a few of these values. Change them together.
 
 ## Type
 
-Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and 1 differ, which matters in short links. Headings are 600 and buttons 500; nothing is bolder. `text-display` and `text-title` scale with the window and are for public pages and single messages. The app uses 3xl for page titles (4xl from `sm`), 2xl for sections, lg for panel titles, and base for text. Labels use sentence case. Numbers in columns use `tabular-nums`.
+Hanken Grotesk everywhere, served from our own site by `next/font`. Its I, l and 1 differ, which matters in short links. Headings are 600 and buttons 500. Only the hero of the landing page and its cards use 700. `text-display` and `text-title` scale with the window and are for public pages and single messages. The app uses 3xl for page titles (4xl from `sm`), 2xl for sections, lg for panel titles, and base for text. Labels use sentence case. Numbers in columns use `tabular-nums`.
 
 ## Space, corners and depth
 
 - Spacing uses Tailwind's 4px steps. Panels pad 16px on phones and 20 to 28px above that.
 - Corners: `md` 8px for small parts, `lg` 12px for fields, `xl` 20px for panels, `2xl` 28px for large cards. Buttons and switches are pills.
-- `shadow-card` for panels, `shadow-lift` when one is hovered and for the floating bar, `shadow-float` for menus, dialogs and the product view.
+- `shadow-card` for panels, `shadow-lift` when one is hovered and for the floating bar, `shadow-float` for menus, dialogs and the statistics on the landing page.
 - Targets are 44px tall on phones and at least 36px with a mouse.
 
 ## Shared parts
@@ -54,7 +58,7 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 ## Motion
 
 - `ease-out-soft` for everything. 150ms for colour, 250ms for menus, about 400ms for charts.
-- Nothing on the landing page moves by itself.
+- Only the hero of the landing page moves by itself: its cards drift and one word changes. Every other section enters once (`components/landing/enter.tsx`): mark a part with `data-enter`. Without scripts it simply stands there. It stops when it is off screen or the tab is hidden, and a button pauses it. Movement there uses `--ease-landing`.
 - Everything that can be pressed dims at once (`:active` in `app/globals.css`), so a tap is answered before the work is done.
 - `RouteProgress` draws a thin bar at the top when the next page takes longer than 80ms. Do not add a spinner for that.
 - Dashboard and admin pages fade in over 180ms when the router brings them. A page that is loaded whole paints at once.
@@ -64,8 +68,17 @@ Lucide at 16 or 20px in the colour of their text. A button with only an icon alw
 
 ## Landing page
 
-- Centred and quiet. The one bold thing is the product view (`components/landing-product.tsx`), drawn by the dashboard's own parts, so it changes when the dashboard does.
-- Each card of the grid holds a small working or real example, and the cards differ in width. Sample numbers add up; `tests/landing.test.ts` checks it.
+- The hero (`components/landing/hero.tsx`) is the bold part: a heading, one box for a long link, and tilted cards that show what one link can do. The cards come from the server and fly in with CSS, so they are in place without scripts. They never cover the text. From 1140px they stand around it, below that two or three stand in a row.
+- A pasted link stays in sight on its way: box, sign-in page (`app/sign-in/page.tsx`), then a popup on the dashboard (`components/pending-link.tsx`). There the long address is pressed together and waits for the server, and the short one appears only when the link exists.
+- The names and numbers of its cards come from `lib/landing/sample.ts`. New parts of the page use the same story.
+- The field for the long link has no `name`, so an address never gets into a URL.
+- Each section is one file in `components/landing/`, built with `Part`, `Heading` and `More` from `parts.tsx`. A section shows the thing itself and lets people use it; text only names it.
+- From 1140px a dotted trail runs down the left margin, never through text, and ends above the last box. It is drawn in CSS and says nothing that the text does not.
+- Show real parts, not pictures of them: the statistics come from the dashboard, the bio page from `bioBody()`, the posters from the studio, the pages of guarded links from `lib/links/visitor-page.ts`, the roles from `lib/docs/role-table.ts` and the limits from `lib/`. So the page changes when the product does.
+- Choices are radio buttons or checkboxes, and CSS shows the answer (`group-has-[…:checked]`). They work without scripts and with the arrow keys. Write such classes out in full, because Tailwind reads them from the source.
+- Sections are not in a `Suspense`. React would send them hidden, and `/#print` would lead to nothing until a script ran.
+- "Sample data" stands once in each section that shows numbers. They add up; `tests/landing-sample.test.ts` checks it.
+- `index-list.tsx` lists every feature with its guide. A new guide belongs there; `tests/landing.test.ts` notices when one is missing.
 - General text says "your AI assistant". Apps are named only from `TESTED_APPS` in `lib/keys/connect.ts`.
 - Example links are short names such as `/open-day`, and example addresses end in `.example`.
 - Posters are drawn by the studio's own code (`components/landing-art.tsx`), loaded when they are nearly on screen. Their boxes have the right shape from the start.

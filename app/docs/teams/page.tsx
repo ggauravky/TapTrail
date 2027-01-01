@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocsPage } from "@/components/docs-page";
 import { inlineLink, Section, Table } from "@/components/text-page";
+import { ROLE_TABLE } from "@/lib/docs/role-table";
 import { pageMetadata, pages } from "@/lib/pages";
 import { INVITE_DAYS, MEMBERS_MAX, TEAMS_MAX } from "@/lib/teams/roles";
 
@@ -39,15 +40,7 @@ export default function TeamsGuide() {
         <Table
           caption="What each role can do"
           head={["", "Owner", "Editor", "Viewer"]}
-          rows={[
-            ["See links and their numbers", "Yes", "Yes", "Yes"],
-            ["Download CSV files and QR codes", "Yes", "Yes", "Yes"],
-            ["Make, change and delete links", "Yes", "Yes", "No"],
-            ["Campaigns, QR designs and CSV upload", "Yes", "Yes", "No"],
-            ["Invite, remove and change roles", "Yes", "No", "No"],
-            ["API keys of the team", "Yes", "No", "No"],
-            ["Rename or close the team", "Yes", "No", "No"],
-          ]}
+          rows={ROLE_TABLE.map((row) => [...row])}
         />
         <p>A new role counts at once, also for someone who has a page open. There can be more than one owner, and there is always at least one.</p>
       </Section>

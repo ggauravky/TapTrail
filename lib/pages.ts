@@ -22,7 +22,7 @@ export type PublicPage = {
  * docs/seo.md says how to add one.
  */
 export const pages = {
-  home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2026-12-31" },
+  home: { path: "/", kind: "home", label: "Home", title: site.title, description: site.description, changed: "2027-01-02" },
   docs: {
     path: "/docs",
     kind: "docs",

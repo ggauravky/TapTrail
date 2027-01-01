@@ -170,7 +170,7 @@ export function DocsSearch() {
           <X aria-hidden="true" className="size-5" />
         </Button>
       </div>
-      <div className="max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto overscroll-contain p-2">
+      <div className="relative max-h-[min(32rem,calc(100dvh-6rem))] overflow-y-auto overscroll-contain p-2">
         <div className="flex items-center justify-between gap-3 px-3 py-2 text-muted-foreground">
           <p role="status">{status}</p>
           {failed ? (

@@ -69,6 +69,7 @@ can take over the names. The same person can sign up again and gets a new, empty
   later request takes the account that the first one made, only for the same Google account (`lib/sign-in/once.ts`).
 - **An answer from Google works once.** A reload or the back button takes people who are signed in to their dashboard.
 - **Limits are per network**, and a whole school can share one: 300 starts in 10 minutes, and 300 returns from Google in
+- **A link pasted on the landing page** waits in the cookie `pending_link` for up to 30 minutes, because its address may be private and must not get into a URL or a log. Nothing in it is trusted: `makeLink()` checks it again after signing in. 300 in 10 minutes for each network.
   10 seconds for each server. Raise `signIn` in `lib/security/rate-limit.ts` for a larger event.
 
 `tests/sign-in-load.dbtest.ts` signs up 100 people at once, signs them in again, and repeats first sign-ins in 6 tabs.

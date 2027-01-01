@@ -47,7 +47,7 @@ function IconField({ value, onChange }: { value: IconName | "none" | null; onCha
   const [search, setSearch] = useState("");
   const words = search.trim().toLowerCase();
   const shown = iconNames.filter((icon) => icons[icon].label.toLowerCase().includes(words));
-  const option = "grid size-11 cursor-pointer place-items-center rounded-lg border border-input bg-background transition-colors hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
+  const option = "relative grid size-11 cursor-pointer place-items-center rounded-lg border border-input bg-background transition-colors hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
   return (
     <div>
       <Options
@@ -71,7 +71,7 @@ function IconField({ value, onChange }: { value: IconName | "none" | null; onCha
           />
           <fieldset className="mt-2">
             <legend className="sr-only">Icons</legend>
-            <div className="grid max-h-52 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 overflow-y-auto overscroll-contain p-1">
+            <div className="grid max-h-52 grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5 relative overflow-y-auto overscroll-contain p-1">
               {shown.map((icon) => (
                 <label key={icon} title={icons[icon].label} className={option}>
                   <input type="radio" name={name} aria-label={icons[icon].label} checked={value === icon} onChange={() => onChange(icon)} className="sr-only" />

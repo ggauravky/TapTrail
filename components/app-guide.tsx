@@ -77,7 +77,7 @@ export const KeyVariable = () => (
         {systems.map(({ id, name }, index) => (
           <label
             key={id}
-            className="flex min-h-11 cursor-pointer items-center rounded-full px-4 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent"
+            className="relative flex min-h-11 cursor-pointer items-center rounded-full px-4 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent"
           >
             <input type="radio" name="os" id={id} defaultChecked={index === 0} className="sr-only" />
             {name}

@@ -110,7 +110,7 @@ export function EditorShell({
         <div
           {...panel("download", "Download")}
           className={cn(
-            "order-4 lg:block lg:min-h-0 lg:overflow-y-auto",
+            "relative order-4 lg:block lg:min-h-0 lg:overflow-y-auto",
             active === "download" ? "max-lg:min-h-[calc(100dvh-7.5rem-var(--preview))]" : "max-lg:hidden",
           )}
         >

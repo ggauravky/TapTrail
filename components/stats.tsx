@@ -129,7 +129,7 @@ export function ChartPanel({
             <span className="group-open:hidden">Show as a table</span>
             <span className="hidden group-open:inline">Hide the table</span>
           </summary>
-          <div className="mt-2 max-h-80 overflow-auto rounded-lg border">
+          <div className="relative mt-2 max-h-80 overflow-auto rounded-lg border">
             <table className="w-full text-left tabular-nums">
               <caption className="sr-only">{kind === "calls" ? "Calls" : kind === "requests" ? "Requests" : kind === "total" ? "Clicks" : "Clicks and daily unique visitors"}</caption>
               <thead className="sticky top-0 bg-muted text-sm">

@@ -88,7 +88,7 @@ export function NewImageForm({ host, campaign }: { host: string; campaign?: stri
             event.preventDefault();
             void choose(event.dataTransfer.files[0]);
           }}
-          className="flex min-h-32 cursor-pointer items-center gap-4 rounded-xl border-2 border-dashed border-input bg-background p-4 transition-colors duration-150 hover:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+          className="relative flex min-h-32 cursor-pointer items-center gap-4 rounded-xl border-2 border-dashed border-input bg-background p-4 transition-colors duration-150 hover:bg-muted/50 has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
         >
           <input
             type="file"

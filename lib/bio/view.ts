@@ -134,7 +134,7 @@ export const BIO_STYLE = `.bio{position:relative;isolation:isolate;--ring:var(--
 .bio .large .box{min-height:13rem}
 .bio .small .box>span,.bio .large .box>span{flex:none;max-width:100%}
 .bio .large .box b{font-size:1.375rem;line-height:1.2}
-.bio .pic .box{justify-content:flex-start;padding:0;overflow:hidden}
+.bio .pic .box{flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:0;overflow:hidden}
 .bio .pic .cover{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--tint)}
 .bio .pic .box>span{padding:0 1rem}
 .bio .pic .box>span:last-child{padding-bottom:1rem}

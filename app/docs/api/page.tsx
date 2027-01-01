@@ -6,6 +6,7 @@ import { inlineLink, Section, Table } from "@/components/text-page";
 import { NEW_LINKS_PER_DAY, PER_DAY, PER_MINUTE, TOKENS_MAX } from "@/lib/api/limits";
 import { problems } from "@/lib/api/problems";
 import { siteUrl } from "@/lib/app-url";
+import { answerExample, curlExample, javascriptExample, KEY } from "@/lib/docs/api-example";
 import { apiPrompt, meanings } from "@/lib/docs/api-prompt";
 import { pageMetadata, pages } from "@/lib/pages";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = pageMetadata(pages.api);
 
 const base = new URL("/api/v1", siteUrl()).href;
 const number = new Intl.NumberFormat("en");
-const KEY = "$TAPTRAIL_API_KEY";
+const SPRING = { destination: "https://example.com/spring", name: "spring-sale", tag: "spring", order: "order-1042" };
 
 export default function ApiGuide() {
   return (
@@ -58,30 +59,13 @@ export default function ApiGuide() {
         <Code
           label="Terminal"
           what="Copy command"
-          text={`curl ${base}/links \\
-  -H "Authorization: Bearer ${KEY}" \\
-  -H "Content-Type: application/json" \\
-  -H "Idempotency-Key: order-1042" \\
-  -d '{"destination": "https://example.com/spring", "name": "spring-sale", "tags": ["spring"]}'`}
+          text={curlExample(base, SPRING)}
         />
         <p>The answer has status 201 and the new link:</p>
         <Code
           label="Answer"
           what="Copy answer"
-          text={`{
-  "id": "0197a3c2-5d1e-7c44-9a02-3f5b8c6d7e10",
-  "name": "spring-sale",
-  "short_url": "${new URL("/spring-sale", siteUrl()).href}",
-  "destination": "https://example.com/spring",
-  "state": "on",
-  "clicks": 0,
-  "tags": ["spring"],
-  "expires_at": null,
-  "click_limit": null,
-  "has_password": false,
-  "campaign_id": null,
-  "created_at": "2027-03-01T09:00:00.000Z"
-}`}
+          text={answerExample(siteUrl(), SPRING)}
         />
         <p>
           Only <code>destination</code> is needed. Without a <code>name</code>, TapTrail chooses a random one. You can also send{" "}
@@ -101,18 +85,7 @@ export default function ApiGuide() {
         <Code
           label="JavaScript"
           what="Copy code"
-          text={`const reply = await fetch("${base}/links", {
-  method: "POST",
-  headers: {
-    Authorization: \`Bearer \${process.env.TAPTRAIL_API_KEY}\`,
-    "Content-Type": "application/json",
-    "Idempotency-Key": crypto.randomUUID(),
-  },
-  body: JSON.stringify({ destination: "https://example.com/spring" }),
-});
-const link = await reply.json();
-if (!reply.ok) throw new Error(link.error.message);
-console.log(link.short_url);`}
+          text={javascriptExample(base, { destination: SPRING.destination })}
         />
       </Section>
 

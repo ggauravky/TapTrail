@@ -73,7 +73,7 @@ function ExportForm({ linkId, campaignId, kinds, onDone }: Pick<Props, "linkId" 
           {kinds.map((value) => (
             <label
               key={value}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input px-2 text-center font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+              className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-input px-2 text-center font-semibold transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
             >
               <input type="radio" name="rows" value={value} checked={rows === value} onChange={() => setRows(value)} className="sr-only" />
               {contents[value].label}

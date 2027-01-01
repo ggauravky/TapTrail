@@ -62,7 +62,7 @@ export function Preview({ name, design, links, className }: { name: string; desi
   );
   return (
     // Two elements: the outer one may scroll, and the picture behind the page is as tall as the inner one.
-    <div inert className={cn("grid", className)}>
+    <div inert className={cn("relative grid", className)}>
       <div className={cn(themeClass(design.theme, design.backdrop !== null), "mine min-w-0")} dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
@@ -78,7 +78,7 @@ export function Options<Value extends string>({ label, options, value, onChange 
         {(Object.keys(options) as Value[]).map((option) => (
           <label
             key={option}
-            className="flex min-h-11 cursor-pointer items-center rounded-full border border-input bg-background px-4 font-medium transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60 lg:min-h-9 lg:px-3.5"
+            className="relative flex min-h-11 cursor-pointer items-center rounded-full border border-input bg-background px-4 font-medium transition-colors duration-150 hover:bg-accent has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60 lg:min-h-9 lg:px-3.5"
           >
             <input type="radio" name={name} checked={value === option} onChange={() => onChange(option)} className="sr-only" />
             {options[option]}

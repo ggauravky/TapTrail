@@ -76,7 +76,7 @@ export function GalleryFields({ card, links, start, onChange, onAppend, onPause,
           </ol>
         ) : null}
         {room > 0 ? (
-          <label className={cn(buttonVariants({ variant: "outline" }), "mt-3 cursor-pointer has-focus-visible:ring-3 has-focus-visible:ring-ring/60")}>
+          <label className={cn(buttonVariants({ variant: "outline" }), "relative mt-3 cursor-pointer has-focus-visible:ring-3 has-focus-visible:ring-ring/60")}>
             <input
               type="file"
               multiple

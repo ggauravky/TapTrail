@@ -226,7 +226,7 @@ async function Health() {
         ) : errors.length === 0 ? (
           <p className="mt-2 text-muted-foreground">None recorded.</p>
         ) : (
-          <ol className="mt-2 max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Recent errors, newest first">
+          <ol className="relative mt-2 max-h-80 divide-y overflow-y-auto" tabIndex={0} aria-label="Recent errors, newest first">
             {errors.map((error, index) => (
               <li key={index} className="flex flex-wrap items-baseline gap-x-4 py-2">
                 <span className="min-w-0 flex-1 basis-60 font-semibold break-words">{error.where}</span>

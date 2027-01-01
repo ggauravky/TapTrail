@@ -52,7 +52,7 @@ export function PictureField({ label, hint, use, picture, onChange }: { label: s
           // eslint-disable-next-line @next/next/no-img-element -- private, not for the image optimiser
           <img src={`${photoUrl(picture)}?w=480`} alt="" width={64} height={64} className={cn("size-16 bg-muted object-cover", use === "photo" ? "rounded-full" : "rounded-lg")} />
         ) : null}
-        <label className={cn(buttonVariants({ variant: "outline" }), "cursor-pointer has-focus-visible:ring-3 has-focus-visible:ring-ring/60")}>
+        <label className={cn(buttonVariants({ variant: "outline" }), "relative cursor-pointer has-focus-visible:ring-3 has-focus-visible:ring-ring/60")}>
           <input
             type="file"
             accept={IMAGE_ACCEPT}

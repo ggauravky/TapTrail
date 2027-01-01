@@ -14,6 +14,15 @@ export type VisitorForm = {
   visitId: string;
 };
 
+/** Why a link does not open at once: title and text. The landing page shows the same words. */
+export const visitorTexts = {
+  off: ["This trail ends here", "The address may be mistyped, or the link was turned off."],
+  expired: ["This link has expired", "Its owner set a date for it to stop working. Ask them for a new link."],
+  full: ["This link is used up", "It reached the number of visits its owner allowed. Ask them for a new link."],
+  locked: ["This link is locked", "Enter the password you were given for it."],
+} as const;
+export const OPEN_LINK = "Open link";
+
 /** A way on that the visitor chooses. */
 export type VisitorLink = { href: string; label: string };
 

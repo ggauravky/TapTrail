@@ -12,6 +12,15 @@
   --color-trail-soft: var(--trail-soft);
   --color-trail-tint: var(--trail-tint);
   --color-primary-hover: var(--primary-hover);
+  /* Only for the landing page. */
+  --color-landing: var(--landing);
+  --color-landing-dot: var(--landing-dot);
+  --color-landing-green: var(--landing-green);
+  --color-landing-green-soft: var(--landing-green-soft);
+  --color-landing-sun: var(--landing-sun);
+  --color-landing-sun-ink: var(--landing-sun-ink);
+  --color-landing-night: var(--landing-night);
+  --color-landing-night-soft: var(--landing-night-soft);
   /* Type: display and title for the landing page, the default scale for the app. */
   --text-display: clamp(2.5rem, 1.55rem + 4.1vw, 5rem);
   --text-display--line-height: 1.02;
@@ -98,6 +107,17 @@
   --trail-soft: #5a9c7d;
   --trail-tint: #e6f3ec;
   --shade: 0 0 0;
+  --ease-landing: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Landing page: its ground and dots, then grounds for cards. White text goes on green and night,
+     "soft" is the quieter text there, and "sun ink" is the text on yellow. */
+  --landing: #f8f8f3;
+  --landing-dot: #d9dbd0;
+  --landing-green: #17513b;
+  --landing-green-soft: #b9d8c8;
+  --landing-sun: #f2b705;
+  --landing-sun-ink: #171a17;
+  --landing-night: #171a17;
+  --landing-night-soft: #b4bab3;
 }
 
 .dark {
@@ -120,6 +140,14 @@
   --trail-soft: #3f8465;
   --trail-tint: #173527;
   --shade: 0 0 0;
+  --landing: #0b0d0b;
+  --landing-dot: #23271f;
+  --landing-green: #1c5a42;
+  --landing-green-soft: #b9d8c8;
+  --landing-sun: #d9a406;
+  --landing-sun-ink: #171a17;
+  --landing-night: #20251f;
+  --landing-night-soft: #b4bab3;
 }
 
 /* On both, so a dark panel inside a light page gets its own values. */
@@ -138,6 +166,360 @@
   background-size: 4rem 4rem;
   background-position: center top;
   mask-image: radial-gradient(ellipse 70% 75% at 50% 25%, #000 20%, transparent 100%);
+}
+
+/* The ground of the first and last part of the landing page. */
+@utility landing-dots {
+  background-image: radial-gradient(var(--landing-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: center top;
+}
+
+/* The cards around the heading of the landing page. Narrow windows show a few of them in a row
+   below it. They are visible in their place without any script, and animations only start from
+   elsewhere. Each movement has a property of its own, so they can overlap: the card flies with
+   `transform` and leans in with `translate`, its face drifts and straightens in the same way. */
+@layer components {
+  .hero-cards {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(14px, 4vw, 40px);
+    padding: 28px 12px 20px;
+  }
+  .hero-card {
+    --x: 0px;
+    --y: -90px;
+    flex: none;
+    transition: translate 600ms var(--ease-landing);
+  }
+  .hero-face {
+    rotate: var(--turn);
+    transition:
+      rotate 250ms var(--ease-landing),
+      translate 250ms var(--ease-landing);
+  }
+  .hero-face:hover {
+    rotate: 0deg;
+    translate: 0 -2px;
+  }
+  [data-near] .hero-card {
+    translate: 0 -8px;
+  }
+  @media (min-width: 1140px) {
+    .hero-cards {
+      position: absolute;
+      inset: 0;
+      display: block;
+      padding: 0;
+    }
+    .hero-card {
+      --x: var(--from-x);
+      --y: var(--from-y);
+      position: absolute;
+      top: var(--top);
+      right: var(--right);
+      left: var(--left);
+    }
+    [data-near] .hero-card {
+      translate: var(--near-x) var(--near-y);
+    }
+  }
+  [data-leaving] .hero-card {
+    translate: calc(var(--x) * 0.8) calc(var(--y) * 0.8);
+    opacity: 0;
+    transition:
+      translate 450ms ease-in,
+      opacity 400ms ease-in;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-card {
+      animation: hero-fly 750ms var(--wait) var(--ease-landing) backwards;
+    }
+    .hero-face {
+      animation: hero-drift var(--drift) ease-in-out infinite alternate;
+    }
+    .hero-calm :is(.hero-card, .hero-face) {
+      animation: none;
+    }
+    [data-still] .hero-face {
+      animation-play-state: paused;
+    }
+    .hero-name {
+      animation: hero-name 350ms var(--ease-landing) backwards;
+    }
+    .hero-word-in {
+      animation: hero-word-in 450ms 160ms var(--ease-landing) backwards;
+    }
+  }
+  .hero-word-out {
+    opacity: 0;
+    animation: hero-word-out 200ms ease-in;
+  }
+}
+@keyframes hero-fly {
+  from {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(0.7);
+  }
+}
+@keyframes hero-drift {
+  from {
+    transform: translateY(-4px);
+  }
+  to {
+    transform: translateY(5px);
+  }
+}
+@keyframes hero-name {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes hero-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes hero-word-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
+}
+
+/* The trail: a dotted line down the landing page, with two marks where it meets a part. Only where
+   the margin has room for it, and always behind everything. */
+@layer components {
+  .trail,
+  .trail-turn {
+    display: none;
+  }
+  @media (min-width: 1140px) {
+    .trail,
+    .trail-turn {
+      --trail-x: max(0.5rem, calc(50% - 37.5rem));
+      position: absolute;
+      z-index: -1;
+      left: var(--trail-x);
+      display: block;
+      pointer-events: none;
+    }
+    .trail {
+      top: 0;
+      bottom: 0;
+      width: 8px;
+      background: radial-gradient(circle, var(--landing-sun) 1.5px, transparent 2px) center top / 8px 12px repeat-y;
+    }
+    .trail-turn {
+      top: 0;
+      left: calc(var(--trail-x) + 4px);
+      width: calc(50% - var(--trail-x) - 4px);
+      height: 7rem;
+      overflow: visible;
+      fill: none;
+      stroke: var(--landing-sun);
+      stroke-width: 3px;
+      stroke-linecap: round;
+      stroke-dasharray: 0 12px;
+    }
+    .trail-turn path {
+      vector-effect: non-scaling-stroke;
+    }
+  }
+  .trail-marks {
+    position: absolute;
+    top: 8.5rem;
+    left: -3px;
+    width: 14px;
+    height: 24px;
+    background:
+      linear-gradient(var(--landing-sun) 0 0) left bottom / 6px 15px no-repeat,
+      linear-gradient(var(--landing-sun) 0 0) right top / 6px 15px no-repeat;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .trail {
+        animation: trail-draw linear both;
+        animation-timeline: view();
+        animation-range: cover 30vh cover calc(100% - 70vh);
+      }
+    }
+  }
+}
+@keyframes trail-draw {
+  from {
+    clip-path: inset(0 -20px 100% -20px);
+  }
+  to {
+    clip-path: inset(0 -20px 0 -20px);
+  }
+}
+
+/* One link, five jobs. The card never changes, only its place, its side and what is written on it. */
+@layer components {
+  .job {
+    position: relative;
+    width: 300px;
+    height: 460px;
+    margin-inline: auto;
+    perspective: 1400px;
+  }
+  .job-card {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 390px;
+    transform-style: preserve-3d;
+  }
+  .job-face {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    box-shadow: var(--shadow-float);
+    backface-visibility: hidden;
+  }
+  .job-back {
+    transform: rotateY(180deg);
+  }
+  .job-phone {
+    position: absolute;
+    top: 0;
+    left: 42px;
+    width: 216px;
+    height: 400px;
+    opacity: 0;
+  }
+  .job-to {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    display: grid;
+    width: 300px;
+    translate: -50% 0;
+    text-align: center;
+  }
+  .job-to > * {
+    grid-area: 1 / 1;
+  }
+  .job-1,
+  .job-3,
+  .job-4,
+  .job-new,
+  [data-step="5"] .job-old {
+    opacity: 0;
+  }
+  .job-bars > * {
+    transform: scaleY(0);
+  }
+  [data-step="1"] .job-1,
+  [data-step="3"] .job-3,
+  [data-step="4"] .job-4,
+  [data-step="3"] .job-phone,
+  [data-step="5"] .job-new {
+    opacity: 1;
+  }
+  [data-step="4"] .job-bars > * {
+    transform: none;
+  }
+  [data-step="2"] .job-card {
+    transform: rotateY(180deg);
+  }
+  [data-step="3"] .job-card {
+    transform: translateY(28px) scale(0.62) rotateY(360deg);
+  }
+  [data-step="4"] .job-card {
+    transform: rotateY(360deg);
+  }
+  [data-step="5"] .job-card {
+    transform: rotateY(540deg);
+  }
+  .job-pin {
+    display: none;
+  }
+  .job-step {
+    display: grid;
+    align-items: center;
+    gap: 2rem;
+    padding-block: 2rem;
+  }
+  @media (min-width: 768px) {
+    .job-step {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  /* Only here does a script move the card, so everyone else gets a still picture with each step. */
+  @media (min-width: 1024px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .jobs {
+      display: flex;
+      gap: 6rem;
+    }
+    .job-pin {
+      position: sticky;
+      top: max(6rem, calc(50vh - 230px));
+      display: block;
+      width: 26rem;
+      height: 460px;
+      margin-block: calc(35vh - 230px);
+    }
+    .job-step {
+      display: flex;
+      min-height: 70vh;
+      padding-block: 0;
+    }
+    .job-still {
+      display: none;
+    }
+    .job-pin .job-card {
+      transition: transform 800ms var(--ease-landing);
+    }
+    .job-pin :is(.job-1, .job-3, .job-4, .job-phone, .job-old, .job-new) {
+      transition: opacity 400ms ease-out;
+    }
+    .job-pin .job-bars > * {
+      transition: transform 500ms var(--ease-landing);
+    }
+  }
+}
+
+/* What a visitor sees on a guarded link. Later rules win, in the order of linkState() in lib/links/state.ts. */
+@layer components {
+  .gate-page {
+    display: none;
+  }
+  .gate-open,
+  .gate:has(#gate-locked:checked) .gate-locked,
+  .gate:has(#gate-full:checked) .gate-full,
+  .gate:has(#gate-expired:checked) .gate-expired,
+  .gate:has(#gate-off:checked) .gate-off {
+    display: flex;
+  }
+  .gate:has(input:checked) .gate-open,
+  .gate:has(:is(#gate-full, #gate-expired, #gate-off):checked) .gate-locked,
+  .gate:has(:is(#gate-expired, #gate-off):checked) .gate-full,
+  .gate:has(#gate-off:checked) .gate-expired {
+    display: none;
+  }
+}
+
+/* The sample bio page changes its look in one movement. */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .look,
+    .look :is(.box, .dot, .ic, h3, p, b, small, img) {
+      transition:
+        background-color 500ms var(--ease-landing),
+        border-color 500ms var(--ease-landing),
+        border-radius 500ms var(--ease-landing),
+        box-shadow 500ms var(--ease-landing),
+        color 500ms var(--ease-landing);
+    }
+  }
 }
 
 /* A part of a long page that never changes the layout around it, so a change elsewhere is
@@ -187,6 +569,7 @@
   *,
   ::before,
   ::after {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -250,5 +633,54 @@
     padding: 0;
     font-size: inherit;
     overflow-wrap: normal;
+  }
+}
+
+/* The popup for a pasted link: the long address is pressed together, holds there while the server
+   works, and the short one comes out of it. */
+@layer components {
+  .squeeze {
+    display: grid;
+    align-items: center;
+    justify-items: center;
+  }
+  .squeeze > * {
+    grid-area: 1 / 1;
+    max-width: 100%;
+  }
+  [data-made] .squeeze-long {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .squeeze-long {
+      animation: squeeze-hold 1s var(--ease-landing) forwards;
+    }
+    [data-made] .squeeze-long {
+      animation: squeeze-gone 260ms ease-in forwards;
+    }
+    .squeeze-short {
+      animation: squeeze-out 450ms 180ms var(--ease-landing) backwards;
+    }
+  }
+}
+@keyframes squeeze-hold {
+  to {
+    transform: scaleX(0.55);
+  }
+}
+@keyframes squeeze-gone {
+  from {
+    opacity: 1;
+    transform: scaleX(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+}
+@keyframes squeeze-out {
+  from {
+    opacity: 0;
+    transform: scaleX(0.6);
   }
 }

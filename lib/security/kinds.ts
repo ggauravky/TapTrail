@@ -11,6 +11,7 @@ export const kinds = {
   signIn: { name: "Too many sign-ins", text: "One network started more than 300 sign-ins in ten minutes.", level: "attack" },
   signInFailed: { name: "Failed sign-ins", text: "Google or TapTrail did not finish a sign-in. Many of them mean that something is broken.", level: "attack" },
   passkey: { name: "Too many passkey sign-ins", text: "One network started more than 300 sign-ins with a passkey in ten minutes.", level: "attack" },
+  paste: { name: "Too many pasted links", text: "One network sent more than 300 addresses from the landing page in ten minutes.", level: "attack" },
   passkeyFailed: { name: "Passkeys refused", text: "A passkey was removed, belongs to another site or did not match.", level: "attack" },
   register: { name: "Too many new apps", text: "One network registered too many AI apps.", level: "attack" },
   badAddress: { name: "Dangerous addresses refused", text: "Someone tried to shorten an address that is listed as harmful or blocked here.", level: "attack" },

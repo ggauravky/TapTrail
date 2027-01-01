@@ -23,6 +23,9 @@ export const isFresh = (since: Date): boolean => Date.now() - since.getTime() < 
 /** Where people land after signing in, unless they were on their way to a page. */
 export const START = "/dashboard/start";
 
+/** Opens the popup for a link that was pasted on the landing page, see lib/landing/pending.ts. */
+export const PENDING_PAGE = "/dashboard?new=link";
+
 /**
  * The page to go back to, or null. Only pages of the dashboard, and never another
  * site: "//other.example" and "/\other.example" are addresses of other sites too.

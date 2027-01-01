@@ -20,7 +20,7 @@ function Sample({ design: { color, cornerColor, background }, dots, corner }: Sh
 }
 
 const chip =
-  "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border font-medium transition-colors duration-150 hover:border-input has-checked:border-trail has-checked:bg-trail-tint has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
+  "relative flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-transparent bg-background font-medium transition-colors duration-150 hover:border-input has-checked:border-trail has-checked:text-trail has-focus-visible:ring-3 has-focus-visible:ring-ring/60";
 
 /** Styles and templates of the studio, drawn live by the studio's own code. */
 export function QrShowcase({ styles, templates, target }: { styles: ShowStyle[]; templates: ShowTemplate[]; target: string }) {
@@ -39,18 +39,18 @@ export function QrShowcase({ styles, templates, target }: { styles: ShowStyle[];
   const { art, ratio } = useDeferredValue(chosen);
 
   return (
-    <div className="grid gap-6 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] sm:gap-8">
-      <div className="grid h-80 place-items-center rounded-xl bg-muted p-5 [--stage:17.5rem]">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-16">
+      <div className="grid h-[28rem] place-items-center [--stage:27rem] sm:h-[38rem] sm:[--stage:37rem]">
         <div style={{ width: `min(100%, calc(var(--stage) * ${ratio}))` }}>
           <LazyArt art={art} target={target} ratio={ratio} />
         </div>
       </div>
-      <div className="space-y-5 sm:self-center">
+      <div className="space-y-7 lg:self-center">
         <fieldset>
-          <legend className="font-medium">Design</legend>
+          <legend className="text-lg font-semibold">Design</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {templates.map(({ id, name }) => (
-              <label key={id} className={`${chip} px-4`}>
+              <label key={id} className={`${chip} px-4.5`}>
                 <input type="radio" name="place" checked={place === id} onChange={() => setPlace(id)} className="sr-only" />
                 {name}
               </label>
@@ -58,7 +58,7 @@ export function QrShowcase({ styles, templates, target }: { styles: ShowStyle[];
           </div>
         </fieldset>
         <fieldset>
-          <legend className="font-medium">Style of the code</legend>
+          <legend className="text-lg font-semibold">Style of the code</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {styles.map((item, index) => (
               <label key={item.name} className={`${chip} pr-4 pl-3`}>

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { MobileMenu } from "@/components/app-nav";
-import { GitHubMark } from "@/components/github-mark";
 import { HeaderFrame } from "@/components/header-frame";
+import { HeaderMenu, type MenuItem } from "@/components/landing/header-menu";
+import { ShortenButton } from "@/components/landing/shorten-button";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { buttonVariants } from "@/components/ui/button";
 import { Visitor } from "@/components/visitor";
@@ -11,71 +11,70 @@ import { hasBlog } from "@/lib/blog/posts";
 import { pages } from "@/lib/pages";
 import { site } from "@/lib/site";
 
-const links = [
+const products: MenuItem[] = [
+  { href: "/#control", label: "Short links", text: "Names you choose, limits you set" },
+  { href: "/#print", label: "QR codes and posters", text: "Ready to print" },
+  { href: "/#page", label: "Bio page", text: "All your links on one page" },
+  { href: "/#statistics", label: "Statistics", text: "See where clicks come from" },
+  { href: "/#ask", label: "AI assistants", text: "Ask instead of clicking" },
+];
+const developers: MenuItem[] = [
+  { href: pages.api.path, label: "API", text: "Make and read links from your own code" },
+  { href: pages.mcp.path, label: "MCP setup", text: "Connect an AI assistant" },
+  { href: "/api/v1/openapi.json", label: "OpenAPI file", text: "For your tools and coding agents" },
+  { href: site.repo, label: "GitHub", text: "Read the code of TapTrail" },
+];
+const plain = [
   { href: pages.docs.path, label: "Docs" },
   ...(hasBlog() ? [{ href: pages.blog.path, label: pages.blog.label }] : []),
-  { href: site.repo, label: "GitHub" },
 ];
 
 /** For public pages. It lives apart from the dashboard's header, whose code is much larger. */
-export function LandingHeader() {
+export function LandingHeader({ floating = false }: { floating?: boolean }) {
   return (
-    <HeaderFrame>
-        <Wordmark />
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">
-          <a href={pages.docs.path} className={buttonVariants({ variant: "ghost" })}>
-            Docs
+    <HeaderFrame floating={floating}>
+      <Wordmark />
+      <nav aria-label="Main" className="ml-3 hidden items-center gap-0.5 lg:flex">
+        <HeaderMenu label="Products" items={products} />
+        <HeaderMenu label="Developers" items={developers} />
+        {plain.map(({ href, label }) => (
+          <a key={href} href={href} className={buttonVariants({ variant: "ghost" })}>
+            {label}
           </a>
-          {hasBlog() ? (
-            <a href={pages.blog.path} className={buttonVariants({ variant: "ghost" })}>
-              {pages.blog.label}
-            </a>
-          ) : null}
-          <a href={site.repo} className={buttonVariants({ variant: "ghost" })}>
-            <GitHubMark />
-            GitHub
-          </a>
-        </nav>
-        <div className="ml-auto flex items-center gap-1">
-          <ThemeSwitch />
+        ))}
+      </nav>
+      <div className="ml-auto flex items-center gap-1">
+        <ThemeSwitch />
+        <Visitor
+          guest={
+            <>
+              <Link href="/sign-in" prefetch={false} className={buttonVariants({ variant: "ghost", className: "hidden sm:inline-flex" })}>
+                Sign in
+              </Link>
+              <ShortenButton className="ml-1 hidden min-[22rem]:inline-flex" />
+            </>
+          }
+          member={
+            <Link href="/dashboard" prefetch={false} className={buttonVariants({ className: "ml-1" })}>
+              Dashboard
+            </Link>
+          }
+        />
+        <MobileMenu items={[...products, ...developers, ...plain]} hideFrom="lg">
           <Visitor
             guest={
-              <>
-                <Link
-                  href="/sign-in"
-                  prefetch={false}
-                  className={buttonVariants({ variant: "ghost", className: "hidden sm:inline-flex" })}
-                >
+              <div className="mt-3 grid grid-cols-2 gap-2 border-t px-1 pt-4">
+                <Link href="/sign-in" prefetch={false} className={buttonVariants({ variant: "outline", size: "lg" })}>
                   Sign in
                 </Link>
-                <Link href="/sign-up" prefetch={false} className={buttonVariants({ className: "ml-1 hidden min-[22rem]:inline-flex" })}>
+                <Link href="/sign-up" prefetch={false} className={buttonVariants({ size: "lg" })}>
                   Sign up
                 </Link>
-              </>
-            }
-            member={
-              <Link href="/dashboard" prefetch={false} className={buttonVariants({ className: "ml-1" })}>
-                Dashboard
-              </Link>
+              </div>
             }
           />
-          <Suspense>
-            <MobileMenu items={links}>
-              <Visitor
-                guest={
-                  <div className="mt-3 grid grid-cols-2 gap-2 border-t px-1 pt-4">
-                    <Link href="/sign-in" prefetch={false} className={buttonVariants({ variant: "outline", size: "lg" })}>
-                      Sign in
-                    </Link>
-                    <Link href="/sign-up" prefetch={false} className={buttonVariants({ size: "lg" })}>
-                      Sign up
-                    </Link>
-                  </div>
-                }
-              />
-            </MobileMenu>
-          </Suspense>
-        </div>
+        </MobileMenu>
+      </div>
     </HeaderFrame>
   );
 }

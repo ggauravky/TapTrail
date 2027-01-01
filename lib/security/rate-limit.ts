@@ -55,6 +55,8 @@ const rules = {
   signIn: [300, "10 m"],
   /** The same for passkeys, counted apart so neither way in can shut the other. */
   passkey: [300, "10 m"],
+  /** Addresses from the landing page that wait for a sign-in, per network. They make no link yet. */
+  paste: [300, "10 m"],
   /** Passkeys added, renamed or removed, per user. */
   passkeyChange: [30, "1 h"],
   /** Apps that introduce themselves, per network. An app in the cloud does so for each of its people. */

@@ -13,21 +13,24 @@ import { createLink, createLinkHere, type MadeLink } from "@/lib/links/actions";
 import { shownSpace } from "@/lib/teams/shown";
 import { cn } from "cn";
 
-/** Opens the page of the new link, or hands over its id when `onMade` is given. */
-export function NewLinkForm({ host, campaign, onMade }: { host: string; campaign?: string; onMade?: (id: string) => void }) {
+/** A form that is filled in already, with what was wrong with it. */
+type Start = { address: string; alias: string; requestKey: string; state: MadeLink };
+
+/** Opens the page of the new link, or hands over its id and short address when `onMade` is given. */
+export function NewLinkForm({ host, campaign, start, onMade }: { host: string; campaign?: string; start?: Start; onMade?: (id: string, short: string) => void }) {
   const [state, action, pending] = useActionState<MadeLink, FormData>((previous, data) => {
     data.set("space", shownSpace());
     return answer(onMade ? createLinkHere(previous, data) : createLink(previous, data));
-  }, {});
+  }, start?.state ?? {});
   const check = useBrowserCheck(pending);
-  const [alias, setAlias] = useState("");
+  const [alias, setAlias] = useState(start?.alias ?? "");
   // The same for every try from this form, so a double submit cannot make two links.
-  const [requestKey] = useState(() => crypto.randomUUID());
+  const [requestKey] = useState(() => start?.requestKey ?? crypto.randomUUID());
   const form = useRef<HTMLFormElement>(null);
 
   // A Turnstile token works once, so every reply needs a new one.
   const answered = useEffectEvent(() => {
-    if (state.id) return onMade?.(state.id);
+    if (state.id) return onMade?.(state.id, state.short ?? "");
     check.reset();
     form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
   });
@@ -38,7 +41,7 @@ export function NewLinkForm({ host, campaign, onMade }: { host: string; campaign
   return (
     <form ref={form} action={action} onSubmit={check.used} noValidate className="space-y-5">
       <input type="hidden" name="requestKey" value={requestKey} />
-      <LinkFields errors={state.errors} confirmHost={state.confirmHost} threat={state.threat} campaign={campaign}>
+      <LinkFields start={start?.address} errors={state.errors} confirmHost={state.confirmHost} threat={state.threat} campaign={campaign}>
         <AliasField host={host} value={alias} onChange={setAlias} error={state.errors?.alias} />
       </LinkFields>
       {check.widget}
@@ -70,7 +73,7 @@ function NewLinkForms({ host, campaign }: { host: string; campaign?: string }) {
         {kinds.map(({ id, label, Icon }) => (
           <label
             key={id}
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+            className="relative flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
           >
             <input
               type="radio"

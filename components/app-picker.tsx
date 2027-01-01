@@ -55,7 +55,7 @@ export function AppPicker({ endpoint }: { endpoint: string }) {
         {[...apps.map(({ id, name }) => ({ id, name })), { id: "other", name: "Other apps" }].map(({ id, name }, index) => (
           <label
             key={id}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-4 text-center font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+            className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-4 text-center font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
           >
             <input type="radio" name="pick-app" id={`pick-${id}`} defaultChecked={index === 0} className="sr-only" />
             {name}

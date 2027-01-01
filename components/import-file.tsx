@@ -104,7 +104,7 @@ export function ImportFile() {
             if (!checking) open(event.dataTransfer.files[0]);
           }}
           className={cn(
-            "flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed bg-card px-5 py-12 text-center transition-colors hover:border-trail has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:py-16",
+            "relative flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed bg-card px-5 py-12 text-center transition-colors hover:border-trail has-focus-visible:ring-3 has-focus-visible:ring-ring/60 sm:py-16",
             over && "border-trail bg-trail-tint",
             checking && "pointer-events-none opacity-60",
           )}

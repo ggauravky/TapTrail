@@ -74,7 +74,7 @@ export function LandingConnect({ endpoint }: { endpoint: string }) {
         {GUIDE_APPS.map((app, index) => (
           <label
             key={app}
-            className="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-5 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent"
+            className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-full px-5 font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent"
           >
             <input type="radio" name="connect" id={ways[app].id} defaultChecked={index === 0} className="sr-only" />
             {app}

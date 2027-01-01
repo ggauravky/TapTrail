@@ -4,17 +4,23 @@ import { GoogleSignIn, GoogleSignInForm } from "@/components/google-sign-in";
 import { inlineLink } from "@/components/text-page";
 import { Wordmark } from "@/components/wordmark";
 
-type Props = { heading: string; intro: string; hint: string; title: string; text: string; example: React.ReactNode; /** Signing up needs Google. */ passkey?: boolean };
+type Props = { /** Instead of the usual heading, for a link that waits. */ head?: React.ReactNode; heading: string; intro: string; hint: string; title: string; text: string; example: React.ReactNode; /** Signing up needs Google. */ passkey?: boolean };
+
+export const AuthHead = ({ heading, intro }: Pick<Props, "heading" | "intro">) => (
+  <>
+    <h1 className="text-3xl font-semibold tracking-tight text-balance">{heading}</h1>
+    <p className="mt-2 text-pretty text-muted-foreground">{intro}</p>
+  </>
+);
 
 /** The way in on one side, and on wide screens a note about the product on the other. */
-export function AuthShell({ heading, intro, hint, title, text, example, passkey }: Props) {
+export function AuthShell({ head, heading, intro, hint, title, text, example, passkey }: Props) {
   return (
     <div className="grid flex-1 lg:grid-cols-2">
-      <main id="main" className="flex flex-col px-5 py-4 sm:px-8 sm:py-6">
+      <main id="main" className="flex min-w-0 flex-col px-5 py-4 sm:px-8 sm:py-6">
         <Wordmark />
         <div className="mx-auto flex w-full max-w-[25rem] flex-1 flex-col py-10 text-center max-sm:pt-[14vh] sm:justify-center">
-          <h1 className="text-3xl font-semibold tracking-tight text-balance">{heading}</h1>
-          <p className="mt-2 text-pretty text-muted-foreground">{intro}</p>
+          {head ?? <AuthHead heading={heading} intro={intro} />}
           {/* The same button until the address of the page is known, so nothing moves. */}
           <Suspense fallback={<GoogleSignInForm passkey={passkey} ready={false} />}>
             <GoogleSignIn passkey={passkey} />

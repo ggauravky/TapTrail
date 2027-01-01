@@ -25,7 +25,7 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
         <aside className="hidden lg:block">
           <div className="sticky top-20 flex max-h-[calc(100dvh-5rem)] flex-col pt-4">
             <SearchBox />
-            <div className="-mx-1 mt-5 [scrollbar-width:thin] overflow-y-auto overscroll-contain px-1 pb-10">
+            <div className="relative -mx-1 mt-5 [scrollbar-width:thin] overflow-y-auto overscroll-contain px-1 pb-10">
               <DocsSidebar groups={groups} />
             </div>
           </div>

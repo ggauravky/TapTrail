@@ -61,7 +61,7 @@ function MyLinks({ taken, onAdd }: { taken: Set<string>; onAdd: (link: Choice) =
       {!result ? (
         <Skeleton className="mt-2 h-64 rounded-xl" />
       ) : "links" in result && result.links.length > 0 ? (
-        <ul className="mt-2 max-h-[45dvh] divide-y overflow-y-auto overscroll-contain rounded-xl border">
+        <ul className="relative mt-2 max-h-[45dvh] divide-y overflow-y-auto overscroll-contain rounded-xl border">
           {result.links.map((link) => {
             const added = taken.has(link.id);
             return (
@@ -108,7 +108,7 @@ export function LinkPicker({ host, taken, onAdd, onDone, start = "mine" }: { hos
           {kinds.map(({ id, label }) => (
             <label
               key={id}
-              className="flex min-h-11 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
+              className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground transition-colors duration-150 has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-3 has-focus-visible:ring-ring/60"
             >
               <input type="radio" name="from" checked={kind === id} onChange={() => setKind(id)} className="sr-only" />
               {label}

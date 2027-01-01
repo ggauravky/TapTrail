@@ -35,7 +35,7 @@ export type FormState = {
 };
 
 /** A link that somebody just made, for a form that stays on its page. */
-export type MadeLink = FormState & { id?: string };
+export type MadeLink = FormState & { id?: string; /** Its short address. */ short?: string };
 
 const now = <Reply extends FormState>(reply: Reply) => ({ ...reply, at: Date.now() });
 
@@ -54,7 +54,7 @@ async function fromForm(space: Space, data: FormData): Promise<MadeLink> {
   );
   if ("refused" in made) return now(made.refused);
   revalidatePath("/dashboard", "layout");
-  return now({ ok: true, id: made.id });
+  return now({ ok: true, id: made.id, short: shortUrl(made.code) });
 }
 
 /** Opens the page of the new link. */

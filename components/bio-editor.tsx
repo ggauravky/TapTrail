@@ -23,7 +23,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useBioDraft } from "@/components/use-bio-draft";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
-import { publicDesign, takeOffline } from "@/lib/bio/actions";
+import { getChoice, publicDesign, takeOffline } from "@/lib/bio/actions";
 import { duplicated, firstTitle } from "@/lib/bio/cards";
 import { CARDS_MAX, coverLooks, GALLERY_MAX, isTop, kindNames, linkItems, MIDDLE, type Card, type CardKind, type Theme } from "@/lib/bio/design";
 import { ABOUT_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
@@ -224,6 +224,20 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
     document.body.style.overflow = "hidden";
     return () => void (document.body.style.overflow = overflow);
   }, [isWide, page.blocked, guided]);
+
+  // "Add to bio page" in the popup of a new link leads here. Only the draft changes.
+  const take = useEffectEvent((link: Choice) => {
+    if (!linkItems(design).some(({ linkId }) => linkId === link.id)) addLink(link, "link");
+  });
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("add");
+    if (!id || page.blocked) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    void answer(getChoice(id)).then((link) => {
+      if (link && !("ok" in link)) return take(link);
+      toast(link?.message ?? "This link is not among your own links.", "error");
+    });
+  }, [page.blocked]);
 
   const styles = (
     <style>{`${themeCss(night === null || shown.theme.mode !== "auto" ? shown.theme : { ...shown.theme, mode: night ? "dark" : "light" }, ".bio.mine")}\n${BIO_STYLE}`}</style>
@@ -535,7 +549,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
           <fieldset className="grid w-48 grid-cols-2 gap-1 rounded-full bg-muted p-1">
             <legend className="sr-only">Edit or preview</legend>
             {(["edit", "preview"] as const).map((one) => (
-              <label key={one} className="flex min-h-10 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent">
+              <label key={one} className="relative flex min-h-10 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent">
                 <input type="radio" name="view" checked={view === one} onChange={() => setView(one)} className="sr-only" />
                 {one === "edit" ? "Edit" : "Preview"}
               </label>
@@ -544,7 +558,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
           <div className="flex">{view === "preview" ? lamp : history}</div>
         </div>
         <div className="empty:hidden space-y-2 px-2 pt-2 not-empty:pb-2">{notices}</div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div key={view} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {view === "edit" ? canvas : <Preview name={page.name} design={shown} links={links} className="min-h-full" />}
         </div>
         {view === "edit" ? (
@@ -568,7 +582,8 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   }
 
   return (
-    <div ref={root}>
+    // Less space below than other pages: with more, the panels slide under the bar at the end of the page.
+    <div ref={root} className="-mb-20">
       {styles}
       <div className="sticky top-16 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-2 bg-background px-2 py-2 before:absolute before:inset-x-0 before:bottom-full before:h-16 before:bg-background">
         <div className="min-w-0 flex-1">
@@ -588,13 +603,14 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
           <fieldset className="m-3 mb-0 grid shrink-0 grid-cols-3 gap-1 rounded-full bg-muted p-1">
             <legend className="sr-only">What to change</legend>
             {(["cards", "design", "profile"] as const).map((one) => (
-              <label key={one} className="flex min-h-9 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent">
+              <label key={one} className="relative flex min-h-9 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent">
                 <input type="radio" name="tab" checked={tab === one} onChange={() => setTab(one)} className="sr-only" />
                 {one === "cards" ? "Cards" : one === "design" ? "Design" : "Profile"}
               </label>
             ))}
           </fieldset>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          {/* A new one for each tab and card, so each starts at its top. "relative" keeps what is hidden in it inside. */}
+          <div key={tab === "cards" ? (card?.id ?? tab) : tab} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
             {tab === "design" ? designPanel : tab === "profile" ? profile : card ? (
               <>
                 <div className="mb-4 flex items-center justify-between gap-2">

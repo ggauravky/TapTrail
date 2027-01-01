@@ -41,6 +41,8 @@ type Way = {
   last?: () => Promise<FormState | null>;
   /** A file names every row once: its link stays made, also when it was deleted since. */
   once?: boolean;
+  /** The name is only a suggestion: when it is taken, the link gets a random code. */
+  spare?: boolean;
 };
 export type Made =
   | { id: string; code: string; /** An earlier try made it. */ earlier: boolean }
@@ -70,7 +72,7 @@ export function readWish(wish: Pick<Wish, "destination" | "alias" | "options">, 
   return { destination: destination.value, alias: alias?.value ?? null, options };
 }
 
-export async function makeLink(space: Space, wish: Wish, { limits, last, once = false }: Way): Promise<Made> {
+export async function makeLink(space: Space, wish: Wish, { limits, last, once = false, spare = false }: Way): Promise<Made> {
   const read = readWish(wish, new Date());
   if ("errors" in read) return { refused: { errors: read.errors } };
   const { destination, alias, options } = read;
@@ -99,20 +101,17 @@ export async function makeLink(space: Space, wish: Wish, { limits, last, once = 
 
     await touchUser(space.id);
     const { password, ...rest } = options;
-    const link = await insertLink(
-      {
-        ...rest,
-        ownerId: space.id,
-        destination,
-        host: hostOf(destination),
-        requestKey,
-        campaignId: campaign?.id,
-        passwordHash: password ? await hashPassword(password) : null,
-        reports: doubt ? { create: { reason: "PHISHING", details: doubt.report, destination } } : undefined,
-      },
-      alias,
-      space,
-    );
+    const row = {
+      ...rest,
+      ownerId: space.id,
+      destination,
+      host: hostOf(destination),
+      requestKey,
+      campaignId: campaign?.id,
+      passwordHash: password ? await hashPassword(password) : null,
+      reports: doubt ? { create: { reason: "PHISHING" as const, details: doubt.report, destination } } : undefined,
+    };
+    const link = (await insertLink(row, alias, space)) ?? (spare ? await insertLink(row, null, space) : null);
     if (!link) return { refused: { errors: { alias: TAKEN } } };
     // An earlier visit to this code may have cached "no such link".
     await updateCache([link.code], false);
