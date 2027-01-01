@@ -3,6 +3,9 @@ import { hasBlog } from "@/lib/blog/posts";
 import { pages, pagesOf } from "@/lib/pages";
 import { site } from "@/lib/site";
 
+/** Only the main guides. All others are one step away, in the menu of every docs page. */
+const guides = [pages.docs, pages.start, pages.bio, pages.teams, pages.api, pages.mcp];
+
 const groups = [
   {
     name: "Product",
@@ -14,7 +17,7 @@ const groups = [
       [site.repo, "GitHub"],
     ],
   },
-  { name: "Docs", links: [pages.docs, ...pagesOf("guide")].map(({ path, label }) => [path, path === "/docs" ? "All docs" : label]) },
+  { name: "Docs", links: guides.map(({ path, label }) => [path, path === "/docs" ? "All docs" : label]) },
   {
     name: "About this site",
     links: [

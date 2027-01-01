@@ -6,6 +6,7 @@ import { inlineLink, Section, Table } from "@/components/text-page";
 import { NEW_LINKS_PER_DAY, PER_DAY, PER_MINUTE, TOKENS_MAX } from "@/lib/api/limits";
 import { problems } from "@/lib/api/problems";
 import { siteUrl } from "@/lib/app-url";
+import { apiPrompt, meanings } from "@/lib/docs/api-prompt";
 import { pageMetadata, pages } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.api);
@@ -13,22 +14,6 @@ export const metadata: Metadata = pageMetadata(pages.api);
 const base = new URL("/api/v1", siteUrl()).href;
 const number = new Intl.NumberFormat("en");
 const KEY = "$TAPTRAIL_API_KEY";
-
-const meanings: Record<keyof typeof problems, string> = {
-  bad_request: "The body is not JSON, or the Idempotency-Key cannot be used.",
-  unauthorized: "The key is missing, wrong, expired or revoked.",
-  forbidden: "The key may only read, or the account or team is blocked.",
-  not_found: "It does not exist, or this key cannot reach it.",
-  name_taken: "Another link has this name. Choose another one.",
-  request_running: "The first request with this Idempotency-Key has not finished. Try again in a moment.",
-  too_large: "The request is longer than 16 KB.",
-  invalid: "A value does not work. “field” says which one.",
-  confirm_on_website: "The address looks like a copy of a well-known site. If you are sure, make this link on the website.",
-  key_reused: "This Idempotency-Key was used for a different request. Use a new one.",
-  too_many_requests: "A limit is reached. Wait as many seconds as “Retry-After” says.",
-  server_error: "Something went wrong at TapTrail. Try again later.",
-  unavailable: "The API or new links are paused, or TapTrail cannot save right now.",
-};
 
 export default function ApiGuide() {
   return (
@@ -49,6 +34,18 @@ export default function ApiGuide() {
           web pages, apps and public code. Browsers of other sites cannot call the API, which is on purpose.
         </p>
         <p>Keys for AI assistants begin with something else and do not work here, and these keys do not work for assistants.</p>
+      </Section>
+
+      <Section title="Let an AI agent do it">
+        <p>
+          Paste this prompt into a coding agent that works in your project, such as Claude Code, Cursor or Codex. Write what you want in
+          the second line. The agent reads the API by itself, writes the code and tells you where your key belongs.
+        </p>
+        <Code label="Prompt" what="Copy prompt" text={apiPrompt(siteUrl().href)} />
+        <p>
+          Don’t paste your key into the chat. The agent reads <a href="/docs/api.md" className={inlineLink}>this page as plain text</a>,
+          which you can also give to any other assistant.
+        </p>
       </Section>
 
       <Section title="Send your first request">
