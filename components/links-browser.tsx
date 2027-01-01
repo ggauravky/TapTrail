@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ListChecks, Power, QrCode, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FolderInput, ListChecks, Power, QrCode, Search, Trash2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { CodeLink } from "@/components/zip-dialog";
 import { answer } from "@/lib/answer";
-import { deleteLinks, linksForCodes, turnOffLinks, type Chosen } from "@/lib/links/actions";
+import type { CampaignChoice } from "@/lib/campaigns/queries";
+import { deleteLinks, linksForCodes, moveLinks, turnOffLinks, type Chosen } from "@/lib/links/actions";
 import { BULK_LIMIT, cleanSearch, everything, isFiltered, listPath, orders, PAGE_SIZE, sameLinks, shows, type ListView } from "@/lib/links/list";
 import type { LinksPage } from "@/lib/links/queries";
 import { cn } from "cn";
@@ -41,20 +42,27 @@ function ChosenBar({
   view,
   links,
   found,
+  campaigns,
+  canEdit,
   onMark,
   onTurnOff,
+  onMove,
   onDelete,
 }: {
   marked: Marked;
   view: ListView;
   links: LinkItem[];
   found: number;
+  campaigns: CampaignChoice[];
+  canEdit: boolean;
   onMark: (marked: Marked) => void;
+  onMove: (wanted: Wanted, campaignId: string) => void;
   onTurnOff: (wanted: Wanted) => void;
   onDelete: (wanted: Wanted, typed: string) => void;
 }) {
-  const [asking, setAsking] = useState<{ what: "off" | "delete"; wanted: Wanted; open: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ what: "off" | "delete" | "move"; wanted: Wanted; open: boolean } | null>(null);
   const [zip, setZip] = useState<{ links: CodeLink[]; open: boolean } | null>(null);
+  const [into, setInto] = useState(campaigns[0]?.id ?? "");
   const [collecting, collect] = useTransition();
   const count = marked.all ? found : marked.links.size;
   const none = count === 0;
@@ -99,21 +107,31 @@ function ChosenBar({
       <Button variant="ghost" onClick={() => onMark(next.mark)}>
         {next.label}
       </Button>
-      <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1 max-sm:*:px-2">
+      <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:*:px-2">
         <Button variant="outline" disabled={none || collecting} onClick={download}>
           <QrCode aria-hidden="true" />
           <span>
             <span className="max-sm:hidden">Download </span>QR<span className="max-sm:sr-only"> codes</span>
           </span>
         </Button>
-        <Button variant="outline" disabled={none} onClick={turnOff}>
-          <Power aria-hidden="true" />
-          Turn off
-        </Button>
-        <Button variant="destructive" disabled={none} onClick={() => setAsking({ what: "delete", wanted: wanted(), open: true })}>
-          <Trash2 aria-hidden="true" />
-          Delete
-        </Button>
+        {canEdit ? (
+          <>
+            {campaigns.length > 0 ? (
+              <Button variant="outline" disabled={none} onClick={() => setAsking({ what: "move", wanted: wanted(), open: true })}>
+                <FolderInput aria-hidden="true" />
+                Campaign
+              </Button>
+            ) : null}
+            <Button variant="outline" disabled={none} onClick={turnOff}>
+              <Power aria-hidden="true" />
+              Turn off
+            </Button>
+            <Button variant="destructive" disabled={none} onClick={() => setAsking({ what: "delete", wanted: wanted(), open: true })}>
+              <Trash2 aria-hidden="true" />
+              Delete
+            </Button>
+          </>
+        ) : null}
       </div>
       {zip ? <ZipDialog links={zip.links} open={zip.open} onClose={() => setZip({ ...zip, open: false })} /> : null}
       {asking ? (
@@ -127,6 +145,29 @@ function ChosenBar({
             open={asking.open && asking.what === "delete"}
             onOpenChange={close}
           />
+          <Dialog open={asking.open && asking.what === "move"} onOpenChange={close}>
+            <DialogContent title="Put in a campaign" description={`${countOf(asking.wanted.count)}${asking.wanted.unseen ? ", some of them on other pages of your list" : ""}. All their clicks go with them.`}>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  close();
+                  onMove(asking.wanted, into);
+                }}
+                className="space-y-4"
+              >
+                <Select
+                  label="Campaign"
+                  value={into}
+                  onChange={setInto}
+                  options={[["", "No campaign"], ...campaigns.map(({ id, name }): [string, string] => [id, name])]}
+                  className="h-12 w-full max-w-none"
+                />
+                <Button type="submit" size="lg" className="w-full">
+                  Move links
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
           <Dialog open={asking.open && asking.what === "off"} onOpenChange={close}>
             <DialogContent
               title={`Turn off ${countOf(asking.wanted.count)}?`}
@@ -159,7 +200,17 @@ function ChosenBar({
  * and the address of the page says what is shown. The router drops answers that a
  * newer request has overtaken.
  */
-export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }) {
+export function LinksBrowser({
+  page,
+  view,
+  campaigns,
+  canEdit,
+}: {
+  page: LinksPage;
+  view: ListView;
+  campaigns: CampaignChoice[];
+  canEdit: boolean;
+}) {
   const router = useRouter();
   const [loading, load] = useTransition();
   /** What was asked for last, so buttons react before the links are there. */
@@ -215,6 +266,17 @@ export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }
     const before = marked;
     setMarked(null);
     run({ to, ids: Array.isArray(chosen) ? new Set(chosen) : null }, count === 1 ? "The link is" : "The links are", work, () => setMarked(before));
+  };
+
+  /** Nothing in a row changes at once, so the list only waits for the answer. */
+  const move = ({ chosen, count }: Wanted, campaignId: string) => {
+    const before = marked;
+    setMarked(null);
+    load(async () => {
+      const reply = await answer(moveLinks(chosen, count, campaignId));
+      if (reply.message) toast(reply.message, reply.ok ? "done" : "error");
+      if (!reply.ok) setMarked(before);
+    });
   };
 
   const tags = asked.tag && !page.tags.includes(asked.tag) ? [asked.tag, ...page.tags] : page.tags;
@@ -288,6 +350,14 @@ export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }
             options={[["", "All tags"], ...tags.map((name): [string, string] => [name, name])]}
           />
         ) : null}
+        {campaigns.length > 0 ? (
+          <Select
+            label="Campaign"
+            value={asked.campaign}
+            onChange={(campaign) => go({ campaign })}
+            options={[["", "All campaigns"], ...campaigns.map(({ id, name }): [string, string] => [id, name])]}
+          />
+        ) : null}
         <Select
           label="Order"
           value={asked.sort}
@@ -312,19 +382,22 @@ export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }
         {shown.links.length > 0 ? (
           <LinkRows
             links={shown.links}
+            canEdit={canEdit}
             onToggle={onToggle}
             onDelete={onDelete}
             select={marked ? (link) => ({ chosen: marked.all || marked.links.has(link.id), toggle: () => toggle(link) }) : undefined}
           />
         ) : (
           <div className="rounded-xl border border-dashed border-input px-5 py-12 text-center">
-            <p className="text-lg font-semibold">{view.show === "broken" && !view.q && !view.tag ? "No broken links" : filtered ? "No links match" : "No links here"}</p>
+            <p className="text-lg font-semibold">{view.show === "broken" && !view.q && !view.tag && !view.campaign ? "No broken links" : filtered ? "No links match" : "No links here"}</p>
             {filtered ? (
               <>
                 <p className="mt-1 break-words text-muted-foreground">
                   {view.q
                     ? `Nothing here contains “${view.q}”.`
-                    : view.tag
+                    : view.campaign
+                      ? "This campaign has no such links."
+                      : view.tag
                       ? `No link tagged “${view.tag}”${view.show === "all" ? "" : ` is ${view.show} right now`}.`
                       : view.show === "broken"
                         ? "TapTrail looks at the pages behind your links and lists the ones here that failed on three days."
@@ -358,8 +431,11 @@ export function LinksBrowser({ page, view }: { page: LinksPage; view: ListView }
           view={view}
           links={shown.links}
           found={shown.found}
+          campaigns={campaigns}
+          canEdit={canEdit}
           onMark={setMarked}
           onTurnOff={(wanted) => bulk("off", wanted, () => turnOffLinks(wanted.chosen, wanted.count))}
+          onMove={(wanted, campaignId) => move(wanted, campaignId)}
           onDelete={(wanted, typed) => bulk("gone", wanted, () => deleteLinks(wanted.chosen, wanted.count, typed))}
         />
       ) : null}

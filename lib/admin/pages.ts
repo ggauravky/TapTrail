@@ -2,6 +2,8 @@ import "server-only";
 import { io } from "next/cache";
 import { findPeople, matching } from "@/lib/admin/people";
 import { PAGE } from "@/lib/admin/queries";
+import { pictureIds, type Design } from "@/lib/bio/design";
+import { readDesign } from "@/lib/bio/design-schema";
 import { shapeOf } from "@/lib/bio/names";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -11,6 +13,8 @@ const fields = {
   id: true, name: true, title: true, about: true, publishedAt: true, blockedAt: true, createdAt: true,
   photo: { select: { id: true, erasedAt: true } },
   owner: { select: { id: true, blockedAt: true, deletedAt: true } },
+  design: { select: { draft: true, live: true } },
+  photos: { where: { erasedAt: null }, select: { id: true } },
   names: { select: { name: true }, orderBy: { createdAt: "asc" } },
   items: {
     where: { removedAt: null, link: { deletedAt: null } },
@@ -27,6 +31,10 @@ export type AdminPage = {
   /** Names it had before. */
   earlier: string[];
   photo: string | null;
+  /** Headings, texts and second lines of its cards. */
+  texts: string[];
+  /** Pictures on its cards, also in the draft. */
+  pictures: string[];
   state: "online" | "offline" | "blocked" | "owner-blocked" | "owner-deleted";
   blocked: boolean;
   owner: { id: string; email: string };
@@ -36,19 +44,29 @@ export type AdminPage = {
 
 type Row = Prisma.BioPageGetPayload<{ select: typeof fields }>;
 
-const toPage = (row: Row, email: string | undefined): AdminPage => ({
-  id: row.id,
-  name: row.name,
-  title: row.title,
-  about: row.about,
-  earlier: row.names.map(({ name }) => name).filter((name) => name !== row.name),
-  photo: row.photo && !row.photo.erasedAt ? row.photo.id : null,
-  state: row.owner.deletedAt ? "owner-deleted" : row.owner.blockedAt ? "owner-blocked" : row.blockedAt ? "blocked" : row.publishedAt ? "online" : "offline",
-  blocked: row.blockedAt !== null,
-  owner: { id: row.owner.id, email: email ?? "Deleted account" },
-  created: row.createdAt.toISOString(),
-  items: row.items.map(({ title, hiddenAt, link }) => ({ title, code: link.code, destination: link.destination, hidden: hiddenAt !== null })),
-});
+const words = (design: Design) =>
+  design.cards.flatMap((card) => (card.kind === "heading" ? card.title : card.kind === "text" ? card.text : card.kind === "image" ? card.alt : "note" in card ? card.note : "")).filter(Boolean);
+
+function toPage(row: Row, email: string | undefined): AdminPage {
+  const designs = [row.design?.live, row.design?.draft].flatMap((stored) => readDesign(stored) ?? []);
+  const kept = new Set(row.photos.map(({ id }) => id));
+  const pictures = [...new Set(designs.flatMap(pictureIds))].filter((id) => kept.has(id) && id !== row.photo?.id);
+  return {
+    id: row.id,
+    name: row.name,
+    title: row.title,
+    about: row.about,
+    earlier: row.names.map(({ name }) => name).filter((name) => name !== row.name),
+    photo: row.photo && !row.photo.erasedAt ? row.photo.id : null,
+    texts: [...new Set(designs.flatMap(words))],
+    pictures,
+    state: row.owner.deletedAt ? "owner-deleted" : row.owner.blockedAt ? "owner-blocked" : row.blockedAt ? "blocked" : row.publishedAt ? "online" : "offline",
+    blocked: row.blockedAt !== null,
+    owner: { id: row.owner.id, email: email ?? "Deleted account" },
+    created: row.createdAt.toISOString(),
+    items: row.items.map(({ title, hiddenAt, link }) => ({ title, code: link.code, destination: link.destination, hidden: hiddenAt !== null })),
+  };
+}
 
 async function toPages(rows: Row[]): Promise<AdminPage[]> {
   const people = await findPeople(rows.map((row) => row.owner.id));

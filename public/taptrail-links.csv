@@ -1,0 +1,3 @@
+destination,name,tags,expires_at,click_limit
+https://example.com/spring,,"spring, poster",,
+https://example.com/menu,,menu,2027-12-31 18:00,500

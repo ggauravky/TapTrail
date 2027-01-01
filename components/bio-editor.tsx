@@ -1,369 +1,566 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Eye, EyeOff, GripVertical, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { ArrowLeft, ChartNoAxesColumn, Check, Copy, Ellipsis, Eye, Heading, ImageIcon, Link2, Moon, Palette, Pencil, Plus, QrCode, Redo2, RotateCcw, Share2, Star, Sun, Text, Undo2, UserRound, WifiOff, X } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { AddLinkDialog } from "@/components/bio-add-link";
+import { Canvas, cardName } from "@/components/bio-canvas";
+import { CardForm, TextArea } from "@/components/bio-card-form";
+import { DesignPanel } from "@/components/bio-design-panel";
+import { Guide } from "@/components/bio-guide";
 import { RenameDialog } from "@/components/bio-name";
-import { PhotoField } from "@/components/bio-photo";
+import { factsOf, newId, Preview, type Links } from "@/components/bio-parts";
+import { PictureField } from "@/components/bio-photo";
 import { Field } from "@/components/field";
-import { leadsTo } from "@/components/link-actions";
 import { panel } from "@/components/panel";
+import { Toggle } from "@/components/studio-parts";
 import { toast } from "@/components/toaster";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { useBioDraft } from "@/components/use-bio-draft";
 import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
-import { savePage, type SaveReply } from "@/lib/bio/actions";
-import { ABOUT_MAX, ITEM_TITLE_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
-import { bioPath } from "@/lib/bio/paths";
-import type { Choice, EditorItem, EditorPage } from "@/lib/bio/queries";
-import { BIO_STYLE, bioBody } from "@/lib/bio/view";
+import { publicDesign, takeOffline } from "@/lib/bio/actions";
+import { duplicated, firstTitle } from "@/lib/bio/cards";
+import { CARDS_MAX, kindNames, linkItems, type Card, type CardKind, type Theme } from "@/lib/bio/design";
+import { ABOUT_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
 import { moved } from "@/lib/bio/order";
-import type { LinkState } from "@/lib/links/state";
+import { bioPath } from "@/lib/bio/paths";
+import type { Choice, EditorPage } from "@/lib/bio/queries";
+import { BIO_STYLE, themeCss } from "@/lib/bio/view";
 import { cn } from "cn";
 
-const closedNotes: Partial<Record<LinkState, string>> = {
-  off: "This link is off, so visitors do not see it.",
-  blocked: "TapTrail disabled this link, so visitors do not see it.",
-  expired: "This link has expired, so visitors do not see it.",
-  full: "This link reached its click limit, so visitors do not see it.",
-};
+type Tab = "cards" | "design" | "profile";
+type LinkKind = "link" | "featured" | "social";
+const addable: { kind: CardKind; icon: typeof Link2; text: string }[] = [
+  { kind: "link", icon: Link2, text: "One of yours, or a new address" },
+  { kind: "social", icon: Share2, text: "Instagram, GitHub and others, with their logo" },
+  { kind: "featured", icon: Star, text: "The one that matters most, in your main colour" },
+  { kind: "heading", icon: Heading, text: "A title above a group of cards" },
+  { kind: "text", icon: Text, text: "A few lines of your own" },
+  { kind: "image", icon: ImageIcon, text: "A photo or drawing" },
+];
 
-const hostOf = (link: Choice) => (URL.canParse(link.destination) ? new URL(link.destination).hostname.replace(/^www\./, "") : "");
-/** Nothing that a password or a limit would keep back. */
-const isOpen = (link: Choice) => !link.locked && link.clickLimit === null;
-const firstTitle = (link: Choice) =>
-  (link.image ? link.image.title || "Picture" : (isOpen(link) && hostOf(link)) || link.code).slice(0, ITEM_TITLE_MAX);
-
-type Draft = { title: string; about: string; showCounts: boolean; items: EditorItem[] };
-const print = ({ title, about, showCounts, items }: Draft) =>
-  JSON.stringify([title, about, showCounts, items.map((item) => [item.link.id, item.title, item.hidden])]);
-
-function ItemRow({
-  item,
-  index,
-  last,
-  dragged,
-  invalid,
-  onChange,
-  onMove,
-  onRemove,
-  onDrag,
-}: {
-  item: EditorItem;
-  index: number;
-  last: number;
-  dragged: boolean;
-  invalid: boolean;
-  onChange: (change: Partial<EditorItem>) => void;
-  onMove: (to: number) => void;
-  onRemove: () => void;
-  onDrag: (event: React.PointerEvent) => void;
-}) {
-  const { link, title, hidden, clicks } = item;
-  const name = title || link.code;
-  return (
-    <li className={cn("flex gap-1 bg-card py-3 pr-2 sm:pr-3", dragged && "relative z-1 bg-accent")}>
-      {/* For mouse and finger. With a keyboard or a screen reader, the arrows beside it do the same. */}
-      <span
-        aria-hidden="true"
-        onPointerDown={onDrag}
-        className="grid w-9 shrink-0 cursor-grab touch-none place-items-center text-muted-foreground active:cursor-grabbing sm:w-10"
-      >
-        <GripVertical className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <Input
-          aria-label={`Title for ${link.code}`}
-          aria-invalid={invalid || undefined}
-          value={title}
-          maxLength={ITEM_TITLE_MAX}
-          dir="auto"
-          onChange={(event) => onChange({ title: event.target.value })}
-          className={cn("h-11 bg-background text-base font-semibold md:text-base dark:bg-background", hidden && "opacity-60")}
-        />
-        <p className="mt-1.5 truncate text-sm text-muted-foreground">
-          <span className="font-semibold">{link.code}</span> leads to {leadsTo(link)}
-        </p>
-        {closedNotes[link.state] ? <p className="text-sm text-destructive">{closedNotes[link.state]}</p> : null}
-        {link.locked ? <p className="text-sm text-muted-foreground">Visitors need its password.</p> : null}
-        <div className="mt-1 -ml-2 flex flex-wrap items-center">
-          {/* Not `disabled`, which would take the focus away at the first and last place. */}
-          <Button variant="ghost" size="icon" aria-label={`Move ${name} up`} title="Move up" aria-disabled={index === 0} onClick={() => index > 0 && onMove(index - 1)} className="aria-disabled:opacity-40">
-            <ArrowUp aria-hidden="true" />
-          </Button>
-          <Button variant="ghost" size="icon" aria-label={`Move ${name} down`} title="Move down" aria-disabled={index === last} onClick={() => index < last && onMove(index + 1)} className="aria-disabled:opacity-40">
-            <ArrowDown aria-hidden="true" />
-          </Button>
-          <Button variant="ghost" className="px-3" aria-label={`${hidden ? "Show" : "Hide"} ${name}`} onClick={() => onChange({ hidden: !hidden })}>
-            {hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-            {hidden ? "Show" : "Hide"}
-          </Button>
-          <Button variant="ghost" className="px-3" aria-label={`Remove ${name} from the page`} onClick={onRemove}>
-            <X aria-hidden="true" />
-            Remove
-          </Button>
-          <span className="ml-auto pl-2 text-sm text-muted-foreground tabular-nums">
-            {clicks.toLocaleString("en")} {clicks === 1 ? "click" : "clicks"} from here
-          </span>
-        </div>
-      </div>
-    </li>
+const wide = "(min-width: 64rem)";
+const useWide = () =>
+  useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(wide);
+      query.addEventListener("change", changed);
+      return () => query.removeEventListener("change", changed);
+    },
+    () => window.matchMedia(wide).matches,
+    () => true,
   );
-}
+
+/** True while someone types, when Ctrl+Z belongs to the field. */
+const inField = (target: EventTarget | null) => target instanceof HTMLElement && target.matches("input:not([type=radio],[type=checkbox]), textarea, select");
 
 export function BioEditor({ page, host, url, images }: { page: EditorPage; host: string; url: string; images: boolean }) {
-  const [draft, setDraft] = useState<Draft>({ title: page.title, about: page.about, showCounts: page.showCounts, items: page.items });
-  const [saved, setSaved] = useState(() => print(draft));
-  const [version, setVersion] = useState(page.version);
-  const [published, setPublished] = useState(page.published);
-  const [photo, setPhoto] = useState(page.photo);
-  const [open, setOpen] = useState<"add" | "rename" | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const router = useRouter();
+  const draft = useBioDraft(page);
+  const { design, change, pause, undo, redo, saving } = draft;
+  const isWide = useWide();
+  const [links, setLinks] = useState<Links>(page.links);
+  const [tab, setTab] = useState<Tab>("cards");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ card: string | null; message: string } | null>(null);
+  const [sheet, setSheet] = useState<"add" | "card" | "design" | "profile" | null>(null);
+  const [adding, setAdding] = useState<LinkKind | null>(null);
+  const [asking, setAsking] = useState<"rename" | "qr" | "offline" | null>(null);
+  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [night, setNight] = useState<boolean | null>(null);
+  const [trying, setTrying] = useState<Theme | null>(null);
+  const [online, setOnline] = useState(page.published);
+  const [busy, setBusy] = useState(false);
+  const [guided, setGuided] = useState(page.fresh);
   const [said, setSaid] = useState("");
-  const [dragged, setDragged] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const list = useRef<HTMLUListElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const address = `${host}${bioPath(page.name)}`;
   const [copied, copy] = useCopy(url, "Address");
 
-  const change = (part: Partial<Draft>) => setDraft((now) => ({ ...now, ...part }));
-  const changeItems = (run: (items: EditorItem[]) => EditorItem[]) => setDraft((now) => ({ ...now, items: run(now.items) }));
-  const dirty = print(draft) !== saved;
-  const { title, about, showCounts, items } = draft;
+  const card = design.cards.find(({ id }) => id === chosen) ?? null;
+  const place = card ? design.cards.indexOf(card) : -1;
+  const shown = trying ? { ...design, theme: trying } : design;
 
-  // Closing the tab asks first while something is not saved.
-  useEffect(() => {
-    if (!dirty) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  const choose = (id: string | null) => {
+    setChosen(id);
+    setTab("cards");
+    setSheet(id && !isWide ? "card" : null);
+  };
+  const setCards = (to: (cards: Card[]) => Card[], group?: string) => change((now) => ({ ...now, cards: to(now.cards) }), group);
+  const edit = (next: Card, group?: string) => {
+    setProblem(null);
+    setCards((cards) => cards.map((one) => (one.id === next.id ? next : one)), group);
+  };
+  const move = (from: number, to: number) => {
+    if (!(to in design.cards)) return;
+    setCards((cards) => moved(cards, from, to));
+    setSaid(`${cardName(design.cards[from])} is now at place ${to + 1} of ${design.cards.length}.`);
+  };
+  const hasRoom = () => {
+    if (design.cards.length < CARDS_MAX) return true;
+    toast(`A page holds up to ${CARDS_MAX} cards.`, "error");
+    return false;
+  };
+  const insert = (next: Card) => setCards((cards) => [...cards, next]);
+  const show = (id: string) => requestAnimationFrame(() => root.current?.querySelector(`[data-card="${id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
 
-  const save = (online: boolean) =>
-    start(async () => {
-      setProblem(null);
-      if (items.some((item) => !item.title.trim())) {
-        setProblem("Give every link a title.");
-        requestAnimationFrame(() => list.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus());
-        return;
-      }
-      const sent = print(draft);
-      const reply: SaveReply = await answer(
-        savePage({ version, title, about, showCounts, published: online, items: items.map((item) => ({ id: item.link.id, title: item.title, hidden: item.hidden })) }),
-      );
-      if (!reply.ok || !reply.version) return setProblem(reply.message);
-      setSaved(sent);
-      setVersion(reply.version);
-      setPublished(online);
-      const slow = reply.message === "Saved." ? null : reply.message;
-      toast(slow ?? (online === published ? "Page saved." : online ? "Your page is online." : "Your page is offline."));
-    });
-
-  const move = (id: string, to: number) => {
-    changeItems((now) => moved(now, now.findIndex((item) => item.link.id === id), to));
-    const item = items.find((one) => one.link.id === id);
-    setSaid(`${item?.title || item?.link.code} is now at place ${to + 1} of ${items.length}.`);
+  const add = (kind: CardKind) => {
+    if (!hasRoom()) return;
+    if (kind === "link" || kind === "featured" || kind === "social") {
+      setSheet(null);
+      return setAdding(kind);
+    }
+    const base = { id: newId(), hidden: false };
+    const next: Card =
+      kind === "heading" ? { ...base, kind, size: "wide", title: "" } : kind === "text" ? { ...base, kind, size: "wide", text: "" } : { ...base, kind, size: "wide", image: null, alt: "", linkId: null };
+    insert(next);
+    choose(next.id);
+    show(next.id);
+  };
+  const addLink = (link: Choice, kind: LinkKind) => {
+    if (!hasRoom()) return;
+    if (linkItems(design).length >= ITEMS_MAX && !linkItems(design).some(({ linkId }) => linkId === link.id)) return toast(`A page holds up to ${ITEMS_MAX} different links.`, "error");
+    const known = { ...link, clicks: links[link.id]?.clicks ?? 0 };
+    setLinks((now) => ({ ...now, [link.id]: known }));
+    const base = { id: newId(), hidden: false, linkId: link.id, title: firstTitle({ ...factsOf(known, false), title: link.image?.title }), icon: null, image: null };
+    insert(kind === "social" ? { ...base, kind, size: "small" } : { ...base, kind, size: "wide", note: "" });
+    toast(`${kindNames[kind]} added`);
+  };
+  const remove = (id: string) => {
+    const at = design.cards.findIndex((one) => one.id === id);
+    setCards((cards) => cards.filter((one) => one.id !== id));
+    setSaid(`${cardName(design.cards[at])} removed. Undo brings it back.`);
+    choose(null);
+  };
+  const twin = (id: string) => {
+    if (!hasRoom()) return;
+    const fresh = newId();
+    change((now) => duplicated(now, id, fresh));
+    choose(fresh);
   };
 
-  const drag = (event: React.PointerEvent, id: string) => {
-    if (event.button !== 0) return;
+  const publish = async () => {
+    setBusy(true);
+    setProblem(null);
+    const reply = await draft.publish();
+    setBusy(false);
+    if (reply.ok) {
+      setOnline(true);
+      router.refresh();
+      toast(reply.message ?? (online ? "Published. Visitors see it now." : "Your page is online."));
+      return true;
+    }
+    if (reply.card) {
+      choose(reply.card);
+      show(reply.card);
+    }
+    if (reply.message) setProblem({ card: reply.card ?? null, message: reply.message });
+    return false;
+  };
+  const stop = async () => {
+    setBusy(true);
+    const reply = await answer(takeOffline());
+    setBusy(false);
+    setAsking(null);
+    if (reply.ok) {
+      setOnline(false);
+      router.refresh();
+    }
+    toast(reply.message ?? "Your page is offline.", reply.ok ? "done" : "error");
+  };
+  const goBack = async () => {
+    const reply = await answer(publicDesign());
+    if (!("design" in reply) || !reply.design) return toast(reply.message ?? "That did not work. Try again.", "error");
+    const { design: live } = reply;
+    setLinks((now) => ({ ...now, ...reply.links }));
+    change(() => live);
+    toast("Your draft is the public version again. Undo takes this back.");
+  };
+
+  const keys = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || inField(event.target)) return;
+    const key = event.key.toLowerCase();
+    const run = key === "y" || (key === "z" && event.shiftKey) ? redo : key === "z" ? undo : null;
+    if (!run) return;
     event.preventDefault();
-    setDragged(id);
-    const follow = ({ clientY }: PointerEvent) => {
-      const middles = [...(list.current?.children ?? [])].map((row) => {
-        const { top, height } = row.getBoundingClientRect();
-        return top + height / 2;
-      });
-      changeItems((now) => {
-        const from = now.findIndex((item) => item.link.id === id);
-        let to = from;
-        while (to < now.length - 1 && clientY > middles[to + 1]) to++;
-        while (to > 0 && clientY < middles[to - 1]) to--;
-        return to === from ? now : moved(now, from, to);
-      });
-    };
-    const stop = () => {
-      setDragged(null);
-      window.removeEventListener("pointermove", follow);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-    };
-    window.addEventListener("pointermove", follow);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-  };
+    run();
+  });
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => keys(event);
+    window.addEventListener("keydown", listen);
+    return () => window.removeEventListener("keydown", listen);
+  }, []);
 
-  const add = (link: Choice) => {
-    if (items.length >= ITEMS_MAX) return toast(`A page holds up to ${ITEMS_MAX} links.`, "error");
-    changeItems((now) => (now.some((item) => item.link.id === link.id) ? now : [...now, { link, title: firstTitle(link), hidden: false, clicks: 0 }]));
-  };
+  // The editor fills a phone, so the page below must not scroll along.
+  useEffect(() => {
+    if (isWide || page.blocked || guided) return;
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    return () => void (document.body.style.overflow = overflow);
+  }, [isWide, page.blocked, guided]);
 
-  const preview = bioBody({
-    name: page.name,
-    title: title.trim() || null,
-    about: about.trim() || null,
-    photo: photo && `/api/bio/photo/${photo}`,
-    items: items
-      .filter((item) => !item.hidden && item.link.state === "on")
-      .map(({ link, title: text, clicks }) => ({
-        code: link.code,
-        title: text,
-        host: isOpen(link) && !link.image ? hostOf(link) : null,
-        locked: link.locked,
-        image: link.image !== null,
-        clicks: showCounts ? clicks : null,
-      })),
-  }, true);
-
-  const look = (
-    <section aria-labelledby="preview" className="lg:sticky lg:top-24 lg:self-start">
-      <h2 id="preview" className="mb-3 text-xl font-semibold">Preview</h2>
-      <style>{BIO_STYLE}</style>
-      <div
-        inert
-        className="bio max-h-[calc(100dvh-11rem)] overflow-y-auto rounded-3xl border shadow-card"
-        // The same lines as the real page. bioBody() escapes every text in it.
-        dangerouslySetInnerHTML={{ __html: preview }}
-      />
-    </section>
+  const styles = (
+    <style>{`${themeCss(night === null || shown.theme.mode !== "auto" ? shown.theme : { ...shown.theme, mode: night ? "dark" : "light" }, ".bio.mine")}\n${BIO_STYLE}`}</style>
   );
 
   if (page.blocked) {
     return (
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        {styles}
         <div role="alert" className={cn(panel, "h-fit p-5 sm:p-6")}>
           <h2 className="text-xl font-semibold">TapTrail disabled this page</h2>
           <p className="mt-2 text-pretty text-muted-foreground">
             Nobody can open {address}, and you cannot change it. Your short links are not affected by this.
           </p>
         </div>
-        {look}
+        <Preview name={page.name} design={design} links={links} className="mine max-h-[70dvh] overflow-y-auto rounded-3xl border shadow-card" />
+      </div>
+    );
+  }
+  if (guided) {
+    return (
+      <>
+        {styles}
+        <Guide
+          name={page.name}
+          host={host}
+          design={design}
+          links={links}
+          taken={new Set(linkItems(design).map(({ linkId }) => linkId))}
+          onTheme={(theme) => change((now) => ({ ...now, theme }))}
+          onAdd={(link) => addLink(link, "link")}
+          onRemove={(id) => setCards((cards) => cards.filter((one) => one.id !== id))}
+          busy={busy}
+          problem={problem?.message ?? null}
+          onPublish={async () => {
+            if (await publish()) setGuided(false);
+          }}
+          onLeave={() => setGuided(false)}
+        />
+      </>
+    );
+  }
+
+  const changed = !draft.isLive;
+  const state =
+    saving === "saved" ? (online ? (changed ? "Draft saved, not public yet" : "Published") : "Draft saved, page offline")
+    : saving === "failed" ? (draft.newer ? "Changed in another place" : "Not saved yet")
+    : "Saving…";
+  const cardForm = card ? (
+    <CardForm
+      key={card.id}
+      card={card}
+      links={links}
+      place={place}
+      count={design.cards.length}
+      images={images}
+      problem={problem?.card === card.id ? problem.message : null}
+      onChange={edit}
+      onPause={pause}
+      onMove={(by) => move(place, place + by)}
+      onDuplicate={() => twin(card.id)}
+      onRemove={() => remove(card.id)}
+    />
+  ) : null;
+  const addList = (
+    <ul className="grid gap-1.5">
+      {addable.map(({ kind, icon: Icon, text }) => (
+        <li key={kind}>
+          <button
+            type="button"
+            onClick={() => add(kind)}
+            className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border bg-background px-3 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+          >
+            <Icon aria-hidden="true" className="size-5 shrink-0 text-trail" />
+            <span className="min-w-0">
+              <span className="block font-semibold">{kindNames[kind]}</span>
+              <span className="block text-sm text-pretty text-muted-foreground">{text}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  const tryTheme = (theme: Theme) => {
+    setTrying(theme);
+    setSheet(null);
+    if (!isWide) setView("preview");
+  };
+  const designPanel = <DesignPanel theme={design.theme} change={change} onTry={tryTheme} />;
+  const profile = (
+    <div className="space-y-5">
+      {images ? <PictureField label="Photo" use="photo" picture={design.photo} onChange={(photo) => change((now) => ({ ...now, photo }))} /> : null}
+      <Field
+        name="page-title"
+        label="Your name (optional)"
+        autoComplete="off"
+        dir="auto"
+        maxLength={PAGE_TITLE_MAX}
+        value={design.title}
+        onBlur={pause}
+        onChange={(event) => change((now) => ({ ...now, title: event.target.value }), "title")}
+        hint={`Without one, the page shows @${page.name}.`}
+      />
+      <TextArea label="About you (optional)" value={design.about} max={ABOUT_MAX} onBlur={pause} onChange={(about) => change((now) => ({ ...now, about }), "about")} />
+      <div className="border-t pt-4">
+        <Toggle label="Show click counts to visitors" checked={design.showCounts} onChange={(showCounts) => change((now) => ({ ...now, showCounts }))} />
+        <p className="text-sm text-pretty text-muted-foreground">
+          They then see how often each link was opened from this page, up to ten minutes old. Countries, devices and clicks from other places always stay private.
+        </p>
+      </div>
+      <div className="border-t pt-4">
+        <p className="font-semibold">Address</p>
+        <p className="mt-1 mb-2 break-all text-muted-foreground">{address}</p>
+        <Button variant="outline" onClick={() => setAsking("rename")}><Pencil aria-hidden="true" /> Change name</Button>
+      </div>
+    </div>
+  );
+
+  const history = (
+    <div className="flex">
+      <Button variant="ghost" size="icon" aria-label="Undo" title="Undo" aria-disabled={!undo} onClick={() => undo?.()} className="aria-disabled:opacity-40"><Undo2 aria-hidden="true" /></Button>
+      <Button variant="ghost" size="icon" aria-label="Redo" title="Redo" aria-disabled={!redo} onClick={() => redo?.()} className="aria-disabled:opacity-40"><Redo2 aria-hidden="true" /></Button>
+    </div>
+  );
+  const more = (
+    <Menu>
+      <MenuTrigger render={<Button variant="outline" size="icon" aria-label="More for this page" />}><Ellipsis aria-hidden="true" /></MenuTrigger>
+      <MenuContent>
+        {online ? <MenuItem render={<a href={`${bioPath(page.name)}?view=public`} target="_blank" rel="noreferrer" />}><Eye aria-hidden="true" /> View as public</MenuItem> : null}
+        <MenuItem onClick={copy}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />} Copy address</MenuItem>
+        <MenuItem onClick={() => setAsking("qr")}><QrCode aria-hidden="true" /> QR code</MenuItem>
+        <MenuItem render={<Link href="/dashboard/bio/stats" />}><ChartNoAxesColumn aria-hidden="true" /> Clicks</MenuItem>
+        {online && changed ? <MenuItem onClick={() => void goBack()}><RotateCcw aria-hidden="true" /> Back to the public version</MenuItem> : null}
+        <MenuItem onClick={() => setAsking("rename")}><Pencil aria-hidden="true" /> Change name</MenuItem>
+        {online ? <MenuItem onClick={() => setAsking("offline")}><X aria-hidden="true" /> Take offline</MenuItem> : null}
+      </MenuContent>
+    </Menu>
+  );
+  const publishButton = (
+    <Button disabled={busy || (online && !changed)} onClick={() => void publish()}>
+      {busy ? "Publishing…" : online && !changed ? "Published" : "Publish"}
+    </Button>
+  );
+  const notices = (
+    <>
+      {draft.newer ? (
+        <div role="alert" className="rounded-xl border border-destructive/50 bg-card p-4">
+          <p className="font-semibold text-pretty">This page was changed in another tab or on another device.</p>
+          <p className="mt-1 text-pretty text-muted-foreground">Nothing was overwritten. Which version do you want to go on with?</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                setLinks((now) => ({ ...now, ...draft.newer?.links }));
+                draft.settle("theirs");
+              }}
+            >
+              Use the newer one
+            </Button>
+            <Button variant="outline" onClick={() => draft.settle("mine")}>Keep mine</Button>
+          </div>
+        </div>
+      ) : draft.problem && saving === "failed" ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/50 bg-card p-4">
+          <WifiOff aria-hidden="true" className="size-5 shrink-0 text-destructive" />
+          <p className="min-w-0 flex-1 basis-60 text-pretty">{draft.problem} Your changes are still here, and TapTrail keeps trying. Leave this tab open.</p>
+          <Button variant="outline" onClick={draft.save}>Try now</Button>
+        </div>
+      ) : null}
+      {problem && !problem.card ? <p role="alert" className="rounded-xl border border-destructive/50 bg-card p-4 font-medium text-destructive">{problem.message}</p> : null}
+      {trying ? (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3 pl-4 shadow-float">
+          <p className="min-w-0 flex-1 basis-40 font-medium">You are trying a look. Nothing is changed yet.</p>
+          <Button
+            onClick={() => {
+              change((now) => ({ ...now, theme: trying }));
+              setTrying(null);
+              setView("edit");
+              toast("New look. Undo brings the old one back.");
+            }}
+          >
+            Use it
+          </Button>
+          <Button variant="outline" onClick={() => setTrying(null)}>Cancel</Button>
+        </div>
+      ) : null}
+    </>
+  );
+  const canvas = (
+    <Canvas
+      name={page.name}
+      design={shown}
+      links={links}
+      chosen={chosen}
+      problem={problem?.card ?? null}
+      onChoose={(id) => choose(id === chosen && isWide ? null : id)}
+      onProfile={() => (isWide ? setTab("profile") : setSheet("profile"))}
+      onMove={move}
+      onSize={(id, size) => setCards((cards) => (cards.some((one) => one.id === id && one.size !== size) ? cards.map((one) => (one.id === id ? { ...one, size } : one)) : cards), `${id} size`)}
+      onPause={pause}
+      className={cn("mine", isWide ? "min-h-[calc(100dvh-12rem)] rounded-2xl border" : "min-h-full pb-24")}
+    >
+      <button
+        type="button"
+        onClick={() => (isWide ? (choose(null), setSaid("Choose a kind of card on the left.")) : setSheet("add"))}
+        className="mt-(--gap) flex min-h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-(--radius) border-2 border-dashed border-(--soft) font-semibold text-(--fg) outline-none hover:bg-(--tint) focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--fg)"
+      >
+        <Plus aria-hidden="true" className="size-5" />
+        {design.cards.length === 0 ? "Add your first card" : "Add a card"}
+      </button>
+    </Canvas>
+  );
+  const lamp = shown.theme.mode === "auto" ? (
+    <Button variant="ghost" size="icon" aria-label={night ? "Show in light mode" : "Show in dark mode"} title={night ? "Show in light mode" : "Show in dark mode"} onClick={() => setNight(!(night ?? document.documentElement.classList.contains("dark")))}>
+      {night ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+    </Button>
+  ) : null;
+  const dialogs = (
+    <>
+      <AddLinkDialog
+        title={adding === "social" ? "Add a profile" : adding === "featured" ? "Add a featured link" : "Add a link"}
+        text={adding === "social" ? "Paste the address of your profile under “New address”. Its logo comes along." : undefined}
+        host={host}
+        start={adding === "social" ? "new" : "mine"}
+        taken={new Set(linkItems(design).map(({ linkId }) => linkId))}
+        onAdd={(link) => addLink(link, adding ?? "link")}
+        open={adding !== null}
+        onOpenChange={(next) => !next && setAdding(null)}
+      />
+      <RenameDialog host={host} name={page.name} open={asking === "rename"} onOpenChange={(next) => setAsking(next ? "rename" : null)} />
+      <Dialog open={asking === "qr"} onOpenChange={(next) => setAsking(next ? "qr" : null)}>
+        <DialogContent title="QR code of your page" description={address}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small drawing of our own */}
+          <img src="/api/bio/qr?type=svg" alt={`QR code for ${address}`} width={240} height={240} className="mx-auto rounded-xl border bg-white" />
+          {online ? null : <p className="mt-3 text-center text-pretty text-muted-foreground">The code opens your page once it is published.</p>}
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <a href="/api/bio/qr?type=png&download" download className={buttonVariants({ variant: "default" })}>PNG</a>
+            <a href="/api/bio/qr?type=svg&download" download className={buttonVariants({ variant: "outline" })}>SVG, for print</a>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={asking === "offline"} onOpenChange={(next) => setAsking(next ? "offline" : null)}>
+        <DialogContent title="Take your page offline?">
+          <p className="text-pretty text-muted-foreground">Nobody can open it until you publish it again. Your cards, links and counts stay.</p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={() => setAsking(null)}>Cancel</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => void stop()}>Take offline</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <p role="status" className="sr-only">{said}</p>
+    </>
+  );
+
+  if (!isWide) {
+    return (
+      <div ref={root} className="fixed inset-0 z-40 flex flex-col bg-background">
+        {styles}
+        <header className="flex items-center gap-1 border-b px-2 pt-[env(safe-area-inset-top)]">
+          <Link href="/dashboard" aria-label="Back to the dashboard" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "my-2 shrink-0")}><ArrowLeft aria-hidden="true" /></Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate leading-tight font-semibold">Bio page</h1>
+            <p role="status" className={cn("truncate text-sm leading-tight text-muted-foreground", saving === "failed" && "text-destructive")}>{state}</p>
+          </div>
+          {more}
+          <span className="ml-1">{publishButton}</span>
+        </header>
+        <div className="flex items-center justify-between gap-2 border-b px-2 py-1.5">
+          <fieldset className="grid w-48 grid-cols-2 gap-1 rounded-full bg-muted p-1">
+            <legend className="sr-only">Edit or preview</legend>
+            {(["edit", "preview"] as const).map((one) => (
+              <label key={one} className="flex min-h-10 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent">
+                <input type="radio" name="view" checked={view === one} onChange={() => setView(one)} className="sr-only" />
+                {one === "edit" ? "Edit" : "Preview"}
+              </label>
+            ))}
+          </fieldset>
+          <div className="flex">{view === "preview" ? lamp : history}</div>
+        </div>
+        <div className="empty:hidden space-y-2 px-2 pt-2 not-empty:pb-2">{notices}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {view === "edit" ? canvas : <Preview name={page.name} design={shown} links={links} className="mine min-h-full" />}
+        </div>
+        {view === "edit" ? (
+          <nav aria-label="Edit your page" className="grid grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)]">
+            {([["add", "Add", Plus], ["design", "Design", Palette], ["profile", "Profile", UserRound]] as const).map(([id, label, Icon]) => (
+              <button key={id} type="button" onClick={() => setSheet(id)} className="flex min-h-14 cursor-pointer flex-col items-center justify-center text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-inset active:bg-accent">
+                <Icon aria-hidden="true" className="size-5" />
+                {label}
+              </button>
+            ))}
+          </nav>
+        ) : null}
+        <Dialog open={sheet !== null && (sheet !== "card" || card !== null)} onOpenChange={(next) => !next && (setSheet(null), setChosen(null), pause())}>
+          <DialogContent title={sheet === "add" ? "Add a card" : sheet === "design" ? "Design" : sheet === "profile" ? "Profile" : card ? kindNames[card.kind] : ""} className="max-h-[80dvh]">
+            {sheet === "add" ? addList : sheet === "design" ? designPanel : sheet === "profile" ? profile : cardForm}
+          </DialogContent>
+        </Dialog>
+        {dialogs}
       </div>
     );
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="min-w-0 space-y-6">
-        <section aria-labelledby="address" className={cn(panel, "p-4 sm:p-6")}>
-          <h2 id="address" className="text-xl font-semibold break-all">{address}</h2>
-          <p className="mt-1 text-muted-foreground">
-            {published ? "Online. Anyone with the address can open it." : "Offline. Only you can see it here."}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant={published ? "outline" : "default"} disabled={pending} onClick={() => save(!published)}>
-              {published ? "Take offline" : dirty ? "Save and publish" : "Publish"}
-            </Button>
-            <Button variant="outline" onClick={copy}>
-              {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-              {copied ? "Copied" : "Copy address"}
-            </Button>
-            {published ? (
-              <a href={bioPath(page.name)} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
-                <ExternalLink aria-hidden="true" />
-                Open page
-              </a>
-            ) : null}
-            <Button variant="ghost" onClick={() => setOpen("rename")}>Change name</Button>
-          </div>
-        </section>
-
-        <section aria-labelledby="about-you" className={cn(panel, "space-y-5 p-4 sm:p-6")}>
-          <h2 id="about-you" className="text-xl font-semibold">About you</h2>
-          {images ? <PhotoField photo={photo} onChange={setPhoto} /> : null}
-          <Field
-            name="title"
-            label="Your name (optional)"
-            autoComplete="off"
-            dir="auto"
-            maxLength={PAGE_TITLE_MAX}
-            value={title}
-            onChange={(event) => change({ title: event.target.value })}
-            hint={`Without one, the page shows @${page.name}.`}
-          />
-          <div className="space-y-2">
-            <Label htmlFor="bio-about" className="text-base font-semibold">About you (optional)</Label>
-            <textarea
-              id="bio-about"
-              rows={3}
-              dir="auto"
-              maxLength={ABOUT_MAX}
-              value={about}
-              onChange={(event) => change({ about: event.target.value })}
-              aria-describedby="bio-about-hint"
-              className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/60"
-            />
-            <p id="bio-about-hint" className="text-sm text-muted-foreground tabular-nums">{about.length} of {ABOUT_MAX} characters</p>
-          </div>
-        </section>
-
-        <section aria-labelledby="links" className={panel}>
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:px-6 sm:pt-6">
-            <div>
-              <h2 id="links" className="text-xl font-semibold">Links</h2>
-              <p className="text-sm text-muted-foreground tabular-nums">{items.length} of {ITEMS_MAX}</p>
-            </div>
-            <Button variant="outline" onClick={() => setOpen("add")} disabled={items.length >= ITEMS_MAX}>
-              <Plus aria-hidden="true" />
-              Add a link
-            </Button>
-          </div>
-          {items.length === 0 ? (
-            <p className="border-t px-4 py-10 text-center text-pretty text-muted-foreground sm:px-6">No links yet. Add one of yours, or a new address.</p>
-          ) : (
-            <ul ref={list} className="divide-y overflow-hidden rounded-b-xl border-t">
-              {items.map((item, index) => (
-                <ItemRow
-                  key={item.link.id}
-                  item={item}
-                  index={index}
-                  last={items.length - 1}
-                  dragged={dragged === item.link.id}
-                  invalid={problem !== null && !item.title.trim()}
-                  onChange={(part) => changeItems((now) => now.map((one) => (one.link.id === item.link.id ? { ...one, ...part } : one)))}
-                  onMove={(to) => move(item.link.id, to)}
-                  onRemove={() => {
-                    changeItems((now) => now.filter((one) => one.link.id !== item.link.id));
-                    setSaid(`${item.title || item.link.code} removed.`);
-                  }}
-                  onDrag={(event) => drag(event, item.link.id)}
-                />
-              ))}
-            </ul>
-          )}
-          <p role="status" className="sr-only">{said}</p>
-        </section>
-
-        <section aria-labelledby="counts" className={cn(panel, "p-4 sm:p-6")}>
-          <h2 id="counts" className="text-xl font-semibold">Click counts</h2>
-          <label className="mt-2 flex min-h-11 w-fit cursor-pointer items-center gap-3 font-semibold">
-            <input
-              type="checkbox"
-              checked={showCounts}
-              onChange={(event) => change({ showCounts: event.target.checked })}
-              className="size-5 shrink-0 accent-trail outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
-            />
-            Show them to visitors
-          </label>
-          <p className="text-sm text-pretty text-muted-foreground">
-            Visitors then see how often each link was opened from this page, up to ten minutes old. Clicks from other places stay private.
-          </p>
-        </section>
-
-        <div className={cn("sticky bottom-3 z-10 rounded-2xl border bg-popover p-3 pl-4 shadow-float", !dirty && !problem && "hidden")}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role={problem ? "alert" : undefined} className={cn("min-w-0 flex-1 basis-48 font-medium text-pretty", problem && "text-destructive")}>
-              {problem ?? "You have changes that are not saved."}
-            </p>
-            <Button disabled={pending || !dirty} onClick={() => save(published)}>{pending ? "Saving…" : "Save changes"}</Button>
-          </div>
+    <div ref={root}>
+      {styles}
+      <div className="sticky top-16 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-2 bg-background px-2 py-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-semibold tracking-tight">{address}</h1>
+          <p role="status" className={cn("text-muted-foreground", saving === "failed" && "font-semibold text-destructive")}>{state}</p>
         </div>
+        {history}
+        {online ? (
+          <a href={bioPath(page.name)} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}><Eye aria-hidden="true" /> Open page</a>
+        ) : null}
+        {more}
+        {publishButton}
       </div>
-      {look}
-      <AddLinkDialog host={host} taken={new Set(items.map((item) => item.link.id))} onAdd={add} open={open === "add"} onOpenChange={(next) => setOpen(next ? "add" : null)} />
-      <RenameDialog host={host} name={page.name} open={open === "rename"} onOpenChange={(next) => setOpen(next ? "rename" : null)} />
+      <div className="mb-4 space-y-2 empty:hidden">{notices}</div>
+      <div className="grid grid-cols-[18.5rem_minmax(0,1fr)] items-start gap-6 xl:grid-cols-[21rem_minmax(0,1fr)_22rem]">
+        <section aria-label="Settings" className={cn(panel, "sticky top-36 flex max-h-[calc(100dvh-10rem)] flex-col")}>
+          <fieldset className="m-3 mb-0 grid shrink-0 grid-cols-3 gap-1 rounded-full bg-muted p-1">
+            <legend className="sr-only">What to change</legend>
+            {(["cards", "design", "profile"] as const).map((one) => (
+              <label key={one} className="flex min-h-9 cursor-pointer items-center justify-center rounded-full font-semibold text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:ring-3 has-focus-visible:ring-ring/60 dark:has-checked:bg-accent">
+                <input type="radio" name="tab" checked={tab === one} onChange={() => setTab(one)} className="sr-only" />
+                {one === "cards" ? "Cards" : one === "design" ? "Design" : "Profile"}
+              </label>
+            ))}
+          </fieldset>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+            {tab === "design" ? designPanel : tab === "profile" ? profile : card ? (
+              <>
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold">{kindNames[card.kind]}</h2>
+                  <Button variant="ghost" onClick={() => choose(null)} className="px-3">Done</Button>
+                </div>
+                {cardForm}
+              </>
+            ) : (
+              <>
+                <h2 className="text-lg font-semibold">Add a card</h2>
+                <p className="mt-1 mb-3 text-sm text-pretty text-muted-foreground">Press a card to edit it. Drag it to move it, and pull its corner to resize it.</p>
+                {addList}
+              </>
+            )}
+          </div>
+        </section>
+        <section aria-label="Your page, to edit">{canvas}</section>
+        <section aria-label="Preview on a phone" className="sticky top-36 max-xl:hidden">
+          <div className="mb-2 flex h-10 items-center justify-between">
+            <h2 className="font-semibold">On a phone</h2>
+            {lamp}
+          </div>
+          <div className="overflow-hidden rounded-[2.25rem] border-8 border-foreground/85 shadow-float">
+            <Preview name={page.name} design={shown} links={links} className="mine h-[min(42rem,calc(100dvh-14rem))] overflow-y-auto" />
+          </div>
+        </section>
+      </div>
+      {dialogs}
     </div>
   );
 }

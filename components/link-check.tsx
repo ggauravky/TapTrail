@@ -26,7 +26,7 @@ function words(check: LinkCheckView, on: boolean): [title: string, text: string]
 }
 
 /** What the broken link check found for one link, with "Check now" and a switch. */
-export function LinkCheck({ id, check, on }: { id: string; check: LinkCheckView; on: boolean }) {
+export function LinkCheck({ id, check, on, canEdit }: { id: string; check: LinkCheckView; on: boolean; canEdit: boolean }) {
   const [paused, setPaused] = useOptimistic(check.paused);
   const [checking, look] = useTransition();
   const [, start] = useTransition();
@@ -61,7 +61,7 @@ export function LinkCheck({ id, check, on }: { id: string; check: LinkCheckView;
           </p>
         ) : null}
       </div>
-      <div className="mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0">
+      <div hidden={!canEdit} className="mt-4 flex shrink-0 flex-wrap gap-2 sm:mt-0">
         {paused ? null : (
           <Button variant="outline" disabled={checking} onClick={run}>
             <RefreshCw aria-hidden="true" className={cn(checking && "motion-safe:animate-spin")} />

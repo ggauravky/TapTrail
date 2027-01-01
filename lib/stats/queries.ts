@@ -10,13 +10,13 @@ export type Share = { label: string; clicks: number; href?: string };
 const TOP = 6;
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
-const countryName = (code: string | null) => (code ? (countryNames.of(code) ?? code) : "Unknown");
+export const countryName = (code: string | null) => (code ? (countryNames.of(code) ?? code) : "Unknown");
 /** Clicks from before browsers were saved have none. That is not the same as an unusual one. */
 const recorded = (name: string | null) => name ?? "Not recorded";
-const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
+export const deviceNames = { DESKTOP: "Desktop", MOBILE: "Phone", TABLET: "Tablet", OTHER: "Other" };
 
-/** Whose clicks to read: one link, or every link of one owner. */
-type Scope = { linkId: string } | { link: { ownerId: string; deletedAt: null } };
+/** Whose clicks to read: one link, every link of one owner, or those in one campaign. */
+type Scope = { linkId: string } | { link: { ownerId: string; deletedAt: null; campaignId?: string } };
 
 /** The totals of each day, in one small query. */
 export async function readDays(scope: Scope, range: Range) {
@@ -58,7 +58,20 @@ export async function readDays(scope: Scope, range: Range) {
   };
 }
 
-async function readStats(scope: Scope, range: Range) {
+/** Where the clicks of one link came from, the largest first. */
+export async function readSources(scope: Scope, range: Range): Promise<Share[]> {
+  await io();
+  const rows = await db().click.groupBy({
+    by: ["source"],
+    where: { ...scope, trafficType: "HUMAN", clickedAt: { gte: rangeStart(new Date(), range) } },
+    _count: { _all: true },
+    orderBy: { _count: { id: "desc" } },
+    take: TOP,
+  });
+  return rows.map((row) => ({ label: sourceName(row.source), clicks: row._count._all }));
+}
+
+export async function readStats(scope: Scope, range: Range) {
   await io();
   const start = rangeStart(new Date(), range);
   const clicked = { ...scope, trafficType: "HUMAN" as const, clickedAt: { gte: start } };

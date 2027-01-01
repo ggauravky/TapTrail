@@ -7,8 +7,9 @@ import { note } from "@/lib/security/events";
 import { isPaused, PAUSED } from "@/lib/security/pauses";
 import { allowed, takeAll } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
+import { hold, type Space } from "@/lib/teams/space";
 
-/** What the two ways to make a link share: an address, and an image. */
+/** What all ways to make a link share, see lib/links/make.ts. */
 
 export const text = (data: FormData, name: string) => {
   const value = data.get(name);
@@ -18,6 +19,7 @@ export const text = (data: FormData, name: string) => {
 export const TOO_FAST = "That was a lot of changes at once. Wait a minute, then try again.";
 export const OFFLINE = "TapTrail could not save this. Try again in a moment.";
 export const BLOCKED_USER = "TapTrail blocked your account, so you cannot make or change links.";
+export const BLOCKED_TEAM = "TapTrail blocked this team, so nobody can make or change its links.";
 export const DELETED_USER = "This account was deleted, so it cannot make or change links.";
 export const TAKEN = "This name is taken. Choose another.";
 
@@ -37,6 +39,8 @@ type NewLink = Pick<
   | "requestKey"
   | "reports"
   | "image"
+  | "campaignId"
+  | "madeBy"
 >;
 
 /** The link that an earlier submit of the same form already made. */
@@ -48,16 +52,23 @@ export async function findSubmitted(ownerId: string, requestKey?: string | null)
   });
 }
 
-/** Returns null when the name is taken. "earlier" marks a link that the same request had already made. */
-export async function insertLink(link: NewLink, alias: string | null) {
+/**
+ * Returns null when the name is taken. "earlier" marks a link that the same request had already made.
+ * With a `space`, a team member's right to do this is checked once more with the write itself.
+ */
+export async function insertLink(link: NewLink, alias: string | null, space?: Space) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = alias ?? randomCode();
     if (!alias && isReserved(code)) continue;
     try {
-      const made = await db().link.create({
-        data: { ...link, code, isCustom: alias !== null },
-        select: { id: true, code: true },
-      });
+      const data = { ...link, code, isCustom: alias !== null };
+      const select = { id: true, code: true };
+      const made = space?.team
+        ? await db().$transaction(async (tx) => {
+            await hold(tx, space);
+            return tx.link.create({ data: { ...data, madeBy: space.userId }, select });
+          })
+        : await db().link.create({ data, select });
       return { ...made, earlier: false };
     } catch (error) {
       if (!isDuplicate(error)) throw error;
@@ -80,12 +91,13 @@ export async function checkSpeed(userId: string): Promise<FormState | null> {
   return refused && { message: speedMessages[refused] };
 }
 
-export async function checkAccount(userId: string): Promise<FormState | null> {
+/** The person is asked about with every request already, so this is about whoever owns the links. */
+export async function checkAccount(space: Space): Promise<FormState | null> {
   const [known, paused] = await Promise.all([
-    db().user.findUnique({ where: { id: userId }, select: { blockedAt: true, deletedAt: true } }),
+    db().user.findUnique({ where: { id: space.id }, select: { blockedAt: true, deletedAt: true } }),
     isPaused("newLinks"),
   ]);
-  if (known?.blockedAt) return { message: BLOCKED_USER };
+  if (known?.blockedAt) return { message: space.team ? BLOCKED_TEAM : BLOCKED_USER };
   if (known?.deletedAt) return { message: DELETED_USER };
   return paused ? { message: PAUSED.newLinks } : null;
 }

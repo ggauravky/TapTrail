@@ -1,16 +1,16 @@
 "use client";
 
-import { Check, Copy, KeyRound, Link2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { AppPicker } from "@/components/app-picker";
 import { useBrowserCheck } from "@/components/browser-check";
 import { Field } from "@/components/field";
+import { CopyRow, KeyMark } from "@/components/key-parts";
 import { LocalDate, LocalTime } from "@/components/local-time";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
 import { createKey, disconnect, revokeKey, type KeyState } from "@/lib/keys/actions";
 import { antigravityCommand, commandFor } from "@/lib/keys/connect";
@@ -18,31 +18,6 @@ import { KEY_NAME_MAX, KEYS_MAX } from "@/lib/keys/limits";
 import type { ConnectionItem, KeyItem } from "@/lib/keys/queries";
 
 const card = "rounded-xl border bg-card p-5 shadow-card sm:p-6";
-
-function KeyMark() {
-  return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-trail-tint text-trail">
-      <KeyRound aria-hidden="true" className="size-5" />
-    </span>
-  );
-}
-
-function CopyRow({ label, text, what }: { label: string; text: string; what: string }) {
-  const [copied, copy] = useCopy(text, what);
-  return (
-    <div>
-      <p className="font-semibold">{label}</p>
-      <div className="mt-1 flex items-start gap-2">
-        <code className="min-h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 py-2.5 text-sm break-all sm:min-h-10 sm:py-2">
-          {text}
-        </code>
-        <Button variant="outline" size="icon" onClick={copy} aria-label={copied ? `${what} copied` : `Copy ${what.toLowerCase()}`}>
-          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        </Button>
-      </div>
-    </div>
-  );
-}
 
 function NewKey({ name, value, endpoint, done }: { name: string; value: string; endpoint: string; done: () => void }) {
   const title = useRef<HTMLHeadingElement>(null);

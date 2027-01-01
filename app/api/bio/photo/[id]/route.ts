@@ -12,9 +12,9 @@ export async function GET(_: Request, { params }: RouteContext<"/api/bio/photo/[
   if (!userId) return new Response("Sign in first", { status: 401 });
   const { id } = await params;
   const photo = isLinkId(id)
-    ? await db().bioPhoto.findUnique({ where: { id }, select: { publicId: true, erasedAt: true, page: { select: { ownerId: true, photoId: true } } } })
+    ? await db().bioPhoto.findUnique({ where: { id }, select: { publicId: true, erasedAt: true, page: { select: { ownerId: true } } } })
     : null;
-  const own = photo?.page.ownerId === userId && photo.page.photoId === id;
+  const own = photo?.page.ownerId === userId;
   if (!photo || photo.erasedAt || (!own && !(await adminEmail(userId)))) return new Response("Not found", { status: 404 });
   try {
     return imageReply(await fetchImage(photo.publicId));

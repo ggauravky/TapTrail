@@ -4,7 +4,7 @@ export const ITEM_TITLE_MAX = 80;
 export const PAGE_TITLE_MAX = 60;
 export const ABOUT_MAX = 160;
 /** Earlier photos count too, because TapTrail keeps them. */
-export const PHOTOS_MAX = 30;
+export const PHOTOS_MAX = 60;
 /** Names a page may take in 30 days: the first and three changes. */
 export const NAMES_PER_MONTH = 4;
 

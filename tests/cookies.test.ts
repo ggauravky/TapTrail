@@ -22,5 +22,6 @@ it("knows every place that saves something in a browser", () => {
     "app/api/auth/callback/google/route.ts",
     "components/cookie-notice.tsx",
     "lib/sign-in/passkey-actions.ts",
+    "lib/teams/shown.ts",
   ]);
 });

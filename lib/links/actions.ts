@@ -3,40 +3,29 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
+import { ownCampaign } from "@/lib/campaigns/queries";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
-import { isBlockedDestination } from "@/lib/links/blocked-domains";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { updateCache } from "@/lib/links/cache";
-import { changeLink, SLOW_CACHE, type Change, type OwnLink } from "@/lib/links/change";
-import { BLOCKED_PLACE, checkLookalike, checkPlace, checkThreat, readDestination } from "@/lib/links/checks";
-import { checkAlias } from "@/lib/links/code";
-import {
-  BLOCKED_USER,
-  checkAccount,
-  checkBrowser,
-  checkSpeed,
-  findSubmitted,
-  insertLink,
-  OFFLINE,
-  TAKEN,
-  text,
-  TOO_FAST,
-  touchUser,
-} from "@/lib/links/create";
+import { changeLink, checkMove, SLOW_CACHE, type Change, type OwnLink } from "@/lib/links/change";
+import { readDestination } from "@/lib/links/checks";
+import { BLOCKED_TEAM, BLOCKED_USER, checkBrowser, OFFLINE, text, TOO_FAST } from "@/lib/links/create";
 import { markDeleted, markOff } from "@/lib/links/delete";
-import { hostOf } from "@/lib/links/host";
 import { BULK_LIMIT, deletePhrase, isDeletePhrase, PAGE_SIZE, readView, type ListView } from "@/lib/links/list";
+import { makeLink } from "@/lib/links/make";
 import { hasErrors, readOptions, type OptionErrors } from "@/lib/links/options";
 import { getOwnLink, isLinkId, matchingCodes, matchingIds } from "@/lib/links/queries";
 import { shortUrl } from "@/lib/links/short-url";
 import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
 import type { Threat } from "@/lib/security/threats";
+import { actingSpace, Denied, hold, personal, type Space } from "@/lib/teams/space";
 
 export type FormState = {
   ok?: boolean;
   message?: string;
-  errors?: OptionErrors & { destination?: string; alias?: string };
+  errors?: OptionErrors & { destination?: string; alias?: string; campaign?: string };
   /** A host that looks like a well-known site. The owner has to confirm it. */
   confirmHost?: string;
   /** Google Safe Browsing lists the address. Its terms ask for a note next to the warning. */
@@ -48,82 +37,38 @@ export type FormState = {
 /** A link that somebody just made, for a form that stays on its page. */
 export type MadeLink = FormState & { id?: string };
 
-async function makeLink(userId: string, data: FormData): Promise<MadeLink> {
-  const fail = (state: FormState): FormState => ({ ...state, at: Date.now() });
+const now = <Reply extends FormState>(reply: Reply) => ({ ...reply, at: Date.now() });
 
-  const destination = readDestination(text(data, "destination"));
-  const alias = text(data, "alias").trim() ? checkAlias(text(data, "alias")) : null;
-  const { options, errors } = readOptions(data, new Date());
-  let requestKey = isLinkId(text(data, "requestKey")) ? text(data, "requestKey") : null;
-  if (!destination.ok || (alias && !alias.ok) || hasErrors(errors)) {
-    return fail({
-      errors: {
-        ...errors,
-        destination: destination.ok ? undefined : destination.error,
-        alias: alias && !alias.ok ? alias.error : undefined,
-      },
-    });
-  }
-
-  const host = hostOf(destination.value);
-  let link: Awaited<ReturnType<typeof insertLink>>;
-  try {
-    const submitted = await findSubmitted(userId, requestKey);
-    if (submitted && !submitted.deletedAt) return { ok: true, id: submitted.id };
-    // Its link was deleted since, so sending the form again asks for a new one.
-    if (submitted) requestKey = null;
-
-    const tooFast = await checkSpeed(userId);
-    if (tooFast) return fail(tooFast);
-
-    const [refused, doubt] = await Promise.all([
-      checkAccount(userId),
-      checkPlace(destination.value, text(data, "confirmHost")),
-    ]);
-    if (refused) return fail(refused);
-    if (doubt && !("report" in doubt)) return fail(doubt);
-
-    const unchecked = await checkBrowser(userId, data);
-    if (unchecked) return fail(unchecked);
-
-    await touchUser(userId);
-    const { password, ...rest } = options;
-    link = await insertLink(
-      {
-        ...rest,
-        ownerId: userId,
-        destination: destination.value,
-        host,
-        requestKey,
-        passwordHash: password ? await hashPassword(password) : null,
-        reports: doubt
-          ? { create: { reason: "PHISHING", details: doubt.report, destination: destination.value } }
-          : undefined,
-      },
-      alias?.value ?? null,
-    );
-  } catch (error) {
-    await reportError("Create link", error);
-    return fail({ message: OFFLINE });
-  }
-  if (!link) return fail({ errors: { alias: TAKEN } });
-
-  // An earlier visit to this code may have cached "no such link".
-  await updateCache([link.code], false);
+async function fromForm(space: Space, data: FormData): Promise<MadeLink> {
+  const made = await makeLink(
+    space,
+    {
+      destination: text(data, "destination"),
+      alias: text(data, "alias"),
+      options: data,
+      confirmHost: text(data, "confirmHost"),
+      requestKey: isLinkId(text(data, "requestKey")) ? text(data, "requestKey") : null,
+      campaignId: text(data, "campaignId") || null,
+    },
+    { limits: ["createMinute", "createDay"], last: () => checkBrowser(space.userId, data) },
+  );
+  if ("refused" in made) return now(made.refused);
   revalidatePath("/dashboard", "layout");
-  return { ok: true, id: link.id };
+  return now({ ok: true, id: made.id });
 }
 
 /** Opens the page of the new link. */
 export async function createLink(_: FormState, data: FormData): Promise<FormState> {
-  const made = await makeLink(await requireUserId(), data);
+  const space = await actingSpace("edit", data.get("space"));
+  if ("refused" in space) return now({ message: space.refused });
+  const made = await fromForm(space, data);
   if (made.id) redirect(`/dashboard/links/${made.id}`);
   return made;
 }
 
-/** The same, but the page that asked stays open. */
+/** The same for the bio page, which stays open. That page is personal, and so is its link. */
 export async function createLinkHere(_: FormState, data: FormData): Promise<MadeLink> {
-  return { ...(await makeLink(await requireUserId(), data)), at: Date.now() };
+  return fromForm(personal(await requireUserId()), data);
 }
 
 async function change(
@@ -131,8 +76,9 @@ async function change(
   prepare: (link: OwnLink) => Change | Promise<Change>,
   done: string,
 ): Promise<FormState> {
-  const userId = await requireUserId();
-  const reply = await changeLink(userId, () => getOwnLink(userId, id), prepare, done);
+  const space = await actingSpace();
+  if ("refused" in space) return now({ message: space.refused });
+  const reply = await changeLink(space.userId, () => getOwnLink(space.id, id), prepare, done, space);
   if (reply.ok) revalidatePath("/dashboard", "layout");
   return reply;
 }
@@ -142,11 +88,17 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
     String(id),
     async (link) => {
       const { options, errors } = readOptions(data, new Date(), link);
+      // Left out when the form did not show it, which keeps the campaign.
+      const wanted = text(data, "campaignId");
+      if (wanted && wanted !== link.campaignId && !(await ownCampaign(link.ownerId, wanted))) {
+        return { errors: { campaign: "This campaign no longer exists. Choose another one." } };
+      }
+      const campaignId = data.has("campaignId") ? wanted || null : undefined;
       // An image link keeps its page. TapTrail wrote that address itself, and nobody else may.
       if (link.image) {
         if (hasErrors(errors)) return { errors };
         const { password, ...rest } = options;
-        return { data: { ...rest, passwordHash: password ? await hashPassword(password) : password } };
+        return { data: { ...rest, campaignId, passwordHash: password ? await hashPassword(password) : password } };
       }
       const destination = readDestination(text(data, "destination"));
       if (!destination.ok || hasErrors(errors)) {
@@ -154,28 +106,13 @@ export async function updateLink(id: string, _: FormState, data: FormData): Prom
           errors: { ...errors, destination: destination.ok ? undefined : destination.error },
         };
       }
-      if (await isBlockedDestination(destination.value)) {
-        return { errors: { destination: BLOCKED_PLACE } };
-      }
-      const host = hostOf(destination.value);
-      // Confirmed before, or older than this check: other settings can still be saved.
-      const doubt = host === hostOf(link.destination) ? null : checkLookalike(host, text(data, "confirmHost"));
-      if (doubt && !("report" in doubt)) return doubt;
-      // Only a new address, so other settings can be saved whatever Google says today.
-      const listed = destination.value === link.destination ? null : await checkThreat(destination.value);
-      if (listed) return listed;
+      const place = await checkMove(link, destination.value, text(data, "confirmHost"));
+      if (!("data" in place)) return place;
       const { password, ...rest } = options;
       return {
-        data: {
-          ...rest,
-          destination: destination.value,
-          host,
-          // Left out when undefined, which keeps the current password.
-          passwordHash: password ? await hashPassword(password) : password,
-        },
-        report: doubt
-          ? { linkId: link.id, reason: "PHISHING", details: doubt.report, destination: destination.value }
-          : undefined,
+        // Left out when undefined, which keeps the current password.
+        data: { ...rest, campaignId, ...place.data, passwordHash: password ? await hashPassword(password) : password },
+        report: place.report,
       };
     },
     "Changes saved.",
@@ -200,39 +137,45 @@ function readIds(ids: unknown[]): string[] | null {
 }
 
 const links = (count: number) => `${count.toLocaleString("en")} ${count === 1 ? "link" : "links"}`;
-const now = <Reply extends FormState>(reply: Reply) => ({ ...reply, at: Date.now() });
 
 /**
- * Several links count as one change. `run` returns the names it closed. For "all
+ * Several links count as one change. `run` returns the names it changed. For "all
  * matching", the server looks for the links itself, and `count` is the number the
  * person saw: with any other number nothing happens.
  */
-async function closeLinks(
+async function bulk(
   chosen: Chosen,
   count: number | undefined,
-  run: (userId: string, wanted: string[]) => Promise<string[] | FormState>,
+  run: (tx: Prisma.TransactionClient, space: Space, wanted: string[]) => Promise<string[] | FormState>,
   done: (closed: number, wanted: number) => string,
+  closes = true,
 ): Promise<FormState> {
-  const userId = await requireUserId();
+  const space = await actingSpace();
+  if ("refused" in space) return now({ message: space.refused });
   try {
-    if (!(await allowed("change", userId))) return now({ message: TOO_FAST });
+    if (!(await allowed("change", space.userId))) return now({ message: TOO_FAST });
     let wanted: string[] | null = null;
     if (Array.isArray(chosen)) wanted = readIds(chosen);
     else if (chosen && typeof chosen === "object") {
-      wanted = await matchingIds(userId, readView(chosen));
+      wanted = await matchingIds(space.id, readView(chosen));
       if (wanted.length !== count) {
         revalidatePath("/dashboard", "layout");
         return now({ message: `Your list changed: it has ${links(wanted.length)} now. Nothing was done. Look at it, then try again.` });
       }
     }
     if (!wanted || wanted.length === 0) return now({ message: `Choose between 1 and ${BULK_LIMIT} links.` });
-    const codes = await run(userId, wanted);
+    const ids = wanted;
+    const codes = await db().$transaction(async (tx) => {
+      await hold(tx, space);
+      return run(tx, space, ids);
+    });
     if (!Array.isArray(codes)) return now(codes);
-    const closed = await updateCache(codes, true);
+    const closed = !closes || (await updateCache(codes, true));
     revalidatePath("/dashboard", "layout");
     return now({ ok: true, message: closed ? done(codes.length, wanted.length) : SLOW_CACHE });
   } catch (error) {
-    await reportError("Close links", error);
+    if (error instanceof Denied) return now({ message: error.message });
+    await reportError("Change links", error);
     return now({ message: OFFLINE });
   }
 }
@@ -242,13 +185,13 @@ async function closeLinks(
  * More links than one page shows need the typed words, checked here and not only in the browser.
  */
 export async function deleteLinks(chosen: Chosen, count?: number, typed?: string): Promise<FormState> {
-  return closeLinks(
+  return bulk(
     chosen,
     count,
-    async (userId, wanted) =>
+    async (tx, space, wanted) =>
       wanted.length > PAGE_SIZE && !isDeletePhrase(typed, wanted.length)
         ? { message: `To delete ${links(wanted.length)}, type “${deletePhrase(wanted.length)}”.` }
-        : markDeleted(db(), wanted, userId, userId),
+        : markDeleted(tx, wanted, space.userId, space.id),
     // One that is already gone was deleted in another tab, which is what they wanted.
     (_, wanted) => (wanted === 1 ? "Link deleted." : `${links(wanted)} deleted.`),
   );
@@ -262,12 +205,12 @@ export async function deleteAndLeave(id: string): Promise<FormState> {
 }
 
 export async function turnOffLinks(chosen: Chosen, count?: number): Promise<FormState> {
-  return closeLinks(
+  return bulk(
     chosen,
     count,
-    async (userId, wanted) => {
-      const owner = await db().user.findUnique({ where: { id: userId }, select: { blockedAt: true } });
-      return owner?.blockedAt ? { message: BLOCKED_USER } : markOff(db(), wanted, userId);
+    async (tx, space, wanted) => {
+      const owner = await tx.user.findUnique({ where: { id: space.id }, select: { blockedAt: true } });
+      return owner?.blockedAt ? { message: space.team ? BLOCKED_TEAM : BLOCKED_USER } : markOff(tx, wanted, space.id);
     },
     (closed, wanted) => {
       if (closed === 0) return "These links were already off.";
@@ -277,12 +220,37 @@ export async function turnOffLinks(chosen: Chosen, count?: number): Promise<Form
   );
 }
 
+/** Puts links in a campaign, or in none with an empty id. Their clicks go with them. */
+export async function moveLinks(chosen: Chosen, count: number | undefined, campaignId: string): Promise<FormState> {
+  const id = typeof campaignId === "string" ? campaignId : "";
+  let name = "";
+  return bulk(
+    chosen,
+    count,
+    async (tx, space, wanted) => {
+      if (id) {
+        const campaign = await ownCampaign(space.id, id);
+        if (!campaign) return { message: "This campaign no longer exists. Choose another one." };
+        name = campaign.name;
+      }
+      const { count } = await tx.link.updateMany({
+        where: { id: { in: wanted }, ownerId: space.id, deletedAt: null },
+        data: { campaignId: id || null },
+      });
+      return wanted.slice(0, count);
+    },
+    (moved) => (id ? `${links(moved)} in “${name}” now.` : `${links(moved)} in no campaign now.`),
+    false,
+  );
+}
+
 /** Names and addresses of all matching links, for a file with their QR codes. */
 export async function linksForCodes(view: ListView): Promise<FormState & { links?: { code: string; url: string }[] }> {
-  const userId = await requireUserId();
+  const space = await actingSpace("view");
+  if ("refused" in space) return now({ message: space.refused });
   try {
-    if (!(await allowed("change", userId))) return now({ message: TOO_FAST });
-    const codes = await matchingCodes(userId, readView({ ...view }), BULK_LIMIT);
+    if (!(await allowed("change", space.userId))) return now({ message: TOO_FAST });
+    const codes = await matchingCodes(space.id, readView({ ...view }), BULK_LIMIT);
     return now({ ok: true, links: codes.map((code) => ({ code, url: shortUrl(code) })) });
   } catch (error) {
     await reportError("Links for codes", error);

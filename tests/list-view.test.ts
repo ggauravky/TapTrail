@@ -10,7 +10,7 @@ describe("the address of the list", () => {
   });
 
   it("survives a round trip", () => {
-    const view = { q: "50% & more_#1", show: "off", tag: "a b", sort: "clicks", page: 3 } as const;
+    const view = { q: "50% & more_#1", show: "off", tag: "a b", campaign: "01234567-89ab-7def-8123-456789abcdef", sort: "clicks", page: 3 } as const;
     expect(read(listPath(view))).toEqual(view);
   });
 

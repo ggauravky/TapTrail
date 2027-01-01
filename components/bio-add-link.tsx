@@ -72,10 +72,8 @@ function MyLinks({ taken, onAdd }: { taken: Set<string>; onAdd: (link: Choice) =
                 </span>
                 <Button
                   variant="outline"
-                  aria-disabled={added}
-                  aria-label={added ? `${link.code} is on the page` : `Add ${link.code}`}
-                  onClick={() => (added ? undefined : onAdd(link))}
-                  className="aria-disabled:opacity-60"
+                  aria-label={added ? `Add ${link.code} once more. It is on the page` : `Add ${link.code}`}
+                  onClick={() => onAdd(link)}
                 >
                   {added ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
                   {added ? "Added" : "Add"}
@@ -95,29 +93,16 @@ const kinds = [
 ] as const;
 
 /** A new address becomes a short link first, with every check that has. */
-export function AddLinkDialog({
-  host,
-  taken,
-  onAdd,
-  open,
-  onOpenChange,
-}: {
-  host: string;
-  taken: Set<string>;
-  onAdd: (link: Choice) => void;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [kind, setKind] = useState<(typeof kinds)[number]["id"]>("mine");
+export function LinkPicker({ host, taken, onAdd, onDone, start = "mine" }: { host: string; taken: Set<string>; onAdd: (link: Choice) => void; onDone?: () => void; start?: (typeof kinds)[number]["id"] }) {
+  const [kind, setKind] = useState(start);
   const made = async (id: string) => {
     const link = await answer(getChoice(id));
     if (!link || "ok" in link) return toast("The link was made. Find it under “My links”.");
     onAdd(link);
-    onOpenChange(false);
+    onDone?.();
   };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Add a link">
+    <>
         <fieldset className="mb-5 grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
           <legend className="sr-only">Which link</legend>
           {kinds.map(({ id, label }) => (
@@ -130,7 +115,25 @@ export function AddLinkDialog({
             </label>
           ))}
         </fieldset>
-        {kind === "mine" ? <MyLinks taken={taken} onAdd={onAdd} /> : <NewLinkForm host={host} onMade={(id) => void made(id)} />}
+        {kind === "mine" ? <MyLinks taken={taken} onAdd={onAdd} /> : <NewLinkForm key={taken.size} host={host} onMade={(id) => void made(id)} />}
+    </>
+  );
+}
+
+export function AddLinkDialog({ title, text, open, onOpenChange, ...picker }: {
+  start?: (typeof kinds)[number]["id"];
+  title: string;
+  text?: string;
+  host: string;
+  taken: Set<string>;
+  onAdd: (link: Choice) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title={title} description={text}>
+        <LinkPicker {...picker} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

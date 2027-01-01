@@ -10,13 +10,14 @@ import { Button } from "@/components/ui/button";
 import type { ImageState } from "@/lib/images/create";
 import { IMAGE_ACCEPT, TITLE_MAX } from "@/lib/images/limits";
 import { shrinkImage, ShrinkError } from "@/lib/images/shrink";
+import { shownSpace } from "@/lib/teams/shown";
 
 type Picked = { name: string; blob: Blob; url: string };
 
 const kilobytes = (size: number) =>
   size < 1_000_000 ? `${Math.max(1, Math.round(size / 1000))} KB` : `${(size / 1_000_000).toFixed(1)} MB`;
 
-export function NewImageForm({ host }: { host: string }) {
+export function NewImageForm({ host, campaign }: { host: string; campaign?: string }) {
   const id = useId();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
@@ -59,6 +60,7 @@ export function NewImageForm({ host }: { host: string }) {
     }
     const data = new FormData(event.currentTarget);
     data.set("image", picked.blob, "image");
+    data.set("space", shownSpace());
     setStep("sending");
     check.used();
     const reply = await fetch("/api/images", { method: "POST", body: data })
@@ -136,7 +138,7 @@ export function NewImageForm({ host }: { host: string }) {
         hint="Visitors see it above the picture. Screen readers read it out."
       />
       <AliasField host={host} value={alias} onChange={setAlias} error={errors.alias} />
-      <LinkOptions errors={errors} />
+      <LinkOptions campaign={campaign} errors={errors} />
       {check.widget}
       {state.message ? (
         <p role="alert" className="text-destructive">

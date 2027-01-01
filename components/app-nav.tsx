@@ -10,9 +10,11 @@ import { cn } from "cn";
 const pages = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/dashboard/links", label: "Links" },
+  { href: "/dashboard/campaigns", label: "Campaigns" },
   { href: "/dashboard/bio", label: "Bio page" },
   { href: "/dashboard/analytics", label: "Analytics" },
   { href: "/dashboard/assistants", label: "Assistants" },
+  { href: "/dashboard/api", label: "API" },
 ] as const;
 
 const adminPages = [
@@ -20,7 +22,9 @@ const adminPages = [
   { href: "/admin/users", label: "Users" },
   { href: "/admin/links", label: "Links" },
   { href: "/admin/pages", label: "Pages" },
+  { href: "/admin/teams", label: "Teams" },
   { href: "/admin/assistants", label: "Assistants" },
+  { href: "/admin/api", label: "API" },
   { href: "/admin/reports", label: "Reports" },
   { href: "/admin/security", label: "Security" },
   { href: "/admin/domains", label: "Domains" },
@@ -43,7 +47,7 @@ export function Tabs({ admin = false, path = "" }: { admin?: boolean; path?: str
           key={href}
           href={href}
           aria-current={isOpen(href, path) ? "page" : undefined}
-          className="flex h-10 items-center rounded-full px-3.5 text-[0.9375rem] whitespace-nowrap font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
+          className="flex h-10 items-center rounded-full px-3 text-[0.9375rem] whitespace-nowrap font-medium text-muted-foreground transition-colors duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:bg-accent aria-[current=page]:text-foreground"
         >
           {label}
         </Link>
@@ -133,5 +137,5 @@ export function MobileMenu({
 }
 
 export const MobileNav = ({ admin = false, children }: { admin?: boolean; children?: React.ReactNode }) => (
-  <MobileMenu items={admin ? adminPages : pages} hideFrom={admin ? "xl" : "lg"}>{children}</MobileMenu>
+  <MobileMenu items={admin ? adminPages : pages} hideFrom="xl">{children}</MobileMenu>
 );

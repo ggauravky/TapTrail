@@ -7,6 +7,7 @@ const background = vi.hoisted((): Promise<unknown>[] => []);
 
 vi.mock("next/server", () => ({ after: (task: () => Promise<unknown>) => void background.push(task()) }));
 vi.mock("next/cache", () => ({ io: async () => {}, revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw Object.assign(new Error(`redirect ${to}`), { digest: "NEXT_REDIRECT" });

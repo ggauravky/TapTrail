@@ -36,6 +36,8 @@ const overview = await import("@/lib/admin/overview");
 const assistants = await import("@/lib/admin/assistants");
 const adminPages = await import("@/lib/admin/pages");
 const bio = await import("@/lib/bio/queries");
+const campaigns = await import("@/lib/campaigns/queries");
+const teams = await import("@/lib/teams/queries");
 const health = await import("@/lib/admin/health");
 
 const queries: Record<string, () => Promise<unknown>> = {
@@ -54,6 +56,7 @@ const queries: Record<string, () => Promise<unknown>> = {
   getStats: () => stats.getStats(OWNER, ID, 30),
   getAllStats: () => stats.getAllStats(OWNER, 30),
   readDays: () => stats.readDays({ linkId: ID }, 30),
+  readStats: () => stats.readStats({ linkId: ID }, 30),
   getTopLinks: () => stats.getTopLinks(OWNER, 30),
   searchLinks: () => admin.searchLinks("", "all", "", ""),
   searchUsers: () => admin.searchUsers("", "all", 1),
@@ -65,6 +68,13 @@ const queries: Record<string, () => Promise<unknown>> = {
   searchPages: () => adminPages.searchPages("", "all", "", ""),
   openPageReports: () => adminPages.openPageReports(),
   getEditorPage: () => bio.getEditorPage(OWNER),
+  ownCampaign: () => campaigns.ownCampaign(OWNER, ID),
+  campaignChoices: () => campaigns.campaignChoices(OWNER),
+  compareCampaigns: () => campaigns.compareCampaigns(OWNER, 30),
+  campaignLinks: () => campaigns.campaignLinks(OWNER, ID, 30),
+  countCampaignLinks: () => campaigns.countCampaignLinks(OWNER, ID),
+  campaignStats: () => campaigns.campaignStats(OWNER, ID, 30),
+  myTeams: () => teams.myTeams(OWNER),
   getHealth: () => health.getHealth(),
   getAssistantOverview: () => assistants.getAssistantOverview(30),
   listAssistantUsers: () => assistants.listAssistantUsers(30, "", 1),
@@ -95,8 +105,8 @@ describe("queries of pages", () => {
     // These work on data that is already loaded.
     const plain = ["isLinkId", "toItem", "toChoice"];
     // Only server actions call these, after a press.
-    plain.push("matchingIds", "matchingCodes");
-    const all = [keys, links, posters, qr, stats, admin, overview, health, assistants, adminPages, bio].flatMap((module) =>
+    plain.push("matchingIds", "matchingCodes", "findOwnLinks");
+    const all = [keys, links, posters, qr, stats, admin, overview, health, assistants, adminPages, bio, campaigns, teams].flatMap((module) =>
       Object.entries(module).flatMap(([name, value]) => (typeof value === "function" ? [name] : [])),
     );
     expect(all.filter((name) => !plain.includes(name)).toSorted()).toEqual(Object.keys(queries).toSorted());

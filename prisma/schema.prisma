@@ -9,14 +9,14 @@ datasource db {
 
 /// Who someone is stands in AuthUser, under the same id; this row only anchors ownership.
 model User {
-  id           String      @id
-  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  id           String         @id
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
   /// Set by an admin. Their links stop working and they cannot make new ones.
-  blockedAt    DateTime?   @db.Timestamptz(3)
+  blockedAt    DateTime?      @db.Timestamptz(3)
   /// The account was deleted. Their links stop working.
-  deletedAt    DateTime?   @db.Timestamptz(3)
+  deletedAt    DateTime?      @db.Timestamptz(3)
   /// The last time they made a link or opened one of their link pages.
-  lastActiveAt DateTime?   @db.Timestamptz(3)
+  lastActiveAt DateTime?      @db.Timestamptz(3)
   links        Link[]
   qrStyles     QrStyle[]
   qrLogos      QrLogo[]
@@ -26,6 +26,11 @@ model User {
   apiKeys      ApiKey[]
   assistantUse AssistantUse[]
   bioPage      BioPage?
+  campaigns    Campaign[]
+  apiTokens    ApiToken[]
+  apiRequests  ApiRequest[]
+  imports      Import[]
+  team         Team?
 
   @@index([lastActiveAt])
 }
@@ -126,6 +131,9 @@ model Link {
   tags         String[]  @default([])
   /// From the form that made the link, so sending it twice makes one link.
   requestKey   String?   @db.Uuid
+  campaignId   String?   @db.Uuid
+  /// Who made it, when a team owns it.
+  madeBy       String?
   totalClicks  Int       @default(0)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
@@ -139,8 +147,10 @@ model Link {
   reports  Report[]
   posters  QrPoster[]
   bioItems BioItem[]
+  campaign Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
 
   @@unique([ownerId, requestKey])
+  @@index([campaignId])
   @@index([ownerId, createdAt(sort: Desc)])
   @@index([host])
 }
@@ -274,6 +284,7 @@ model BioPage {
   items   BioItem[]
   names   BioName[]
   reports PageReport[]
+  design  BioDesign?
 }
 
 /// A short link on a page. The link keeps its own rules and does the counting.
@@ -747,4 +758,212 @@ model OauthConsent {
 model OauthClientAssertion {
   id        String   @id
   expiresAt DateTime @db.Timestamptz(3)
+}
+
+/// A group of links with one goal, such as one event. A link is in one campaign at most.
+/// Its numbers are all clicks of its links in the chosen days, also from before they joined.
+model Campaign {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  /// A person, or a team: see Team.
+  ownerId    String
+  name       String    @db.VarChar(60)
+  note       String?   @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(3)
+  /// Taken away by its owner. Its links stay as they are.
+  removedAt  DateTime? @db.Timestamptz(3)
+  /// From the form that made it, so sending it twice makes one campaign.
+  requestKey String?   @db.Uuid
+
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links Link[]
+
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+/// The cards and the look of a bio page. BioPage and BioItem keep a plain copy of what is
+/// online, which older versions of the app read.
+model BioDesign {
+  pageId       String    @id @db.Uuid
+  /// What the owner is working on. Visitors never get it.
+  draft        Json
+  /// Counts up with every saved draft, so an outdated tab cannot overwrite a newer one.
+  draftVersion Int       @default(1)
+  draftAt      DateTime  @default(now()) @db.Timestamptz(3)
+  /// What visitors see.
+  live         Json?
+  liveAt       DateTime? @db.Timestamptz(3)
+  /// BioPage.version when `live` was written. Another number means an older version of the app changed the page.
+  liveVersion  Int?
+
+  page BioPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+}
+
+/// A key for the public API, apart from the keys of AI assistants: those gain nothing here,
+/// and an older version of the app never takes one of these for a key with full access.
+model ApiToken {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  /// Whose links it reaches: a person, or a team.
+  ownerId    String
+  /// Who made it. In a team it works only while this person may still do the same.
+  madeBy     String
+  name       String    @db.VarChar(40)
+  /// SHA-256 of the key. The key itself is shown once and stored nowhere.
+  hash       String    @unique @db.Char(64)
+  ending     String    @db.Char(4)
+  /// False for a key that only reads.
+  canWrite   Boolean   @default(false)
+  expiresAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  /// Written at most once every five minutes.
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+
+  owner User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  days  ApiDay[]
+
+  @@index([ownerId])
+}
+
+/// How often a key was used, as totals per day.
+model ApiDay {
+  tokenId  String   @db.Uuid
+  day      DateTime @db.Date
+  requests Int      @default(0)
+  /// Answers that were an error of the caller or of TapTrail.
+  errors   Int      @default(0)
+
+  token ApiToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+
+  @@id([tokenId, day])
+  @@index([day])
+}
+
+/// The answer to a request that carried an Idempotency-Key, so a repeat gets the same one.
+model ApiRequest {
+  ownerId   String
+  key       String   @db.VarChar(100)
+  /// SHA-256 of what was asked. The same key with another request is refused.
+  hash      String   @db.Char(64)
+  /// Empty while the first request is still running.
+  status    Int?     @db.SmallInt
+  body      Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, key])
+}
+
+/// One CSV file with new links. The file itself is not stored, only its rows.
+model Import {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  ownerId     String
+  madeBy      String
+  fileName    String    @db.VarChar(120)
+  campaignId  String?   @db.Uuid
+  total       Int
+  requestKey  String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt  DateTime? @db.Timestamptz(3)
+  /// Stopped by its owner. Links that were made stay.
+  cancelledAt DateTime? @db.Timestamptz(3)
+
+  owner User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  rows  ImportRow[]
+
+  @@unique([ownerId, requestKey])
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+model ImportRow {
+  importId    String    @db.Uuid
+  /// Its line in the file, as spreadsheets count them.
+  line        Int
+  destination String    @db.VarChar(2048)
+  alias       String?   @db.VarChar(50)
+  tags        String[]  @default([])
+  expiresAt   DateTime? @db.Timestamptz(3)
+  clickLimit  Int?
+  linkId      String?   @db.Uuid
+  code        String?   @db.VarChar(50)
+  /// Why no link was made.
+  problem     String?   @db.VarChar(300)
+  /// Empty while the row waits.
+  doneAt      DateTime? @db.Timestamptz(3)
+
+  import Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@id([importId, line])
+}
+
+/// People who share links. A team owns its links as a person does: it has a row in User
+/// with the same id, and nobody can sign in with it. So every rule for owners holds for teams.
+model Team {
+  id         String    @id
+  name       String    @db.VarChar(40)
+  createdBy  String
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  /// Closed by an owner. Its links stop, and everything stays stored.
+  closedAt   DateTime? @db.Timestamptz(3)
+  requestKey String?   @unique @db.Uuid
+
+  user    User         @relation(fields: [id], references: [id], onDelete: Cascade)
+  members TeamMember[]
+  invites TeamInvite[]
+  events  TeamEvent[]
+}
+
+enum TeamRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+model TeamMember {
+  teamId    String
+  userId    String
+  role      TeamRole
+  joinedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  removedAt DateTime? @db.Timestamptz(3)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@index([userId])
+}
+
+model TeamInvite {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  teamId    String
+  /// Only the Google account with this address can accept.
+  email     String    @db.VarChar(254)
+  role      TeamRole
+  /// SHA-256 of the secret in the link. The link itself is shown once.
+  hash      String    @unique @db.Char(64)
+  invitedBy String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  usedBy    String?
+  revokedAt DateTime? @db.Timestamptz(3)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, createdAt(sort: Desc)])
+}
+
+/// Who did what in a team. Owners and admins can read it.
+model TeamEvent {
+  id     String   @id @default(uuid(7)) @db.Uuid
+  teamId String
+  userId String
+  action String   @db.VarChar(40)
+  detail String?  @db.VarChar(300)
+  at     DateTime @default(now()) @db.Timestamptz(3)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, at(sort: Desc)])
 }

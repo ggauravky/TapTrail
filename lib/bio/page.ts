@@ -1,14 +1,21 @@
 import type { PublicPage } from "@/lib/bio/find";
 import { bioPath } from "@/lib/bio/paths";
-import { BIO_STYLE, bioBody } from "@/lib/bio/view";
+import { BIO_STYLE, bioBody, themeClass, themeCss } from "@/lib/bio/view";
 import { escapeHtml } from "@/lib/escape-html";
 import { THEME_SCRIPT } from "@/lib/security/policy";
 
+/** Only for the owner. It sits above the page, so nothing of the page is covered. */
+const ownerBar = `<nav class="own" aria-label="Your page"><span>This is your page</span><a href="/dashboard/bio">Edit</a><a href="?view=public">View as public</a></nav>`;
+const OWNER_STYLE = `.own{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 1.25rem;padding:.25rem 1rem;background:#171717;color:#fff;font:1rem/1.4 "Segoe UI",system-ui,sans-serif}
+.own a{display:inline-flex;align-items:center;min-height:2.75rem;color:#fff;font-weight:600;text-underline-offset:3px}
+.own a:focus-visible{outline:3px solid #fff;outline-offset:-3px}`;
+
 /** One small HTML answer without scripts to load, as for shared images. */
-export function bioHtml(page: PublicPage, appUrl: string): string {
-  const { name, photo, items } = page;
+export function bioHtml(page: PublicPage, appUrl: string, owner = false): string {
+  const { name, photo, cards, theme } = page;
+  const links = cards.filter((card) => card.code).length;
   const title = escapeHtml(page.title ? `${page.title} (@${name})` : `@${name}`);
-  const about = escapeHtml(page.about || `${items.length === 1 ? "One link" : `${items.length} links`} from @${name} on TapTrail.`);
+  const about = escapeHtml(page.about || `${links === 1 ? "One link" : `${links} links`} from @${name} on TapTrail.`);
   const at = (path: string) => escapeHtml(new URL(path, appUrl).href);
   return `<!doctype html>
 <html lang="en">
@@ -31,9 +38,14 @@ export function bioHtml(page: PublicPage, appUrl: string): string {
 <style>
 body{margin:0}
 .bio{display:grid;grid-template-rows:1fr auto;min-height:100dvh}
-${BIO_STYLE}
+${themeCss(theme)}
+${BIO_STYLE}${owner ? `\n${OWNER_STYLE}` : ""}
 </style>
 </head>
-<body class="bio">${bioBody({ ...page, photo: photo && `/p/${name}/photo?v=${photo.id}` })}</body>
+<body>${owner ? ownerBar : ""}<div class="${themeClass(theme)}">${bioBody({
+    ...page,
+    photo: photo && `/p/${name}/photo?v=${photo}`,
+    cards: cards.map((card) => ({ ...card, image: card.image && `/p/${name}/image/${card.image}` })),
+  })}</div></body>
 </html>`;
 }

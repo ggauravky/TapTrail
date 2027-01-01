@@ -1,12 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
 import { refreshPages } from "@/lib/bio/cache";
-import { ABOUT_MAX, cleanText, ITEM_TITLE_MAX, ITEMS_MAX, NAMES_PER_MONTH, PAGE_TITLE_MAX } from "@/lib/bio/limits";
-import { checkName, NAME_TAKEN, shapeOf } from "@/lib/bio/names";
-import { toChoice, type Choice } from "@/lib/bio/queries";
+import { CARDS_MAX, hasLink, linkItems, pictureIds, type Design } from "@/lib/bio/design";
+import { designSchema } from "@/lib/bio/design-schema";
+import { ITEMS_MAX, NAMES_PER_MONTH } from "@/lib/bio/limits";
+import { checkName, NAME_TAKEN, nameIdeas, shapeOf } from "@/lib/bio/names";
+import { currentDesigns, designFields, editorLinks, sameDesign, toChoice, withPictures, type Choice, type EditorLink } from "@/lib/bio/queries";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -17,11 +18,9 @@ import { isPaused, PAUSED } from "@/lib/security/pauses";
 import { allowed } from "@/lib/security/rate-limit";
 
 export type NameState = { ok?: boolean; message?: string; error?: string; at?: number };
-export type SaveReply = { ok: boolean; message: string; /** Of the page as it is saved now. */ version?: number; at?: number };
 
 const SLOW = "Saved. The page may show the old version for up to ten minutes.";
 const BLOCKED_PAGE = "TapTrail disabled this page, so it cannot be changed.";
-const OTHER_TAB = "This page was changed in another tab. Reload to see it. What you typed here is not saved.";
 
 /** Limits that every change shares. Blocked and deleted accounts stop at requireUserId(). */
 async function refusal(userId: string): Promise<string | null> {
@@ -80,105 +79,202 @@ export async function claimName(_: NameState, data: FormData): Promise<NameState
   }
 }
 
-const input = z.object({
-  version: z.int().positive(),
-  title: z.string().max(PAGE_TITLE_MAX * 2),
-  about: z.string().max(ABOUT_MAX * 2),
-  showCounts: z.boolean(),
-  published: z.boolean(),
-  items: z.array(z.object({ id: z.uuid(), title: z.string().max(ITEM_TITLE_MAX * 2), hidden: z.boolean() })).max(ITEMS_MAX),
-});
-export type PageInput = z.infer<typeof input>;
+const GONE = "Choose a name for your page first.";
+const UNREADABLE = `This page cannot be saved. It holds up to ${CARDS_MAX} cards and ${ITEMS_MAX} different links.`;
 
-/** Saves the whole page at once, so the order of the links can never be half changed. */
-export async function savePage(sent: PageInput): Promise<SaveReply> {
+export type DraftReply = {
+  ok: boolean;
+  message?: string;
+  /** Of the draft as it is saved now. */
+  version?: number;
+  /** Another tab or device saved this meanwhile. Nothing was overwritten. */
+  newer?: { version: number; design: Design; links: Record<string, EditorLink> };
+  /** The card to look at. */
+  card?: string;
+};
+
+type Stored = { pageId: string; blocked: boolean; published: boolean; version: number; draft: Design; live: Design; design: Design; own: Set<string> };
+
+/** Locks the page, and reads what is stored next to what was sent. Links and pictures of other people are taken out. */
+async function open(tx: Prisma.TransactionClient, userId: string, sent: Design): Promise<Stored | null> {
+  await tx.$queryRaw`SELECT 1 FROM "BioPage" WHERE "ownerId" = ${userId} FOR UPDATE`;
+  const page = await tx.bioPage.findUnique({ where: { ownerId: userId }, select: { ...designFields, id: true, publishedAt: true, blockedAt: true } });
+  if (!page) return null;
+  const [links, photos] = await Promise.all([
+    tx.link.findMany({ where: { id: { in: linkItems(sent).map(({ linkId }) => linkId) }, ownerId: userId }, select: { id: true, deletedAt: true } }),
+    tx.bioPhoto.findMany({ where: { id: { in: pictureIds(sent) }, pageId: page.id, erasedAt: null }, select: { id: true } }),
+  ]);
+  const known = new Set(links.map(({ id }) => id));
+  const design = withPictures({ ...sent, cards: sent.cards.filter((card) => !hasLink(card) || known.has(card.linkId)) }, new Set(photos.map(({ id }) => id)));
+  return {
+    pageId: page.id,
+    blocked: page.blockedAt !== null,
+    published: page.publishedAt !== null,
+    version: page.design?.draftVersion ?? 0,
+    ...currentDesigns(page),
+    design,
+    own: new Set(links.filter((link) => !link.deletedAt).map(({ id }) => id)),
+  };
+}
+
+/** Saves what the owner is working on. Visitors see nothing of it. */
+export async function saveDraft(version: number, sent: Design): Promise<DraftReply> {
   const userId = await requireUserId();
-  const now = (ok: boolean, message: string, version?: number): SaveReply => ({ ok, message, version, at: Date.now() });
-  const parsed = input.safeParse(sent);
-  if (!parsed.success) return now(false, `Use up to ${ITEMS_MAX} links and shorter texts.`);
-  const { version, showCounts, published } = parsed.data;
-  const title = cleanText(parsed.data.title);
-  const about = cleanText(parsed.data.about);
-  const items = parsed.data.items.map((item) => ({ ...item, title: cleanText(item.title) }));
-  if (title.length > PAGE_TITLE_MAX) return now(false, `Use ${PAGE_TITLE_MAX} characters or fewer for your name.`);
-  if (about.length > ABOUT_MAX) return now(false, `Use ${ABOUT_MAX} characters or fewer for the text about you.`);
-  if (items.some((item) => !item.title)) return now(false, "Give every link a title.");
-  if (items.some((item) => item.title.length > ITEM_TITLE_MAX)) return now(false, `Use ${ITEM_TITLE_MAX} characters or fewer for each title.`);
-  const ids = items.map(({ id }) => id);
-  if (new Set(ids).size !== ids.length) return now(false, "A link can be on the page only once.");
+  const parsed = designSchema.safeParse(sent);
+  if (!parsed.success || !Number.isInteger(version)) return { ok: false, message: UNREADABLE };
+  try {
+    if (!(await allowed("draft", userId))) return { ok: false, message: "You are changing things faster than TapTrail can save them. Wait a moment." };
+    if (await isPaused("bioPages")) return { ok: false, message: PAUSED.bioPages };
+    const reply = await db().$transaction(async (tx): Promise<DraftReply> => {
+      const page = await open(tx, userId, parsed.data);
+      if (!page) return { ok: false, message: GONE };
+      if (page.blocked) return { ok: false, message: BLOCKED_PAGE };
+      // The same draft sent twice is not a conflict: its first answer may have been lost.
+      if (sameDesign(page.design, page.draft) && page.version > 0) return { ok: true, version: page.version };
+      if (page.version !== version) return { ok: false, newer: { version: page.version, design: page.draft, links: {} } };
+      const { version: pageVersion } = await tx.bioPage.findUniqueOrThrow({ where: { id: page.pageId }, select: { version: true } });
+      // `live` is written along, so a page that an older version of the app saved last is settled now.
+      const rest = { draft: page.design, draftVersion: version + 1, draftAt: new Date(), live: page.live, liveVersion: pageVersion };
+      await tx.bioDesign.upsert({ where: { pageId: page.pageId }, create: { pageId: page.pageId, ...rest }, update: rest });
+      return { ok: true, version: version + 1 };
+    });
+    return withLinks(userId, reply);
+  } catch (error) {
+    // Two tabs saved the very first draft at once.
+    if (isDuplicate(error)) return { ok: false, message: "Another tab saved this page at the same moment. Try again." };
+    await reportError("Save bio draft", error);
+    return { ok: false, message: OFFLINE };
+  }
+}
 
+const withLinks = async (userId: string, reply: DraftReply): Promise<DraftReply> =>
+  reply.newer ? { ...reply, newer: { ...reply.newer, links: await editorLinks(userId, linkItems(reply.newer.design).map(({ linkId }) => linkId)) } } : reply;
+
+/** What is missing before visitors may see it, or null. */
+function unfinished(design: Design): DraftReply | null {
+  for (const card of design.cards) {
+    if (card.hidden) continue;
+    const missing =
+      card.kind === "text" ? !card.text && "Write something on this card, or remove it."
+      : card.kind === "image" ? !card.image && "Choose a picture for this card, or remove it."
+      : !card.title && (card.kind === "heading" ? "Write the heading, or remove it." : "Give every link a title.");
+    if (missing) return { ok: false, message: missing, card: card.id };
+  }
+  return null;
+}
+
+/** Saves the draft and shows it to visitors, all at once. */
+export async function publishPage(version: number, sent: Design): Promise<DraftReply> {
+  const userId = await requireUserId();
+  const parsed = designSchema.safeParse(sent);
+  if (!parsed.success || !Number.isInteger(version)) return { ok: false, message: UNREADABLE };
+  const missing = unfinished(parsed.data);
+  if (missing) return missing;
   try {
     const refused = await refusal(userId);
-    if (refused) return now(false, refused);
-    const result = await db().$transaction(async (tx) => {
-      const [page] = await tx.$queryRaw<
-        { id: string; version: number; title: string | null; about: string | null; showCounts: boolean; publishedAt: Date | null; blockedAt: Date | null }[]
-      >`SELECT "id", "version", "title", "about", "showCounts", "publishedAt", "blockedAt" FROM "BioPage" WHERE "ownerId" = ${userId} FOR UPDATE`;
-      if (!page) return "Choose a name for your page first.";
-      if (page.blockedAt) return BLOCKED_PAGE;
+    if (refused) return { ok: false, message: refused };
+    const reply = await db().$transaction(async (tx): Promise<DraftReply & { pageId?: string }> => {
+      const page = await open(tx, userId, parsed.data);
+      if (!page) return { ok: false, message: GONE };
+      if (page.blocked) return { ok: false, message: BLOCKED_PAGE };
+      const { pageId, design } = page;
       if (page.version !== version) {
-        // The same change sent twice is not a conflict: its first answer may have been lost.
-        const stored = await tx.bioItem.findMany({
-          where: { pageId: page.id, removedAt: null, link: { deletedAt: null } },
-          orderBy: [{ position: "asc" }, { id: "asc" }],
-          select: { linkId: true, title: true, hiddenAt: true },
-        });
-        const before = [page.title ?? "", page.about ?? "", page.showCounts, page.publishedAt !== null, stored.map((row) => [row.linkId, row.title, row.hiddenAt !== null])];
-        const wanted = [title, about, showCounts, published, items.map((item) => [item.id, item.title, item.hidden])];
-        return JSON.stringify(before) === JSON.stringify(wanted) ? { id: page.id, version: page.version } : OTHER_TAB;
+        if (page.published && sameDesign(design, page.live)) return { ok: true, version: page.version, pageId };
+        if (!sameDesign(design, page.draft)) return { ok: false, newer: { version: page.version, design: page.draft, links: {} } };
       }
-      const own = await tx.link.count({ where: { id: { in: ids }, ownerId: userId, deletedAt: null } });
-      if (own !== ids.length) return "One of these links was deleted. Reload the page, then try again.";
-
+      // A deleted link stays in the draft, where its card says so. Visitors do not get it.
+      const items = linkItems(design).filter(({ linkId }) => page.own.has(linkId));
       const at = new Date();
-      await tx.bioItem.updateMany({ where: { pageId: page.id, removedAt: null, linkId: { notIn: ids } }, data: { removedAt: at } });
+      await tx.bioItem.updateMany({ where: { pageId, removedAt: null, linkId: { notIn: items.map(({ linkId }) => linkId) } }, data: { removedAt: at } });
       if (items.length > 0) {
         // One statement for all links. A link that was taken off before comes back as the same row.
         await tx.$executeRaw`
           INSERT INTO "BioItem" ("id", "pageId", "linkId", "title", "position", "hiddenAt")
-          SELECT gen_random_uuid(), ${page.id}::uuid, t."id", t."title", t."position" - 1, CASE WHEN t."hidden" THEN ${at}::timestamptz END
-          FROM unnest(${ids}::uuid[], ${items.map((item) => item.title)}::text[], ${items.map((item) => item.hidden)}::boolean[])
+          SELECT gen_random_uuid(), ${pageId}::uuid, t."id", t."title", t."position" - 1, CASE WHEN t."hidden" THEN ${at}::timestamptz END
+          FROM unnest(${items.map(({ linkId }) => linkId)}::uuid[], ${items.map(({ title }) => title)}::text[], ${items.map(({ hidden }) => hidden)}::boolean[])
             WITH ORDINALITY AS t("id", "title", "hidden", "position")
           ON CONFLICT ("pageId", "linkId") DO UPDATE SET "title" = excluded."title", "position" = excluded."position", "removedAt" = NULL,
             "hiddenAt" = CASE WHEN excluded."hiddenAt" IS NULL THEN NULL ELSE coalesce("BioItem"."hiddenAt", excluded."hiddenAt") END`;
       }
+      const { publishedAt } = await tx.bioPage.findUniqueOrThrow({ where: { id: pageId }, select: { publishedAt: true } });
+      // The plain copy that older versions of the app read.
       const saved = await tx.bioPage.update({
-        where: { id: page.id },
+        where: { id: pageId },
         data: {
-          title: title || null,
-          about: about || null,
-          showCounts,
-          publishedAt: published ? (page.publishedAt ?? at) : null,
+          title: design.title || null,
+          about: design.about || null,
+          photoId: design.photo,
+          showCounts: design.showCounts,
+          publishedAt: publishedAt ?? at,
           version: { increment: 1 },
         },
-        select: { id: true, version: true },
+        select: { version: true },
       });
-      return saved;
+      const rest = { draft: design, draftVersion: page.version + 1, draftAt: at, live: design, liveAt: at, liveVersion: saved.version };
+      await tx.bioDesign.upsert({ where: { pageId }, create: { pageId, ...rest }, update: rest });
+      return { ok: true, version: page.version + 1, pageId };
     });
-    if (typeof result === "string") return now(false, result);
-    const cleared = await refreshPages({ pageId: result.id }, !published);
-    revalidatePath("/dashboard/bio");
-    return now(true, cleared ? "Saved." : SLOW, result.version);
+    const { pageId, ...rest } = reply;
+    if (!pageId) return withLinks(userId, rest);
+    const cleared = await refreshPages({ pageId });
+    return { ...rest, message: cleared ? undefined : SLOW };
   } catch (error) {
-    await reportError("Save bio page", error);
-    return now(false, OFFLINE);
+    await reportError("Publish bio page", error);
+    return { ok: false, message: OFFLINE };
   }
 }
 
-/** The photo stays stored, and nobody can open it any more. */
-export async function removePhoto(): Promise<SaveReply> {
+/** Nobody can open the page any more. The draft and everything on it stay. */
+export async function takeOffline(): Promise<DraftReply> {
   const userId = await requireUserId();
   try {
     const refused = await refusal(userId);
     if (refused) return { ok: false, message: refused };
-    const { count } = await db().bioPage.updateMany({ where: { ownerId: userId, blockedAt: null }, data: { photoId: null } });
-    if (count === 0) return { ok: false, message: BLOCKED_PAGE };
-    const cleared = await refreshPages({ ownerId: userId });
-    revalidatePath("/dashboard/bio");
-    return { ok: true, message: cleared ? "Photo removed." : SLOW };
+    await db().bioPage.updateMany({ where: { ownerId: userId, blockedAt: null }, data: { publishedAt: null } });
+    const cleared = await refreshPages({ ownerId: userId }, true);
+    return { ok: true, message: cleared ? "Your page is offline." : SLOW };
   } catch (error) {
-    await reportError("Remove bio photo", error);
+    await reportError("Take bio page offline", error);
     return { ok: false, message: OFFLINE };
+  }
+}
+
+/** The design that visitors see, to go back to. The editor puts it in the draft, so it can be undone. */
+export async function publicDesign(): Promise<{ design?: Design; links?: Record<string, EditorLink>; message?: string }> {
+  const userId = await requireUserId();
+  try {
+    const page = await db().bioPage.findUnique({ where: { ownerId: userId }, select: designFields });
+    if (!page) return { message: GONE };
+    const { live } = currentDesigns(page);
+    return { design: live, links: await editorLinks(userId, linkItems(live).map(({ linkId }) => linkId)) };
+  } catch (error) {
+    await reportError("Read public bio page", error);
+    return { message: OFFLINE };
+  }
+}
+
+export type NameCheck = { free: boolean; message: string; /** Free names that are like it. */ others: string[] };
+
+/** While someone types. Only claimName() decides, so two people can never get the same name. */
+export async function checkNameFree(typed: string): Promise<NameCheck> {
+  const userId = await requireUserId();
+  const text = typeof typed === "string" ? typed.slice(0, 100) : "";
+  try {
+    if (!(await allowed("draft", userId))) return { free: false, message: TOO_FAST, others: [] };
+    const checked = checkName(text);
+    const ideas = nameIdeas(checked.ok ? checked.value : text);
+    const names = [...(checked.ok ? [checked.value] : []), ...ideas];
+    const taken = await db().bioName.findMany({
+      where: { shape: { in: names.map(shapeOf) }, page: { ownerId: { not: userId } } },
+      select: { shape: true },
+    });
+    const gone = new Set(taken.map(({ shape }) => shape));
+    const others = ideas.filter((name) => !gone.has(shapeOf(name))).slice(0, 3);
+    if (!checked.ok) return { free: false, message: checked.error, others };
+    return gone.has(shapeOf(checked.value)) ? { free: false, message: NAME_TAKEN, others } : { free: true, message: "This name is free.", others: [] };
+  } catch (error) {
+    await reportError("Check bio name", error);
+    return { free: false, message: OFFLINE, others: [] };
   }
 }
 

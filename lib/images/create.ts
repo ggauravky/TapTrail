@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { ownCampaign } from "@/lib/campaigns/queries";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { reportError } from "@/lib/errors";
@@ -25,6 +26,7 @@ import { hasErrors, readOptions } from "@/lib/links/options";
 import { isLinkId } from "@/lib/links/queries";
 import { hashPassword } from "@/lib/security/password";
 import { allowed } from "@/lib/security/rate-limit";
+import { Denied, type Space } from "@/lib/teams/space";
 
 export type ImageState = Omit<FormState, "errors"> & {
   errors?: NonNullable<FormState["errors"]> & { image?: string; title?: string };
@@ -39,7 +41,7 @@ export type ImageState = Omit<FormState, "errors"> & {
  */
 export const imagePage = (id: string) => new URL(`/i/${id}`, env().NEXT_PUBLIC_APP_URL).href;
 
-export async function createImageLink(userId: string, data: FormData): Promise<ImageState> {
+export async function createImageLink(space: Space, data: FormData): Promise<ImageState> {
   const file = data.get("image");
   const title = text(data, "title").trim();
   const alias = text(data, "alias").trim() ? checkAlias(text(data, "alias")) : null;
@@ -63,21 +65,24 @@ export async function createImageLink(userId: string, data: FormData): Promise<I
   // Set once Cloudinary has the file and no link uses it yet.
   let loose: string | null = null;
   try {
-    const submitted = await findSubmitted(userId, requestKey);
+    const submitted = await findSubmitted(space.id, requestKey);
     if (submitted && !submitted.deletedAt) return { ok: true, id: submitted.id };
     // Its link was deleted since, so sending the form again asks for a new one.
     if (submitted) requestKey = null;
 
-    const refused = (await checkSpeed(userId)) ?? (await checkAccount(userId));
+    const refused = (await checkSpeed(space.userId)) ?? (await checkAccount(space));
     if (refused) return refused;
-    if ((await db().linkImage.count({ where: { ownerId: userId, erasedAt: null } })) >= IMAGES_PER_USER) {
+    if ((await db().linkImage.count({ where: { ownerId: space.id, erasedAt: null } })) >= IMAGES_PER_USER) {
       return { message: `You reached the limit of ${IMAGES_PER_USER} images. Deleted ones count too, because TapTrail keeps them.` };
     }
+    const wanted = text(data, "campaignId");
+    const campaign = wanted ? await ownCampaign(space.id, wanted) : null;
+    if (wanted && !campaign) return { errors: { campaign: "This campaign no longer exists. Choose another one." } };
     // Asked before the upload, so a taken name costs nothing.
     if (alias?.ok && (await db().link.count({ where: { code: alias.value } })) > 0) return { errors: { alias: TAKEN } };
-    const unchecked = await checkBrowser(userId, data);
+    const unchecked = await checkBrowser(space.userId, data);
     if (unchecked) return unchecked;
-    if (!(await allowed("imageDay", userId))) return { message: "You reached today’s limit of 30 images." };
+    if (!(await allowed("imageDay", space.userId))) return { message: "You reached today’s limit of 30 images." };
 
     const id = randomUUID();
     let stored: Awaited<ReturnType<typeof uploadImage>>;
@@ -92,20 +97,22 @@ export async function createImageLink(userId: string, data: FormData): Promise<I
     }
     loose = stored.publicId;
 
-    await touchUser(userId);
+    await touchUser(space.id);
     const { password, ...rest } = options;
     const destination = imagePage(id);
     const link = await insertLink(
       {
         ...rest,
-        ownerId: userId,
+        ownerId: space.id,
+        campaignId: campaign?.id,
         destination,
         host: hostOf(destination),
         requestKey,
         passwordHash: password ? await hashPassword(password) : null,
-        image: { create: { id, ownerId: userId, title: title || null, ...stored } },
+        image: { create: { id, ownerId: space.id, title: title || null, ...stored } },
       },
       alias?.ok ? alias.value : null,
+      space,
     );
     if (!link) return { errors: { alias: TAKEN } };
     // Another request with the same key was faster, and its link has its own file.
@@ -113,6 +120,7 @@ export async function createImageLink(userId: string, data: FormData): Promise<I
     await updateCache([link.code], false);
     return { ok: true, id: link.id };
   } catch (error) {
+    if (error instanceof Denied) return { message: error.message };
     await reportError("Create image link", error);
     return { message: OFFLINE };
   } finally {

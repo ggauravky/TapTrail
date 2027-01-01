@@ -171,6 +171,7 @@ export default function PrivacyPage() {
             ["Protecting the way to Google and back", "When you continue with Google", "Up to 10 minutes"],
             ["One try with a passkey", "When you use or add a passkey", "Up to 5 minutes"],
             ["Showing a locked picture", "When you pass its check", "5 minutes"],
+            ["Which team you are working in", "When you choose a team", "1 year, or until you go back to your own links"],
             ["Light or dark", "When you choose one", "Until you clear it"],
             ["That you closed the cookie note", "When you press “Got it”", "Until you clear it"],
           ]}

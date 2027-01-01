@@ -31,6 +31,7 @@ export type LinkItem = {
   clickLimit: number | null;
   locked: boolean;
   tags: string[];
+  campaign: { id: string; name: string } | null;
   clicks: number;
   created: string;
 };
@@ -246,7 +247,7 @@ function LinkDialogs({ link, open, setOpen, remove }: { link: LinkItem; open: Op
 }
 
 /** Copy, QR and a menu, for one row of the list. */
-export function RowActions({ link, onToggle, onDelete }: { link: LinkItem; onToggle: () => void; onDelete: () => void }) {
+export function RowActions({ link, canEdit, onToggle, onDelete }: { link: LinkItem; canEdit: boolean; onToggle: () => void; onDelete: () => void }) {
   const [copied, copy] = useCopy(link.url);
   const [open, setOpen] = useState<Open>(null);
 
@@ -278,7 +279,7 @@ export function RowActions({ link, onToggle, onDelete }: { link: LinkItem; onTog
             <Share2 aria-hidden="true" />
             Tagged copy
           </MenuItem>
-          {link.state === "blocked" ? null : (
+          {link.state === "blocked" || !canEdit ? null : (
             <>
               <MenuItem onClick={() => setOpen("edit")}>
                 <Pencil aria-hidden="true" />
@@ -290,10 +291,12 @@ export function RowActions({ link, onToggle, onDelete }: { link: LinkItem; onTog
               </MenuItem>
             </>
           )}
-          <MenuItem className="text-destructive" onClick={() => setOpen("delete")}>
-            <Trash2 aria-hidden="true" />
-            Delete
-          </MenuItem>
+          {canEdit ? (
+            <MenuItem className="text-destructive" onClick={() => setOpen("delete")}>
+              <Trash2 aria-hidden="true" />
+              Delete
+            </MenuItem>
+          ) : null}
         </MenuContent>
       </Menu>
       <LinkDialogs link={link} open={open} setOpen={setOpen} remove={onDelete} />
@@ -302,7 +305,7 @@ export function RowActions({ link, onToggle, onDelete }: { link: LinkItem; onTog
 }
 
 /** The same actions as full buttons, for the link's own page. */
-export function LinkToolbar({ link }: { link: LinkItem }) {
+export function LinkToolbar({ link, canEdit }: { link: LinkItem; canEdit: boolean }) {
   const [copied, copy] = useCopy(link.url);
   const [state, setState] = useOptimistic(link.state);
   const [, start] = useTransition();
@@ -329,7 +332,7 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
         <QrCode aria-hidden="true" />
         QR code
       </Button>
-      {link.state === "blocked" ? null : (
+      {link.state === "blocked" || !canEdit ? null : (
         <>
           <Button variant="outline" onClick={() => setOpen("edit")}>
             <Pencil aria-hidden="true" />
@@ -341,10 +344,12 @@ export function LinkToolbar({ link }: { link: LinkItem }) {
           </Button>
         </>
       )}
-      <Button variant="danger" onClick={() => setOpen("delete")}>
-        <Trash2 aria-hidden="true" />
-        Delete
-      </Button>
+      {canEdit ? (
+        <Button variant="danger" onClick={() => setOpen("delete")}>
+          <Trash2 aria-hidden="true" />
+          Delete
+        </Button>
+      ) : null}
       <LinkDialogs link={link} open={open} setOpen={setOpen} remove={() => deleteAndLeave(link.id)} />
     </div>
   );

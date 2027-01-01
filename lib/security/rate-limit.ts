@@ -34,6 +34,18 @@ const rules = {
   mcp: [60, "1 m"],
   /** New links per user through assistants, which cannot pass the browser check. */
   mcpDay: [100, "1 d"],
+  /** New links per user from CSV files. */
+  importDay: [500, "1 d"],
+  /** Files and batches of a CSV upload, per user. */
+  importBatch: [60, "1 m"],
+  /** Requests to the public API: per key, and per owner of the links each day. */
+  api: [60, "1 m"],
+  apiDay: [1000, "1 d"],
+  /** Teams: everything about members and invites, and accepting an invite, per user. */
+  team: [30, "1 m"],
+  inviteDay: [40, "1 d"],
+  /** Saved drafts and name checks of a bio page, per user. The editor saves while people type. */
+  draft: [120, "1 m"],
   /** Requests with a wrong key, per network. Good keys from the same network still work. */
   wrongKey: [20, "1 m"],
   /** New API keys per user, and those made without the browser check. */
@@ -70,7 +82,7 @@ const limiters = new Map<string, Ratelimit>();
 export type Rule = keyof typeof rules | "click";
 
 /** Uses of these may be given back, so the library must not remember a "no" until the window ends. */
-const returnable = new Set<Rule>(["createMinute", "createDay", "mcpDay"]);
+const returnable = new Set<Rule>(["createMinute", "createDay", "mcpDay", "importDay"]);
 
 function limiter(rule: Rule): Ratelimit {
   let found = limiters.get(rule);
@@ -95,7 +107,7 @@ export async function usedUp(rule: Rule, key: string): Promise<boolean> {
 
 /** Limits with the user's ID as their key. The others only know a coded network, which is never kept. */
 const perUser = new Set<Rule>([
-  "createMinute", "createDay", "uncheckedMinute", "uncheckedDay", "change", "qr", "imageDay", "export", "mcpDay", "keyDay", "uncheckedKeyDay", "passkeyChange", "admin",
+  "createMinute", "createDay", "uncheckedMinute", "uncheckedDay", "change", "qr", "imageDay", "export", "mcpDay", "keyDay", "uncheckedKeyDay", "passkeyChange", "admin", "importDay", "importBatch", "team", "inviteDay", "draft",
 ]);
 
 /** What is left right now. Asking uses up nothing. */
@@ -109,6 +121,13 @@ export async function allowed(rule: Rule, key: string): Promise<boolean> {
   const { success } = await limiter(rule).limit(key);
   if (!success) note(rule, perUser.has(rule) ? key : "");
   return success;
+}
+
+/** The same, with what is left and when the window ends. For answers that say so. */
+export async function take(rule: Rule, key: string): Promise<{ ok: boolean; limit: number; left: number; reset: number }> {
+  const { success, limit, remaining, reset } = await limiter(rule).limit(key);
+  if (!success) note(rule, perUser.has(rule) ? key : "");
+  return { ok: success, limit, left: Math.max(0, remaining), reset };
 }
 
 /**
