@@ -118,7 +118,7 @@ describe("queries of pages", () => {
 
   it("checks every query, so a new one has to be added here", () => {
     // These work on data that is already loaded.
-    const plain = ["isLinkId", "toItem", "toChoice", "sameDesign", "currentDesigns", "withPictures", "countryName"];
+    const plain = ["isLinkId", "toItem", "toChoice", "sameDesign", "currentDesigns", "countryName"];
     // Only server actions call these, after a press.
     // Runs only after readProgress() has found the upload.
     plain.push("importProblems");

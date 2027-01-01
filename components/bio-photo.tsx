@@ -9,6 +9,20 @@ import { IMAGE_ACCEPT } from "@/lib/images/limits";
 import { shrinkImage, ShrinkError } from "@/lib/images/shrink";
 import { cn } from "cn";
 
+/** Makes a picture smaller and stores it. The message, if there is one, is for the user. */
+export async function sendPicture(file: File, use: PhotoUse): Promise<PhotoReply> {
+  try {
+    const data = new FormData();
+    data.set("image", await shrinkImage(file), "image");
+    data.set("use", use);
+    return await fetch("/api/bio/photo", { method: "POST", body: data })
+      .then((sent) => sent.json() as Promise<PhotoReply>)
+      .catch((): PhotoReply => ({ message: "The picture could not be sent. Check your connection, then try again." }));
+  } catch (problem) {
+    return { message: problem instanceof ShrinkError ? problem.message : "This picture could not be opened. Try another file." };
+  }
+}
+
 /** Sends a picture at once. Visitors see it only after the page is published. */
 export function PictureField({ label, hint, use, picture, onChange }: { label: string; hint?: string; use: PhotoUse; picture: string | null; onChange: (picture: string | null, ratio: number | null) => void }) {
   const id = useId();
@@ -24,18 +38,9 @@ export function PictureField({ label, hint, use, picture, onChange }: { label: s
     if (!file || busy) return;
     setBusy(true);
     setError(undefined);
-    try {
-      const data = new FormData();
-      data.set("image", await shrinkImage(file), "image");
-      data.set("use", use);
-      const reply = await fetch("/api/bio/photo", { method: "POST", body: data })
-        .then((sent) => sent.json() as Promise<PhotoReply>)
-        .catch((): PhotoReply => ({ message: "The picture could not be sent. Check your connection, then try again." }));
-      if (reply.id) latest.current(reply.id, reply.ratio ?? null);
-      else setError(reply.message);
-    } catch (problem) {
-      setError(problem instanceof ShrinkError ? problem.message : "This picture could not be opened. Try another file.");
-    }
+    const reply = await sendPicture(file, use);
+    if (reply.id) latest.current(reply.id, reply.ratio ?? null);
+    else setError(reply.message);
     setBusy(false);
   };
 

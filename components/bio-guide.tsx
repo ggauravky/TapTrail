@@ -89,7 +89,7 @@ export function Guide({ name, host, design, links, taken, onTheme, onAdd, onRemo
       </section>
       <section aria-label="Preview" className="lg:sticky lg:top-24">
         <div className="overflow-hidden rounded-[2.25rem] border-8 border-foreground/85 shadow-float">
-          <Preview name={name} design={design} links={links} className="mine h-[min(36rem,70dvh)] overflow-y-auto" />
+          <Preview name={name} design={design} links={links} className="h-[min(36rem,70dvh)] overflow-y-auto [--view:min(36rem,70dvh)]" />
         </div>
       </section>
     </div>

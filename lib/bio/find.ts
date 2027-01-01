@@ -1,8 +1,8 @@
 import "server-only";
 import { after } from "next/server";
 import { readPage, writePage, type CachedPage } from "@/lib/bio/cache";
-import { cardFace, isShown, type LinkFacts } from "@/lib/bio/cards";
-import { hasLink, pictureIds, reconcile, type Cover, type Design, type Theme } from "@/lib/bio/design";
+import { faceWith, isShown, type LinkFacts } from "@/lib/bio/cards";
+import { hasLink, inTime, pictureIds, reconcile, withPictures, type Backdrop, type Cover, type Design, type Theme } from "@/lib/bio/design";
 import { readDesign } from "@/lib/bio/design-schema";
 import { isNameShape, shapeOf } from "@/lib/bio/names";
 import { firstTheme } from "@/lib/bio/templates";
@@ -16,8 +16,8 @@ import { clientNetwork } from "@/lib/security/network";
 import { allowed, usedUp } from "@/lib/security/rate-limit";
 import { utcDay, visitorHash } from "@/lib/security/visitor";
 
-/** As in ViewCard, but `image` is the id of a picture. */
-export type PublicCard = ViewCard & { expiresAt: string | null };
+/** As in ViewCard, but `image` is the id of a picture. The dates are checked at every visit. */
+export type PublicCard = ViewCard & { from: string | null; until: string | null };
 
 export type PublicPage = {
   name: string;
@@ -27,6 +27,7 @@ export type PublicPage = {
   about: string | null;
   photo: string | null;
   cover: Cover | null;
+  backdrop: Backdrop | null;
   theme: Theme;
   cards: PublicCard[];
   /** Files of the pictures on the page, by id. */
@@ -40,7 +41,7 @@ const PAUSE_MS = 30_000;
 let pausedUntil = 0;
 
 /** A page without a design, from before there were any. */
-export const plainDesign = (): Design => ({ v: 1, title: "", about: "", photo: null, cover: null, showCounts: false, theme: firstTheme, cards: [] });
+export const plainDesign = (): Design => ({ v: 1, title: "", about: "", photo: null, cover: null, backdrop: null, highlight: null, showCounts: false, theme: firstTheme, cards: [] });
 
 type LinkRow = LinkFacts & { linkId: string; title: string; hidden: boolean; expiresAt: string | null };
 type PageRow = {
@@ -61,10 +62,9 @@ type PageRow = {
 /** Cards as visitors get them. */
 function toCards(design: Design, links: LinkRow[], files: Record<string, string>): PublicCard[] {
   const byId = new Map(links.map((link) => [link.linkId, link]));
-  return design.cards.flatMap((card) => {
-    const link = hasLink(card) ? byId.get(card.linkId) : undefined;
-    const own = "image" in card && card.image && !files[card.image] ? { ...card, image: null } : card;
-    return isShown(own, link) ? [{ ...cardFace(own, link), expiresAt: link?.expiresAt ?? null }] : [];
+  return withPictures(design, new Set(Object.keys(files))).cards.flatMap((card) => {
+    if (!isShown(card, hasLink(card) ? byId.get(card.linkId) : undefined)) return [];
+    return [{ ...faceWith(card, (linkId) => byId.get(linkId)), from: card.from, until: card.until, lit: card.id === design.highlight }];
   });
 }
 
@@ -108,6 +108,7 @@ async function load(shape: string): Promise<CachedPage> {
     about: row.about,
     photo: design.photo && files[design.photo] ? design.photo : null,
     cover: design.cover && files[design.cover.image] ? design.cover : null,
+    backdrop: design.backdrop && files[design.backdrop.image] ? design.backdrop : null,
     theme: design.theme,
     cards: toCards(design, links, files),
     files,
@@ -150,9 +151,11 @@ export async function findPage(name: string, headers: Headers): Promise<Found> {
   }
   if (!("page" in found)) return found;
   const now = Date.now();
+  const over = ({ expiresAt }: ViewCard) => Boolean(expiresAt) && Date.parse(expiresAt!) <= now;
   const cards = found.page.cards.flatMap((card) => {
-    if (!card.expiresAt || Date.parse(card.expiresAt) > now) return [card];
-    return card.kind === "image" ? [{ ...card, code: null }] : [];
+    if (!inTime(card, now)) return [];
+    if (card.pictures) return [{ ...card, pictures: card.pictures.map((one) => (over(one) ? { ...one, code: null } : one)) }];
+    return !over(card) ? [card] : card.kind === "image" ? [{ ...card, code: null }] : [];
   });
   return { page: { ...found.page, cards } };
 }

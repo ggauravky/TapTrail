@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import nextConfig from "@/next.config";
 import { step } from "@/components/use-bio-draft";
-import { asKind, cardFace, duplicated, firstTitle, isShown, type LinkFacts } from "@/lib/bio/cards";
+import { asKind, cardFace, duplicated, faceWith, firstTitle, isShown, type LinkFacts } from "@/lib/bio/cards";
 import { contrast } from "@/lib/bio/colors";
-import { contrastProblems, linkItems, reconcile, type Card, type Design } from "@/lib/bio/design";
+import { contrastProblems, DIM_SAFE, inTime, linkItems, pictureIds, reconcile, sameTheme, withPictures, type Card, type Design } from "@/lib/bio/design";
 import { designSchema, readDesign } from "@/lib/bio/design-schema";
 import type { PublicCard, PublicPage } from "@/lib/bio/find";
 import { iconFor } from "@/lib/bio/icons";
@@ -11,8 +11,9 @@ import { cleanText } from "@/lib/bio/limits";
 import { checkName, nameIdeas, shapeOf } from "@/lib/bio/names";
 import { moved } from "@/lib/bio/order";
 import { bioHtml } from "@/lib/bio/page";
+import { coloursFrom, dimFor, fromHsl } from "@/lib/bio/pixels";
 import { firstTheme, templates } from "@/lib/bio/templates";
-import { bioBody, themeCss } from "@/lib/bio/view";
+import { BIO_STYLE, bioBody, themeCss } from "@/lib/bio/view";
 import { RESERVED } from "@/lib/links/code";
 import { sourceName, toCopySource } from "@/lib/links/source";
 import { codeFrom, pageNameFrom } from "@/lib/reports/reasons";
@@ -43,8 +44,8 @@ describe("names of bio pages", () => {
 });
 
 describe("the public page", () => {
-  const card: PublicCard = { kind: "link", size: "wide", code: "abc", title: "Shop", text: "shop.example", icon: "link", image: null, locked: false, clicks: null, expiresAt: null };
-  const page: PublicPage = { name: "maya", ownerId: "user_secret", title: null, about: null, photo: null, cover: null, theme: firstTheme, cards: [card], files: {} };
+  const card: PublicCard = { kind: "link", size: "wide", code: "abc", title: "Shop", text: "shop.example", icon: "link", image: null, locked: false, clicks: null, expiresAt: null, from: null, until: null };
+  const page: PublicPage = { name: "maya", ownerId: "user_secret", title: null, about: null, photo: null, cover: null, backdrop: null, theme: firstTheme, cards: [card], files: {} };
   const attack = `"><script>alert(1)</script><img src=x onerror='x'>&`;
 
   it("never lets text from people become HTML", () => {
@@ -74,10 +75,10 @@ describe("the public page", () => {
   });
 });
 
-const base = { size: "wide", hidden: false } as const;
+const base = { size: "wide", hidden: false, from: null, until: null } as const;
 const id = (n: number) => `00000000-0000-7000-8000-00000000000${n}`;
 const linkCard = (n: number, title = `Link ${n}`): Card => ({ ...base, id: `c${n}`, kind: "link", linkId: id(n), title, note: "", icon: null, image: null });
-const design = (...cards: Card[]): Design => ({ v: 1, title: "", about: "", photo: null, cover: null, showCounts: false, theme: firstTheme, cards });
+const design = (...cards: Card[]): Design => ({ v: 1, title: "", about: "", photo: null, cover: null, backdrop: null, highlight: null, showCounts: false, theme: firstTheme, cards });
 const plain = { title: "", about: "", photo: null, showCounts: false };
 
 describe("cards", () => {
@@ -116,7 +117,7 @@ describe("pictures, the cover and the icons", () => {
   const link: LinkFacts = { code: "abc", open: true, host: "shop.example", locked: false, image: false, clicks: null };
   const draw = (change: Partial<Picture> = {}, facts: LinkFacts | undefined = link) => {
     const face = cardFace({ ...shot, ...change }, facts);
-    return bioBody({ name: "maya", title: null, about: null, photo: null, cover: null, theme: firstTheme, cards: [{ ...face, image: face.image && `/x/${face.image}` }] });
+    return bioBody({ name: "maya", title: null, about: null, photo: null, cover: null, backdrop: null, theme: firstTheme, cards: [{ ...face, image: face.image && `/x/${face.image}` }] });
   };
   const top = (n: number): Card => ({ ...base, id: `s${n}`, kind: "social", top: true, linkId: id(n), title: `Site ${n}`, icon: null, image: null });
 
@@ -168,7 +169,7 @@ describe("pictures, the cover and the icons", () => {
   });
   it("put profiles in a row under the name, outside the grid", () => {
     const cards = [top(1), top(2)].map((card) => cardFace(card, { ...link, host: "www.instagram.com" }));
-    const html = bioBody({ name: "maya", title: null, about: null, photo: null, cover: { image: "/x/c", look: "behind", x: 10, y: 50 }, theme: firstTheme, cards });
+    const html = bioBody({ name: "maya", title: null, about: null, photo: null, cover: { image: "/x/c", look: "behind", x: 10, y: 50 }, backdrop: null, theme: firstTheme, cards });
     expect(html.match(/class="dot"/g)).toHaveLength(2);
     expect(html).toContain('aria-label="Site 1"');
     expect(html).not.toMatch(/class="c |No links here yet/);
@@ -226,6 +227,89 @@ describe("a stored design", () => {
     const after = reconcile(before, { ...plain, title: "New" }, [{ linkId: id(2), title: "Renamed", hidden: true }, { linkId: id(3), title: "Third", hidden: false }]);
     expect(after.title).toBe("New");
     expect(after.cards.map((card) => [card.kind, "title" in card && card.title, card.hidden])).toEqual([["heading", "Hi", false], ["link", "Renamed", true], ["link", "Third", false]]);
+  });
+});
+
+describe("galleries, dates and the one highlight", () => {
+  const shot = (n: number, linkId: string | null = null) => ({ id: `s${n}`, image: id(n), alt: "", caption: `Shot ${n}`, linkId, x: 50, y: 20 });
+  const gallery: Extract<Card, { kind: "gallery" }> = { ...base, id: "g", kind: "gallery", shape: "tall", pictures: [shot(4, id(1)), shot(5, id(2)), shot(6)] };
+  const facts = (open: boolean): LinkFacts => ({ code: "abc", open, host: null, locked: false, image: false, clicks: null });
+  const view = { name: "maya", title: null, about: null, photo: null, cover: null, backdrop: null, theme: firstTheme };
+
+  it("draw every picture, and a link only where one works", () => {
+    const html = bioBody({ ...view, cards: [faceWith(gallery, (link) => facts(link === id(1)))] });
+    expect(html.match(/<img /g)).toHaveLength(3);
+    expect(html.match(/<a class="box"/g)).toHaveLength(1);
+    expect(html).toContain('tabindex="0" aria-label="3 pictures in a row"');
+    expect(html).toContain("object-position:50% 20%");
+  });
+  it("never let a title become HTML", () => {
+    const html = bioBody({ ...view, cards: [faceWith({ ...gallery, pictures: [{ ...shot(4), caption: "<script>", alt: '" onload="x' }] }, () => undefined)] });
+    expect(html).not.toMatch(/<script>|" onload="/);
+  });
+  it("count their links and pictures, and keep a picture whose link is gone", () => {
+    const page = { ...design(gallery), backdrop: { image: id(8), x: 50, y: 50, dim: 55 } };
+    expect(linkItems(page)).toEqual([{ linkId: id(1), title: "Shot 4", hidden: false }, { linkId: id(2), title: "Shot 5", hidden: false }]);
+    expect(pictureIds(page)).toEqual([id(8), id(4), id(5), id(6)]);
+    const after = reconcile(page, plain, [{ linkId: id(2), title: "Shot 5", hidden: false }]);
+    expect(after.cards).toHaveLength(1);
+    expect(after.cards[0]).toMatchObject({ pictures: [{ linkId: null }, { linkId: id(2) }, { linkId: null }] });
+    const erased = withPictures(page, new Set([id(5)]));
+    expect([erased.backdrop, erased.cards[0]]).toMatchObject([null, { pictures: [{ id: "s5" }] }]);
+  });
+  it("are refused with more than ten pictures or with code in them", () => {
+    const many = Array.from({ length: 11 }, (_, at) => ({ ...shot(4), id: `m${at}` }));
+    for (const wrong of [{ ...gallery, pictures: many }, { ...gallery, shape: "x" }, { ...gallery, from: "tomorrow" }]) expect(designSchema.safeParse(design(wrong as Card)).success).toBe(false);
+    expect(designSchema.safeParse({ ...design(), backdrop: { image: id(1), x: 50, y: 50, dim: 91 } }).success).toBe(false);
+    expect(designSchema.parse(design({ ...gallery, size: "small" })).cards[0].size).toBe("wide");
+  });
+  it("show a card from its first moment and up to its last", () => {
+    const [from, until] = ["2027-01-01T10:00:00.000Z", "2027-01-02T10:00:00.000Z"];
+    const on = (time: string, dates = { from: from as string | null, until: until as string | null }) => inTime(dates, Date.parse(time));
+    expect([on("2027-01-01T09:59:59Z"), on(from), on("2027-01-02T09:59:59Z"), on(until)]).toEqual([false, true, true, false]);
+    expect([on(until, { from, until: null }), on(until, { from: null, until: null })]).toEqual([true, true]);
+  });
+  it("leave a design from before as it was", () => {
+    const { backdrop, highlight, theme: { portrait, ...theme }, ...rest } = design(linkCard(1));
+    expect([backdrop, highlight, portrait]).toEqual([null, null, "circle"]);
+    const old = { ...rest, theme, cards: [{ id: "c1", kind: "link", size: "wide", hidden: false, linkId: id(1), title: "Link 1", note: "", icon: null, image: null }] };
+    expect(readDesign(old)).toEqual(design(linkCard(1)));
+    expect(bioBody({ ...view, cards: [cardFace(linkCard(1), facts(true))] })).not.toMatch(/backdrop|strip| lit/);
+  });
+  it("know a template again after it was stored", () => {
+    const stored = readDesign({ ...design(), theme: templates[3].theme })!.theme;
+    expect(sameTheme(stored, templates[3].theme)).toBe(true);
+    expect(sameTheme({ ...stored, font: "hand" }, templates[3].theme)).toBe(false);
+  });
+  it("move only for people who allow motion, and stand still in the end", () => {
+    expect(BIO_STYLE).toMatch(/@media \(prefers-reduced-motion:no-preference\)\{\.bio \.lit:after\{animation:bio-lit [^}]* 2\}\}/);
+    expect(bioBody({ ...view, cards: [{ ...cardFace(linkCard(1), facts(true)), lit: true }] })).toContain(" lit\"");
+  });
+});
+
+describe("colours and darkness from a picture", () => {
+  const filled = (...colours: string[]) => colours.flatMap((hex) => Array.from({ length: 50 }, () => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).concat(255)).flat());
+
+  it("are readable for every colour a picture can have", () => {
+    for (let hue = 0; hue < 360; hue += 10) {
+      for (const [saturation, lightness] of [[1, 0.5], [0.3, 0.8], [0.05, 0.3]]) {
+        const { light, dark } = coloursFrom(filled(fromHsl(hue, saturation, lightness), fromHsl((hue + 120) % 360, 0.9, 0.5)));
+        for (const background of ["plain", "fade"] as const) expect(contrastProblems({ ...firstTheme, background, light, dark })).toEqual([]);
+        for (const { accent, bg, card } of [light, dark]) expect(Math.min(contrast(accent, bg), contrast(accent, card)), `${hue}`).toBeGreaterThanOrEqual(4.5);
+        expect(designSchema.safeParse({ ...design(), theme: { ...firstTheme, light, dark } }).success).toBe(true);
+      }
+    }
+  });
+  it("stay grey for a grey picture, a see-through one and none at all", () => {
+    for (const pixels of [filled("#808080"), filled("#ffffff"), filled("#ff0000").map((part, at) => (at % 4 === 3 ? 0 : part)), []]) {
+      const { light } = coloursFrom(pixels);
+      expect(new Set([light.accent.slice(1, 3), light.accent.slice(3, 5), light.accent.slice(5)]).size).toBe(1);
+    }
+  });
+  it("ask for more black the brighter the picture is", () => {
+    expect([dimFor(filled("#000000")), dimFor(filled("#ffffff")), dimFor([])]).toEqual([0, DIM_SAFE, 0]);
+    expect(dimFor(filled("#808080"))).toBeGreaterThan(0);
+    expect(dimFor(filled("#808080"))).toBeLessThan(DIM_SAFE);
   });
 });
 

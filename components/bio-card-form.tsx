@@ -2,16 +2,19 @@
 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eye, EyeOff, Link2, Trash2, Unlink } from "lucide-react";
 import { useId, useState } from "react";
+import { GalleryFields } from "@/components/bio-gallery";
+import { Schedule } from "@/components/bio-schedule";
 import { FocusField } from "@/components/bio-focus";
 import { Options, type Links } from "@/components/bio-parts";
 import { PictureField } from "@/components/bio-photo";
 import { Field } from "@/components/field";
 import { leadsTo } from "@/components/link-actions";
+import { Toggle } from "@/components/studio-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { asKind } from "@/lib/bio/cards";
-import { CARD_TEXT_MAX, hasLink, isLinkCard, isTop, kindNames, MIDDLE, NOTE_MAX, pictureSizes, shapes, sizes, words, type Card } from "@/lib/bio/design";
+import { CARD_TEXT_MAX, gallerySizes, hasLink, isLinkCard, isTop, kindNames, MIDDLE, NOTE_MAX, pictureSizes, shapes, sizes, words, type Card, type GalleryPicture } from "@/lib/bio/design";
 import { iconNames, icons, iconSvg, type IconName } from "@/lib/bio/icons";
 import { ITEM_TITLE_MAX } from "@/lib/bio/limits";
 import type { LinkState } from "@/lib/links/state";
@@ -26,6 +29,10 @@ const closedNotes: Partial<Record<LinkState, string>> = {
 
 /** Why visitors cannot use the link of a card, or null. A picture stays on the page without its link. */
 export function closedNote(card: Card, links: Links): string | null {
+  if (card.kind === "gallery") {
+    const shut = card.pictures.filter(({ linkId }) => linkId && links[linkId]?.state !== "on").length;
+    return shut > 0 ? `${shut === 1 ? "The link of one picture is" : `The links of ${shut} pictures are`} closed, so visitors see ${shut === 1 ? "it" : "them"} without a link.` : null;
+  }
   if (!hasLink(card)) return null;
   const link = links[card.linkId];
   const why = link ? closedNotes[link.state] : "This link was deleted";
@@ -102,17 +109,19 @@ export function TextArea({ label, value, max, rows = 3, hint, invalid, onChange,
   );
 }
 
-export type CardTools = { onMove: (by: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; /** Opens the list of links for a picture. */ onPickLink: () => void };
+export type CardTools = { onMove: (by: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; /** Opens the list of links for a picture card, or for one picture of a gallery. */ onPickLink: (picture?: string) => void; onAppend: (picture: GalleryPicture) => void; onHighlight: (on: boolean) => void };
 
 /** Everything about one card. Beside the page on wide screens, in a sheet on phones. */
 export function CardForm({
-  card, links, place, count, images, problem, onChange, onPause, onMove, onDuplicate, onRemove, onPickLink,
+  card, links, place, count, images, lit, picking, problem, onChange, onPause, onMove, onDuplicate, onRemove, onPickLink, onAppend, onHighlight,
 }: {
   card: Card;
   links: Links;
   place: number;
   count: number;
   images: boolean;
+  lit: boolean;
+  picking: string | null;
   problem: string | null;
   onChange: (to: Card, group?: string) => void;
   onPause: () => void;
@@ -161,7 +170,7 @@ export function CardForm({
             <p className="font-semibold">Link (optional)</p>
             {card.linkId ? null : <p className="mt-1 text-sm text-pretty text-muted-foreground">Visitors who press the picture go to it, and the click is counted.</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={onPickLink}><Link2 aria-hidden="true" /> {card.linkId ? "Change link" : "Add a link"}</Button>
+              <Button variant="outline" onClick={() => onPickLink()}><Link2 aria-hidden="true" /> {card.linkId ? "Change link" : "Add a link"}</Button>
               {card.linkId ? <Button variant="ghost" onClick={() => onChange({ ...card, linkId: null })}><Unlink aria-hidden="true" /> Remove link</Button> : null}
             </div>
           </div>
@@ -193,6 +202,7 @@ export function CardForm({
           />
         </>
       ) : null}
+      {card.kind === "gallery" ? <GalleryFields card={card} links={links} start={picking} onChange={onChange} onAppend={onAppend} onPause={onPause} onPickLink={onPickLink} /> : null}
       {card.kind === "social" ? (
         <Options
           label="Place"
@@ -201,7 +211,8 @@ export function CardForm({
           onChange={(next) => onChange({ ...card, top: next === "icon" })}
         />
       ) : null}
-      {card.kind !== "heading" && !top ? <Options label="Size" options={card.kind === "image" ? pictureSizes : sizes} value={card.size} onChange={(size) => onChange({ ...card, size })} /> : null}
+      {card.kind === "gallery" ? <Options label="Size" options={gallerySizes} value={card.size === "large" ? "large" : "wide"} onChange={(size) => onChange({ ...card, size })} /> : null}
+      {card.kind !== "heading" && card.kind !== "gallery" && !top ? <Options label="Size" options={card.kind === "image" ? pictureSizes : sizes} value={card.size} onChange={(size) => onChange({ ...card, size })} /> : null}
       {isLinkCard(card) ? (
         <>
           <div className="space-y-2">
@@ -224,6 +235,15 @@ export function CardForm({
           {link.locked ? " Visitors need its password." : ""}
         </p>
       ) : null}
+      <div className="space-y-4 border-t pt-4">
+        {(hasLink(card) || lit) && !top ? (
+          <div>
+            <Toggle label="Highlight this card" checked={lit} onChange={onHighlight} />
+            <p className="text-sm text-pretty text-muted-foreground">It gets a ring that pulses twice when the page opens. Only one card can have it.</p>
+          </div>
+        ) : null}
+        <Schedule card={card} onChange={(dates) => onChange({ ...card, ...dates })} />
+      </div>
       <div className={cn("-mx-2 flex flex-wrap border-t pt-3")}>
         {/* Not `disabled`, which would take the focus away at the first and last place. */}
         <Button variant="ghost" aria-disabled={place === 0} onClick={() => place > 0 && onMove(-1)} className="px-3 aria-disabled:opacity-40">

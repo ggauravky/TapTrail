@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChartNoAxesColumn, Check, Copy, Ellipsis, Eye, Heading, ImageIcon, Link2, Moon, Palette, Pencil, Plus, QrCode, Redo2, RotateCcw, Share2, Star, Sun, Text, Undo2, UserRound, WifiOff, X } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumn, Check, Copy, Ellipsis, Eye, GalleryHorizontal, Heading, ImageIcon, Link2, Moon, Palette, Pencil, Plus, QrCode, Redo2, RotateCcw, Share2, Star, Sun, Text, Undo2, UserRound, WifiOff, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
@@ -25,7 +25,7 @@ import { useCopy } from "@/components/use-copy";
 import { answer } from "@/lib/answer";
 import { publicDesign, takeOffline } from "@/lib/bio/actions";
 import { duplicated, firstTitle } from "@/lib/bio/cards";
-import { CARDS_MAX, coverLooks, isTop, kindNames, linkItems, MIDDLE, type Card, type CardKind, type Theme } from "@/lib/bio/design";
+import { CARDS_MAX, coverLooks, GALLERY_MAX, isTop, kindNames, linkItems, MIDDLE, type Card, type CardKind, type Theme } from "@/lib/bio/design";
 import { ABOUT_MAX, ITEMS_MAX, PAGE_TITLE_MAX } from "@/lib/bio/limits";
 import { moved } from "@/lib/bio/order";
 import { bioPath } from "@/lib/bio/paths";
@@ -43,6 +43,7 @@ const addable: { kind: CardKind; icon: typeof Link2; text: string }[] = [
   { kind: "heading", icon: Heading, text: "A title above a group of cards" },
   { kind: "text", icon: Text, text: "A few lines of your own" },
   { kind: "image", icon: ImageIcon, text: "As large as you like, with a link if you want" },
+  { kind: "gallery", icon: GalleryHorizontal, text: "Up to ten pictures to swipe through, each with its own link" },
 ];
 
 const wide = "(min-width: 64rem)";
@@ -70,6 +71,8 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
   const [chosen, setChosen] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ card: string | null; message: string } | null>(null);
   const [sheet, setSheet] = useState<"add" | "card" | "design" | "profile" | null>(null);
+  /** The picture of a gallery that the chosen link is for. */
+  const [picking, setPicking] = useState<string | null>(null);
   const [adding, setAdding] = useState<LinkKind | "picture" | null>(null);
   const [asking, setAsking] = useState<"rename" | "qr" | "offline" | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -119,9 +122,9 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
       setSheet(null);
       return setAdding(kind);
     }
-    const base = { id: newId(), hidden: false };
+    const base = { id: newId(), hidden: false, from: null, until: null };
     const next: Card =
-      kind === "heading" ? { ...base, kind, size: "wide", title: "" } : kind === "text" ? { ...base, kind, size: "wide", text: "" } : { ...base, kind, size: "wide", image: null, alt: "", caption: "", linkId: null, words: "over", shape: "original", ratio: null, ...MIDDLE };
+      kind === "heading" ? { ...base, kind, size: "wide", title: "" } : kind === "text" ? { ...base, kind, size: "wide", text: "" } : kind === "gallery" ? { ...base, kind, size: "wide", shape: "square", pictures: [] } : { ...base, kind, size: "wide", image: null, alt: "", caption: "", linkId: null, words: "over", shape: "original", ratio: null, ...MIDDLE };
     insert(next);
     choose(next.id);
     show(next.id);
@@ -145,7 +148,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
     if (!hasRoom()) return;
     const known = learn(link);
     if (!known) return;
-    const base = { id: newId(), hidden: false, linkId: link.id, title: firstTitle({ ...factsOf(known, false), title: link.image?.title }), icon: null, image: null };
+    const base = { id: newId(), hidden: false, from: null, until: null, linkId: link.id, title: firstTitle({ ...factsOf(known, false), title: link.image?.title }), icon: null, image: null };
     insert(kind === "social" ? { ...base, kind, size: "small", top: true } : { ...base, kind, size: "wide", note: "" });
     toast(`${kindNames[kind]} added`);
   };
@@ -236,7 +239,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
             Nobody can open {address}, and you cannot change it. Your short links are not affected by this.
           </p>
         </div>
-        <Preview name={page.name} design={design} links={links} className="mine max-h-[70dvh] overflow-y-auto rounded-3xl border shadow-card" />
+        <Preview name={page.name} design={design} links={links} className="max-h-[70dvh] [--view:70dvh] overflow-y-auto rounded-3xl border shadow-card" />
       </div>
     );
   }
@@ -283,9 +286,14 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
       onMove={(by) => move(design.cards.indexOf(card), design.cards.indexOf(mates[place + by]))}
       onDuplicate={() => twin(card.id)}
       onRemove={() => remove(card.id)}
-      onPickLink={() => {
+      lit={design.highlight === card.id}
+      picking={picking}
+      onHighlight={(on) => change((now) => ({ ...now, highlight: on ? card.id : null }))}
+      onAppend={(picture) => setCards((cards) => cards.map((one) => (one.id === card.id && one.kind === "gallery" && one.pictures.length < GALLERY_MAX ? { ...one, pictures: [...one.pictures, picture] } : one)))}
+      onPickLink={(picture) => {
         // One window at a time on a phone. closePicker() brings this one back.
         setSheet(null);
+        setPicking(picture ?? null);
         setAdding("picture");
       }}
     />
@@ -314,7 +322,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
     setSheet(null);
     if (!isWide) setView("preview");
   };
-  const designPanel = <DesignPanel theme={design.theme} change={change} onTry={tryTheme} />;
+  const designPanel = <DesignPanel design={design} images={images} change={change} onPause={pause} onTry={tryTheme} />;
   const profile = (
     <div className="space-y-5">
       {images ? <PictureField label="Photo" use="photo" picture={design.photo} onChange={(photo) => change((now) => ({ ...now, photo }))} /> : null}
@@ -446,16 +454,17 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
       onMove={move}
       onSize={(id, pulled) => setCards((cards) => {
         // The height of a picture comes from its shape, so pulling only makes it wide or narrow.
-        const size = pulled === "large" && cards.some((one) => one.id === id && one.kind === "image") ? "wide" : pulled;
+        const kind = cards.find((one) => one.id === id)?.kind;
+        const size = kind === "gallery" || (pulled === "large" && kind === "image") ? "wide" : pulled;
         return cards.some((one) => one.id === id && one.size !== size) ? cards.map((one) => (one.id === id ? { ...one, size } : one)) : cards;
       }, `${id} size`)}
       onPause={pause}
-      className={cn("mine", isWide ? "min-h-[calc(100dvh-12rem)] rounded-2xl border [&_.back]:rounded-t-[0.95rem]! [&_.behind]:rounded-t-[0.95rem]!" : "min-h-full pb-24")}
+      className={cn("mine", isWide ? "min-h-[calc(100dvh-12rem)] rounded-2xl border [&_.back]:rounded-t-[0.95rem]! [&_.backdrop]:rounded-[0.95rem] [&_.behind]:rounded-t-[0.95rem]!" : "min-h-full pb-24")}
     >
       <button
         type="button"
         onClick={() => (isWide ? (choose(null), setSaid("Choose a kind of card on the left.")) : setSheet("add"))}
-        className="mt-(--gap) flex min-h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-(--radius) border-2 border-dashed border-(--soft) font-semibold text-(--fg) outline-none hover:bg-(--tint) focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--fg)"
+        className="add mt-(--gap) flex min-h-16 w-full cursor-pointer items-center justify-center gap-2 rounded-(--radius) border-2 border-dashed border-(--soft) font-semibold text-(--fg) outline-none hover:bg-(--tint) focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-(--fg)"
       >
         <Plus aria-hidden="true" className="size-5" />
         {design.cards.length === 0 ? "Add your first card" : "Add a card"}
@@ -477,8 +486,8 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
         taken={adding === "picture" ? NONE : new Set(linkItems(design).map(({ linkId }) => linkId))}
         onAdd={(link) => {
           if (adding !== "picture") return addLink(link, adding ?? "link");
-          if (card?.kind !== "image" || !learn(link)) return;
-          edit({ ...card, linkId: link.id });
+          if ((card?.kind !== "image" && card?.kind !== "gallery") || !learn(link)) return;
+          edit(card.kind === "image" ? { ...card, linkId: link.id } : { ...card, pictures: card.pictures.map((one) => (one.id === picking ? { ...one, linkId: link.id } : one)) });
           closePicker();
         }}
         open={adding !== null}
@@ -536,7 +545,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
         </div>
         <div className="empty:hidden space-y-2 px-2 pt-2 not-empty:pb-2">{notices}</div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          {view === "edit" ? canvas : <Preview name={page.name} design={shown} links={links} className="mine min-h-full" />}
+          {view === "edit" ? canvas : <Preview name={page.name} design={shown} links={links} className="min-h-full" />}
         </div>
         {view === "edit" ? (
           <nav aria-label="Edit your page" className="grid grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)]">
@@ -610,7 +619,7 @@ export function BioEditor({ page, host, url, images }: { page: EditorPage; host:
             {lamp}
           </div>
           <div className="overflow-hidden rounded-[2.25rem] border-8 border-foreground/85 shadow-float">
-            <Preview name={page.name} design={shown} links={links} className="mine h-[min(42rem,calc(100dvh-14rem))] overflow-y-auto" />
+            <Preview name={page.name} design={shown} links={links} className="h-[min(42rem,calc(100dvh-14rem))] overflow-y-auto [--view:min(42rem,calc(100dvh-14rem))]" />
           </div>
         </section>
       </div>

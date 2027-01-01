@@ -2,10 +2,11 @@
 
 import { Check, TriangleAlert } from "lucide-react";
 import { useState } from "react";
+import { BackdropField, PictureColours } from "@/components/bio-backdrop";
 import { Options, type Change } from "@/components/bio-parts";
 import { ColorField } from "@/components/studio-parts";
 import { Button } from "@/components/ui/button";
-import { choices, contrastProblems, type Palette, type Theme } from "@/lib/bio/design";
+import { choices, contrastProblems, sameTheme, type Design, type Palette, type Theme } from "@/lib/bio/design";
 import { findTemplate, templates } from "@/lib/bio/templates";
 import { cardHtml, themeClass, themeCss, type ViewCard } from "@/lib/bio/view";
 import { cn } from "cn";
@@ -51,18 +52,19 @@ export function Templates({ current, onTry }: { current: string; onTry: (theme: 
   );
 }
 
-export function DesignPanel({ theme, change, onTry }: { theme: Theme; change: Change; onTry: (theme: Theme) => void }) {
+export function DesignPanel({ design, images, change, onPause, onTry }: { design: Design; images: boolean; change: Change; onPause: () => void; onTry: (theme: Theme) => void }) {
+  const { theme, backdrop } = design;
   const [side, setSide] = useState<"light" | "dark">(theme.mode === "dark" ? "dark" : "light");
   const shown = theme.mode === "auto" ? side : theme.mode;
   const set = (part: Partial<Theme>) => change((now) => ({ ...now, theme: { ...now.theme, ...part } }));
   const colour = (name: keyof Palette) => (value: string) =>
     change((now) => ({ ...now, theme: { ...now.theme, [shown]: { ...now.theme[shown], [name]: value } } }), `colour ${shown} ${name}`);
-  const problems = contrastProblems(theme);
+  const problems = contrastProblems(theme, backdrop !== null);
   const first = findTemplate(theme.template)?.theme;
-  const same = first !== undefined && JSON.stringify(first) === JSON.stringify(theme);
+  const same = first !== undefined && sameTheme(first, theme);
   const fields: [keyof Palette, string][] = [
-    ["bg", "Background"],
-    ...(theme.background === "plain" ? [] : ([["bg2", theme.background === "fade" ? "Second colour" : "Pattern"]] as [keyof Palette, string][])),
+    ...(backdrop ? [] : ([["bg", "Background"]] as [keyof Palette, string][])),
+    ...(theme.background === "plain" || backdrop ? [] : ([["bg2", theme.background === "fade" ? "Second colour" : "Pattern"]] as [keyof Palette, string][])),
     ["card", "Cards"], ["text", "Text"], ["accent", "Main colour"],
   ];
   return (
@@ -81,6 +83,7 @@ export function DesignPanel({ theme, change, onTry }: { theme: Theme; change: Ch
             <ColorField key={`${shown} ${name}`} label={label} value={theme[shown][name]} onChange={colour(name)} />
           ))}
         </div>
+        {images ? <PictureColours design={design} onTry={onTry} /> : null}
         <div role="status">
           {problems.length > 0 ? (
             <ul className="space-y-1 rounded-lg border border-destructive/50 p-3">
@@ -99,12 +102,14 @@ export function DesignPanel({ theme, change, onTry }: { theme: Theme; change: Ch
       <section aria-labelledby="style" className="space-y-5 border-t pt-6">
         <h3 id="style" className="text-lg font-semibold">Style</h3>
         <Options label="Font" options={choices.font} value={theme.font} onChange={(font) => set({ font })} />
-        <Options label="Background" options={choices.background} value={theme.background} onChange={(background) => set({ background })} />
+        {images ? <BackdropField backdrop={backdrop} change={change} onPause={onPause} /> : null}
+        {backdrop ? null : <Options label="Background" options={choices.background} value={theme.background} onChange={(background) => set({ background })} />}
         <Options label="Cards" options={choices.button} value={theme.button} onChange={(button) => set({ button })} />
         <Options label="Corners" options={choices.shape} value={theme.shape} onChange={(shape) => set({ shape })} />
         <Options label="Shadow" options={choices.shadow} value={theme.shadow} onChange={(shadow) => set({ shadow })} />
         <Options label="Space between cards" options={choices.spacing} value={theme.spacing} onChange={(spacing) => set({ spacing })} />
         <Options label="Photo and name" options={choices.align} value={theme.align} onChange={(align) => set({ align })} />
+        <Options label="Shape of your photo" options={choices.portrait} value={theme.portrait} onChange={(portrait) => set({ portrait })} />
         {first && !same ? <Button variant="outline" onClick={() => set(first)}>Back to the template</Button> : null}
       </section>
     </div>

@@ -3,12 +3,13 @@
 import { Accessibility, KeyboardSensor, PointerActivationConstraints, PointerSensor, type DragEndEvent, type DragOverEvent } from "@dnd-kit/dom";
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
-import { EyeOff, GripVertical, TriangleAlert } from "lucide-react";
+import { Clock, EyeOff, GripVertical, TriangleAlert } from "lucide-react";
 import { useRef } from "react";
 import { closedNote } from "@/components/bio-card-form";
-import { coverOf, faceOf, photoUrl, type Links } from "@/components/bio-parts";
+import { timeNote } from "@/components/bio-schedule";
+import { backdropOf, coverOf, faceOf, photoUrl, type Links } from "@/components/bio-parts";
 import { isTop, kindNames, pictureSizes, sizes, type Card, type Design, type Size } from "@/lib/bio/design";
-import { cardClass, cardHtml, coverHtml, iconHtml, themeClass, topClass, whoHtml } from "@/lib/bio/view";
+import { backdropHtml, cardClass, cardHtml, coverHtml, iconHtml, themeClass, topClass, whoHtml } from "@/lib/bio/view";
 import { cn } from "cn";
 
 /** What to call a card when its title is missing or says nothing. */
@@ -33,8 +34,8 @@ function sizeFor(width: number, height: number, column: number): Size {
   return height > 165 ? "large" : "wide";
 }
 
-function Tile({ card, index, count, links, counts, chosen, problem, onChoose, onSize, onPause }: {
-  card: Card; index: number; count: number; links: Links; counts: boolean; chosen: boolean; problem: boolean;
+function Tile({ card, index, count, links, counts, lit, chosen, problem, onChoose, onSize, onPause }: {
+  card: Card; index: number; count: number; links: Links; counts: boolean; lit: boolean; chosen: boolean; problem: boolean;
   onChoose: () => void; onSize: (size: Size) => void; onPause: () => void;
 }) {
   const { ref, handleRef, isDragging } = useSortable({ id: card.id, index });
@@ -42,7 +43,8 @@ function Tile({ card, index, count, links, counts, chosen, problem, onChoose, on
   const face = faceOf(card, links, counts);
   const closed = closedNote(card, links);
   // A picture stays on the page when its link is closed.
-  const gone = closed !== null && card.kind !== "image";
+  const gone = closed !== null && card.kind !== "image" && card.kind !== "gallery";
+  const later = timeNote(card);
   const name = cardName(card);
 
   const resize = (event: React.PointerEvent<HTMLSpanElement>) => {
@@ -74,25 +76,26 @@ function Tile({ card, index, count, links, counts, chosen, problem, onChoose, on
       data-card={card.id}
       className={cn(
         cardClass(face),
+        lit && "lit",
         "group relative touch-pan-y rounded-(--radius) outline-2 outline-offset-4 outline-transparent select-none [-webkit-touch-callout:none]",
-        "hover:outline-(--line) has-focus-visible:outline-(--fg)",
-        chosen && "outline-(--fg)",
+        "hover:outline-(--line) has-focus-visible:outline-(--ring)",
+        chosen && "outline-(--ring)",
         problem && "outline-red-600 dark:outline-red-400",
         isDragging && "z-2 opacity-90",
       )}
     >
-      <div inert className={cn("grid min-w-0", (card.hidden || gone) && "opacity-45")} dangerouslySetInnerHTML={{ __html: cardHtml(emptyWords(face)) }} />
+      <div inert className={cn("grid min-w-0", (card.hidden || gone || later) && "opacity-45")} dangerouslySetInnerHTML={{ __html: cardHtml(emptyWords(face)) }} />
       <button
         type="button"
         aria-pressed={chosen}
-        aria-label={`Edit ${name}. ${kindNames[card.kind]}, ${(card.kind === "image" ? pictureSizes : sizes)[card.size].toLowerCase()}, ${index + 1} of ${count}${card.hidden ? ", hidden" : ""}${closed ? `. ${closed}` : ""}`}
+        aria-label={`Edit ${name}. ${kindNames[card.kind]}, ${(card.kind === "image" ? pictureSizes : sizes)[card.size].toLowerCase()}, ${index + 1} of ${count}${card.hidden ? ", hidden" : ""}${later ? `, ${later.toLowerCase()}` : ""}${closed ? `. ${closed}` : ""}`}
         onClick={onChoose}
         className="absolute inset-0 cursor-grab rounded-(--radius) outline-none active:cursor-grabbing"
       />
-      {card.hidden || closed ? (
+      {card.hidden || closed || later ? (
         <span aria-hidden="true" className="pointer-events-none absolute -top-2.5 left-3 flex items-center gap-1.5 rounded-full bg-foreground px-2.5 py-0.5 text-sm font-semibold text-background">
-          {card.hidden ? <EyeOff className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
-          {card.hidden ? "Hidden" : gone ? "Not shown" : "Link closed"}
+          {card.hidden ? <EyeOff className="size-3.5" /> : later ? <Clock className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
+          {card.hidden ? "Hidden" : later ? later : gone ? "Not shown" : "Link closed"}
         </span>
       ) : null}
       <button
@@ -124,20 +127,21 @@ function Tile({ card, index, count, links, counts, chosen, problem, onChoose, on
 /** A profile in the row of icons. Its form moves it, so the row needs no dragging. */
 function Dot({ card, place, count, links, chosen, problem, onChoose }: { card: Card; place: number; count: number; links: Links; chosen: boolean; problem: boolean; onChoose: () => void }) {
   const closed = closedNote(card, links);
+  const later = timeNote(card);
   return (
     <li data-card={card.id} className={cn("relative rounded-full outline-2 outline-offset-3 outline-transparent has-focus-visible:outline-current", chosen && "outline-current", problem && "outline-red-600 dark:outline-red-400")}>
-      <div inert className={cn((card.hidden || closed) && "opacity-40")} dangerouslySetInnerHTML={{ __html: iconHtml(faceOf(card, links, false)) }} />
+      <div inert className={cn((card.hidden || closed || later) && "opacity-40")} dangerouslySetInnerHTML={{ __html: iconHtml(faceOf(card, links, false)) }} />
       <button
         type="button"
         aria-pressed={chosen}
-        aria-label={`Edit ${cardName(card)}. Icon ${place} of ${count}${card.hidden ? ", hidden" : ""}${closed ? `. ${closed}` : ""}`}
+        aria-label={`Edit ${cardName(card)}. Icon ${place} of ${count}${card.hidden ? ", hidden" : ""}${later ? `, ${later.toLowerCase()}` : ""}${closed ? `. ${closed}` : ""}`}
         title={cardName(card)}
         onClick={onChoose}
         className="absolute inset-0 cursor-pointer rounded-full outline-none"
       />
-      {card.hidden || closed ? (
+      {card.hidden || closed || later ? (
         <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
-          {card.hidden ? <EyeOff className="size-3" /> : <TriangleAlert className="size-3" />}
+          {card.hidden ? <EyeOff className="size-3" /> : later ? <Clock className="size-3" /> : <TriangleAlert className="size-3" />}
         </span>
       ) : null}
     </li>
@@ -160,11 +164,12 @@ export function Canvas({ name, design, links, chosen, problem, onChoose, onProfi
   // Places in the grid, as places in the whole list.
   const at = (place: number) => design.cards.indexOf(cards[place]);
   return (
-    <div className={cn(themeClass(design.theme), className)}>
+    <div className={cn(themeClass(design.theme, design.backdrop !== null), className)}>
+      {design.backdrop ? <div inert className="contents" dangerouslySetInnerHTML={{ __html: backdropHtml(backdropOf(design)) }} /> : null}
       <div className="page">
         <div className={topClass(cover)}>
           {cover ? <div inert className="contents" dangerouslySetInnerHTML={{ __html: coverHtml(cover) }} /> : null}
-          <button type="button" aria-label="Edit pictures, name and text" onClick={onProfile} className="block w-full cursor-pointer rounded-2xl outline-2 outline-offset-8 outline-transparent hover:outline-(--line) focus-visible:outline-(--fg)">
+          <button type="button" aria-label="Edit pictures, name and text" onClick={onProfile} className="block w-full cursor-pointer rounded-2xl outline-2 outline-offset-8 outline-transparent hover:outline-(--line) focus-visible:outline-(--ring)">
             <div inert dangerouslySetInnerHTML={{ __html: whoHtml({ name, title: design.title.trim() || null, about: design.about.trim() || null, photo: design.photo && photoUrl(design.photo) }) }} />
           </button>
           {icons.length > 0 ? (
@@ -202,6 +207,7 @@ export function Canvas({ name, design, links, chosen, problem, onChoose, onProfi
                   count={cards.length}
                   links={links}
                   counts={design.showCounts}
+                  lit={design.highlight === card.id}
                   chosen={chosen === card.id}
                   problem={problem === card.id}
                   onChoose={() => onChoose(card.id)}

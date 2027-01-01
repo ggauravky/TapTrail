@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { cardFace, isShown, type LinkFacts } from "@/lib/bio/cards";
-import { hasLink, type Card, type Design } from "@/lib/bio/design";
+import { faceWith, isShown, withAddresses, type LinkFacts } from "@/lib/bio/cards";
+import { hasLink, inTime, type Card, type Design } from "@/lib/bio/design";
 import type { EditorLink } from "@/lib/bio/queries";
 import { bioBody, themeClass, type ViewCard } from "@/lib/bio/view";
 import { cn } from "cn";
@@ -28,13 +28,15 @@ export const factsOf = (link: EditorLink, counts: boolean): LinkFacts => ({
 /** The large picture at the top, as the editor may open it. */
 export const coverOf = ({ cover }: Design) => cover && { ...cover, image: photoUrl(cover.image) };
 
+/** The picture behind the page, the same way. */
+export const backdropOf = ({ backdrop }: Design) => backdrop && { ...backdrop, image: photoUrl(backdrop.image) };
+
 const linkOf = (card: Card, links: Links, counts: boolean) => {
   const link = hasLink(card) ? links[card.linkId] : undefined;
   return link && factsOf(link, counts);
 };
 export function faceOf(card: Card, links: Links, counts: boolean): ViewCard {
-  const face = cardFace(card, linkOf(card, links, counts));
-  return { ...face, image: face.image && photoUrl(face.image) };
+  return withAddresses(faceWith(card, (id) => links[id] && factsOf(links[id], counts)), photoUrl);
 }
 
 /** What visitors would see, as small as it is drawn. It cannot be used, only looked at. */
@@ -48,20 +50,21 @@ export function Preview({ name, design, links, className }: { name: string; desi
           about: design.about.trim() || null,
           photo: design.photo && photoUrl(design.photo),
           cover: coverOf(design),
+          backdrop: backdropOf(design),
           theme: design.theme,
-          cards: design.cards.filter((card) => isShown(card, linkOf(card, links, design.showCounts))).map((card) => faceOf(card, links, design.showCounts)),
+          cards: design.cards
+            .filter((card) => inTime(card) && isShown(card, linkOf(card, links, design.showCounts)))
+            .map((card) => ({ ...faceOf(card, links, design.showCounts), lit: card.id === design.highlight })),
         },
         true,
       ),
     [name, design, links],
   );
   return (
-    <div
-      inert
-      className={cn(themeClass(design.theme), className)}
-      // The same lines as the real page. bioBody() escapes every text in it.
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    // Two elements: the outer one may scroll, and the picture behind the page is as tall as the inner one.
+    <div inert className={cn("grid", className)}>
+      <div className={cn(themeClass(design.theme, design.backdrop !== null), "mine min-w-0")} dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
   );
 }
 

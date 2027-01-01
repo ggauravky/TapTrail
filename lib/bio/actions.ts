@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/auth";
 import { refreshPages } from "@/lib/bio/cache";
-import { CARDS_MAX, hasLink, linkItems, pictureIds, type Design } from "@/lib/bio/design";
+import { CARDS_MAX, GALLERY_MIN, keepLinks, linkItems, pictureIds, withPictures, type Design } from "@/lib/bio/design";
 import { designSchema } from "@/lib/bio/design-schema";
 import { ITEMS_MAX, NAMES_PER_MONTH } from "@/lib/bio/limits";
 import { checkName, NAME_TAKEN, nameIdeas, shapeOf } from "@/lib/bio/names";
-import { currentDesigns, designFields, editorLinks, sameDesign, toChoice, withPictures, type Choice, type EditorLink } from "@/lib/bio/queries";
+import { currentDesigns, designFields, editorLinks, sameDesign, toChoice, type Choice, type EditorLink } from "@/lib/bio/queries";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -105,7 +105,7 @@ async function open(tx: Prisma.TransactionClient, userId: string, sent: Design):
     tx.bioPhoto.findMany({ where: { id: { in: pictureIds(sent) }, pageId: page.id, erasedAt: null }, select: { id: true } }),
   ]);
   const known = new Set(links.map(({ id }) => id));
-  const design = withPictures({ ...sent, cards: sent.cards.flatMap((card) => (!hasLink(card) || known.has(card.linkId) ? [card] : card.kind === "image" ? [{ ...card, linkId: null }] : [])) }, new Set(photos.map(({ id }) => id)));
+  const design = withPictures({ ...sent, cards: keepLinks(sent.cards, (linkId) => known.has(linkId)) }, new Set(photos.map(({ id }) => id)));
   return {
     pageId: page.id,
     blocked: page.blockedAt !== null,
@@ -154,9 +154,12 @@ const withLinks = async (userId: string, reply: DraftReply): Promise<DraftReply>
 function unfinished(design: Design): DraftReply | null {
   for (const card of design.cards) {
     if (card.hidden) continue;
+    const named = (one: { linkId: string | null; caption: string; alt: string }) => !one.linkId || one.caption || one.alt;
     const missing =
-      card.kind === "text" ? !card.text && "Write something on this card, or remove it."
-      : card.kind === "image" ? (!card.image ? "Choose a picture for this card, or remove it." : card.linkId && !card.caption && !card.alt && "Give this picture a title, or say what it shows, so that everyone knows where it leads.")
+      card.from && card.until && Date.parse(card.from) >= Date.parse(card.until) ? "This card ends before it starts. Change one of its two dates."
+      : card.kind === "gallery" ? (card.pictures.length < GALLERY_MIN ? "Add at least two pictures to this gallery, or remove it." : !card.pictures.every(named) && "Give every picture with a link a title, or say what it shows, so that everyone knows where it leads.")
+      : card.kind === "text" ? !card.text && "Write something on this card, or remove it."
+      : card.kind === "image" ? (!card.image ? "Choose a picture for this card, or remove it." : !named(card) && "Give this picture a title, or say what it shows, so that everyone knows where it leads.")
       : !card.title && (card.kind === "heading" ? "Write the heading, or remove it." : "Give every link a title.");
     if (missing) return { ok: false, message: missing, card: card.id };
   }
