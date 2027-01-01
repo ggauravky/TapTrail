@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin, type Admin } from "@/lib/admin/access";
 import { logAction } from "@/lib/admin/log";
-import { findPeople, isUserId } from "@/lib/admin/people";
+import { findOwners, findPeople, isTeamId, isUserId } from "@/lib/admin/people";
 import { refreshPages } from "@/lib/bio/cache";
 import { db } from "@/lib/db";
 import { reportError } from "@/lib/errors";
@@ -17,6 +17,7 @@ import { isLinkId } from "@/lib/links/queries";
 import { linkState } from "@/lib/links/state";
 import { isPauseName, pauses } from "@/lib/security/pauses";
 import { allowed } from "@/lib/security/rate-limit";
+import { about, lockTeam, logTeam, memberOf } from "@/lib/teams/change";
 
 export type Reply = { ok: boolean; message: string; at?: number };
 
@@ -211,6 +212,53 @@ export async function setUserBlocked(id: string, blocked: boolean): Promise<Repl
       blocked ? "User blocked. Their links no longer work." : "User unblocked. Their links work as before.",
       cached,
     );
+  });
+}
+
+/** Stops the links and keys of a team. Its members keep their own links. */
+export async function setTeamBlocked(id: string, blocked: boolean): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    const team = typeof id === "string" && isTeamId(id) && typeof blocked === "boolean" ? await db().team.findUnique({ where: { id }, select: { name: true, closedAt: true } }) : null;
+    if (!team) return no("This team no longer exists.");
+    await db().$transaction(async (tx) => {
+      const { count } = await tx.user.updateMany({ where: { id, blockedAt: blocked ? null : { not: null } }, data: { blockedAt: blocked ? new Date() : null } });
+      if (count > 0) await logAction(tx, admin, blocked ? "team.block" : "team.unblock", { id, name: team.name });
+    });
+    const links = await db().link.findMany({ where: { ownerId: id }, select: { code: true } });
+    const cached = await updateCache(links.map((link) => link.code), blocked || team.closedAt !== null);
+    return saved(blocked ? "Team blocked. Its links and keys no longer work." : team.closedAt ? "Team unblocked. It stays closed." : "Team unblocked. Its links work as before.", cached);
+  });
+}
+
+/** For a team whose owners are blocked or gone. Everyone else stays as they are. */
+export async function makeTeamOwner(id: string, userId: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    if (typeof id !== "string" || !isTeamId(id) || typeof userId !== "string" || !isUserId(userId)) return no("This person is not in the team.");
+    const email = (await findPeople([userId])).get(userId)?.email;
+    return db().$transaction(async (tx) => {
+      const team = await lockTeam(tx, id);
+      const member = team && (await memberOf(tx, id, userId));
+      if (!member || !email) return no("This person is not in the team.");
+      if (member.role !== "OWNER") {
+        await tx.teamMember.update({ where: { teamId_userId: { teamId: id, userId } }, data: { role: "OWNER" } });
+        await logTeam(tx, id, admin.id, "role", about(userId, "made an owner by TapTrail"));
+        await logAction(tx, admin, "team.owner", { id, name: `${team.name}, ${email}` });
+      }
+      return { ok: true, message: "They are an owner now." };
+    });
+  });
+}
+
+export async function revokeApiToken(id: string): Promise<Reply> {
+  return asAdmin(async (admin) => {
+    const token = typeof id === "string" && isLinkId(id) ? await db().apiToken.findUnique({ where: { id }, select: { ending: true, ownerId: true } }) : null;
+    if (!token) return no("This key no longer exists.");
+    const owner = (await findOwners([token.ownerId])).get(token.ownerId) ?? "Deleted account";
+    await db().$transaction(async (tx) => {
+      const { count } = await tx.apiToken.updateMany({ where: { id, revokedAt: null }, data: { revokedAt: new Date() } });
+      if (count > 0) await logAction(tx, admin, "token.revoke", { id, name: `${token.ending}, ${owner}` });
+    });
+    return { ok: true, message: "Key revoked. It no longer works." };
   });
 }
 

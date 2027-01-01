@@ -1,6 +1,6 @@
 import "server-only";
 import { io } from "next/cache";
-import { findPeople, matching, personFields, toPerson, type Person } from "@/lib/admin/people";
+import { findOwners, matching, personFields, toPerson, type Person } from "@/lib/admin/people";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -44,7 +44,7 @@ export type AdminLink = {
   created: string;
 };
 
-const toAdminLink = (row: LinkRow, people: Map<string, Person>, now: Date): AdminLink => ({
+const toAdminLink = (row: LinkRow, owners: Map<string, string>, now: Date): AdminLink => ({
   id: row.id,
   code: row.code,
   destination: row.destination,
@@ -53,7 +53,7 @@ const toAdminLink = (row: LinkRow, people: Map<string, Person>, now: Date): Admi
   deleted: row.deletedAt && { at: row.deletedAt.toISOString(), byOwner: row.deletedBy === row.owner.id },
   blocked: row.blockedAt !== null,
   ownerBlocked: row.owner.blockedAt !== null,
-  owner: { id: row.owner.id, email: people.get(row.owner.id)?.email ?? "Deleted account" },
+  owner: { id: row.owner.id, email: owners.get(row.owner.id) ?? "Deleted account" },
   clicks: row.totalClicks,
   created: row.createdAt.toISOString(),
 });
@@ -87,10 +87,10 @@ export async function searchLinks(query: string, only: "all" | "blocked" | "dele
     take: PAGE + 1,
     select: linkFields,
   });
-  const people = await findPeople(rows.map((row) => row.owner.id));
+  const owners = await findOwners(rows.map((row) => row.owner.id));
   const now = new Date();
   return {
-    links: rows.slice(0, PAGE).map((row) => toAdminLink(row, people, now)),
+    links: rows.slice(0, PAGE).map((row) => toAdminLink(row, owners, now)),
     next: rows.length > PAGE ? rows[PAGE - 1].id : null,
   };
 }
@@ -176,11 +176,11 @@ export async function openReports() {
       link: { select: linkFields },
     },
   });
-  const people = await findPeople(rows.map((row) => row.link.owner.id));
+  const owners = await findOwners(rows.map((row) => row.link.owner.id));
   const now = new Date();
   const cases = new Map<string, { link: AdminLink; reports: Omit<(typeof rows)[number], "link">[] }>();
   for (const { link, ...report } of rows) {
-    const found = cases.get(link.id) ?? { link: toAdminLink(link, people, now), reports: [] };
+    const found = cases.get(link.id) ?? { link: toAdminLink(link, owners, now), reports: [] };
     found.reports.push(report);
     cases.set(link.id, found);
   }

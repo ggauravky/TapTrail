@@ -39,6 +39,11 @@ const bio = await import("@/lib/bio/queries");
 const campaigns = await import("@/lib/campaigns/queries");
 const teams = await import("@/lib/teams/queries");
 const health = await import("@/lib/admin/health");
+const tokens = await import("@/lib/api/queries");
+const imports = await import("@/lib/imports/queries");
+const adminTeams = await import("@/lib/admin/teams");
+const adminApi = await import("@/lib/admin/api");
+const pageStats = await import("@/lib/bio/stats");
 
 const queries: Record<string, () => Promise<unknown>> = {
   listKeys: () => keys.listKeys(OWNER),
@@ -75,6 +80,16 @@ const queries: Record<string, () => Promise<unknown>> = {
   countCampaignLinks: () => campaigns.countCampaignLinks(OWNER, ID),
   campaignStats: () => campaigns.campaignStats(OWNER, ID, 30),
   myTeams: () => teams.myTeams(OWNER),
+  readTeam: () => teams.readTeam(OWNER, `team_${ID}`),
+  readInvite: () => teams.readInvite(OWNER, "maya@example.test", "0"),
+  searchTeams: () => adminTeams.searchTeams("", "all", ""),
+  apiOverview: () => adminApi.apiOverview(30),
+  searchTokens: () => adminApi.searchTokens("", 30, ""),
+  listTokens: () => tokens.listTokens(OWNER),
+  readProgress: () => imports.readProgress(OWNER, ID),
+  recentImports: () => imports.recentImports(OWNER),
+  bioStats: () => pageStats.bioStats(OWNER, 30),
+  readSources: () => stats.readSources({ linkId: ID }, 30),
   getHealth: () => health.getHealth(),
   getAssistantOverview: () => assistants.getAssistantOverview(30),
   listAssistantUsers: () => assistants.listAssistantUsers(30, "", 1),
@@ -103,10 +118,12 @@ describe("queries of pages", () => {
 
   it("checks every query, so a new one has to be added here", () => {
     // These work on data that is already loaded.
-    const plain = ["isLinkId", "toItem", "toChoice"];
+    const plain = ["isLinkId", "toItem", "toChoice", "sameDesign", "currentDesigns", "withPictures", "countryName"];
     // Only server actions call these, after a press.
-    plain.push("matchingIds", "matchingCodes", "findOwnLinks");
-    const all = [keys, links, posters, qr, stats, admin, overview, health, assistants, adminPages, bio, campaigns, teams].flatMap((module) =>
+    // Runs only after readProgress() has found the upload.
+    plain.push("importProblems");
+    plain.push("matchingIds", "matchingCodes", "findOwnLinks", "editorLinks");
+    const all = [keys, links, posters, qr, stats, admin, overview, health, assistants, adminPages, bio, campaigns, teams, adminTeams, adminApi, tokens, imports, pageStats].flatMap((module) =>
       Object.entries(module).flatMap(([name, value]) => (typeof value === "function" ? [name] : [])),
     );
     expect(all.filter((name) => !plain.includes(name)).toSorted()).toEqual(Object.keys(queries).toSorted());

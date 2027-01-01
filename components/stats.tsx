@@ -131,12 +131,12 @@ export function ChartPanel({
           </summary>
           <div className="mt-2 max-h-80 overflow-auto rounded-lg border">
             <table className="w-full text-left tabular-nums">
-              <caption className="sr-only">{kind === "calls" ? "Calls" : kind === "total" ? "Clicks" : "Clicks and daily unique visitors"}</caption>
+              <caption className="sr-only">{kind === "calls" ? "Calls" : kind === "requests" ? "Requests" : kind === "total" ? "Clicks" : "Clicks and daily unique visitors"}</caption>
               <thead className="sticky top-0 bg-muted text-sm">
                 <tr>
                   <th scope="col" className="px-4 py-2 font-semibold">Day</th>
-                  <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Calls" : "Clicks"}</th>
-                  {kind === "total" ? null : <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Worked" : "Daily unique visitors"}</th>}
+                  <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Calls" : kind === "requests" ? "Requests" : "Clicks"}</th>
+                  {kind === "total" || kind === "requests" ? null : <th scope="col" className="px-4 py-2 text-right font-semibold">{kind === "calls" ? "Worked" : "Daily unique visitors"}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -144,7 +144,7 @@ export function ChartPanel({
                   <tr key={day.day} className="border-t">
                     <th scope="row" className="px-4 py-2 font-normal">{dayName.format(new Date(day.day))}</th>
                     <td className="px-4 py-2 text-right">{number.format(day.clicks)}</td>
-                    {kind === "total" ? null : <td className="px-4 py-2 text-right">{number.format(day.visitors)}</td>}
+                    {kind === "total" || kind === "requests" ? null : <td className="px-4 py-2 text-right">{number.format(day.visitors)}</td>}
                   </tr>
                 ))}
               </tbody>

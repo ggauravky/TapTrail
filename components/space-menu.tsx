@@ -50,6 +50,7 @@ export function SpaceMenu({ shown, teams }: { shown: string; teams: { id: string
   return (
     <Menu>
       <MenuTrigger
+        data-slot="space-menu"
         aria-label={`You see: ${name}. Switch`}
         aria-busy={pending}
         className="flex h-10 max-w-40 min-w-0 shrink cursor-pointer items-center gap-1.5 rounded-full border bg-card px-3 text-[0.9375rem] font-medium outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60 max-sm:max-w-28 max-sm:px-2.5"

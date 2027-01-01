@@ -1,27 +1,12 @@
 import "server-only";
 import { z } from "zod";
+import { problems, type Problem } from "@/lib/api/problems";
 import type { FormState } from "@/lib/links/actions";
 import { BLOCKED_TEAM, BLOCKED_USER, DELETED_USER, OFFLINE, TAKEN, TOO_FAST } from "@/lib/links/create";
 import { PAUSED } from "@/lib/security/pauses";
 import { DENIED } from "@/lib/teams/space";
 
-/** Every kind of problem, with its status. The OpenAPI file lists the same. */
-export const problems = {
-  bad_request: 400,
-  unauthorized: 401,
-  forbidden: 403,
-  not_found: 404,
-  name_taken: 409,
-  request_running: 409,
-  too_large: 413,
-  invalid: 422,
-  confirm_on_website: 422,
-  key_reused: 422,
-  too_many_requests: 429,
-  server_error: 500,
-  unavailable: 503,
-} as const;
-export type Problem = keyof typeof problems;
+export { problems, type Problem };
 
 /** What a handler sends back. The gate turns it into a Response, and may keep it for a repeat. */
 export type Answer = { status: number; body: unknown; headers?: Record<string, string> };

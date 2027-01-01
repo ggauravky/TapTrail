@@ -74,6 +74,14 @@ Already written into the page: what is stored, what visitors see, that earlier n
 - There is no end date for earlier photos and names, see [the open decision](#you-have-to-decide).
 - When someone deletes their account, the page goes offline at once. Its texts, photo and name are kept.
 
+## API, CSV uploads and teams
+
+Already written into the page: what is stored for API keys, uploads, teams and invites, who sees names and addresses, and what admins see. Still open:
+
+- The address of an invited person is stored without their agreement, and has no end date. Decide how long to keep invites that nobody accepted.
+- Stored answers for an "Idempotency-Key" and the rows of uploaded files have no end date.
+- When someone deletes their account, invites that were sent to their address keep it. The page says so.
+
 ## Coming in later phases
 
 Not built yet. Add each point when its phase goes live, not before.

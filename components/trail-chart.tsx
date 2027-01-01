@@ -21,8 +21,8 @@ const swatch = " h-3 w-1.5 rounded-[2px]";
  * Each bar is a day (or week): visitors in the strong colour, their repeat
  * clicks above it. Quiet days leave a dot, so one click still reads as a trail.
  */
-/** What the two parts of a bar stand for: visitors and repeat clicks, calls of assistants that worked or did not, or clicks alone. */
-export type ChartKind = "clicks" | "calls" | "total";
+/** What the two parts of a bar stand for: visitors and repeat clicks, calls of assistants that worked or did not, or clicks or requests alone. */
+export type ChartKind = "clicks" | "calls" | "total" | "requests";
 
 export function TrailChart({ series, className, kind = "clicks" }: { series: Day[]; className?: string; kind?: ChartKind }) {
   const [active, setActive] = useState<number | null>(null);
@@ -41,9 +41,9 @@ export function TrailChart({ series, className, kind = "clicks" }: { series: Day
       <figcaption className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted-foreground">
         <span className="flex items-center gap-2">
           <span aria-hidden="true" className={cn(swatch, "bg-trail")} />
-          {kind === "total" ? "Clicks" : kind === "calls" ? "Worked" : weekly ? "Daily unique visitors, added up" : "Unique visitors"}
+          {kind === "total" ? "Clicks" : kind === "requests" ? "Requests" : kind === "calls" ? "Worked" : weekly ? "Daily unique visitors, added up" : "Unique visitors"}
         </span>
-        {kind === "total" ? null : (
+        {kind === "total" || kind === "requests" ? null : (
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className={cn(swatch, "bg-trail-soft")} />
             {kind === "calls" ? "Not done" : "Repeat clicks"}

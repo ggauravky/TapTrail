@@ -14,7 +14,11 @@ TapTrail is a free URL shortener with QR codes and click analytics. Shorten an a
 - **Changeable after sharing.** Point a link somewhere new or turn it off. The short address stays the same.
 - **QR codes** for every link, with your own colours, shapes and logo, as PNG, SVG or a PDF in real print size. Every code is read back before you can download it. Styles and a brand kit can be saved. Scans are counted apart from other clicks.
 - **Image links.** Upload a picture and share it with a short link, with the same passwords, end dates and statistics. See [Image links](#image-links).
-- **Bio page** at `/@name` with a photo, a short text and up to 30 links. Clicks on it count as “Bio page”. See [Bio pages](#bio-pages).
+- **Bio page** at `/@name`, built from cards on a snapping grid, with templates, a live preview and a draft that visitors see only after “Publish”. See [Bio pages](#bio-pages).
+- **Campaigns** group links, add up their clicks and compare them.
+- **Teams** with owners, editors and viewers, and invites that only the invited Google account can accept. See [Teams](#teams).
+- **Public API** at `/api/v1`, with read and write keys, idempotency keys and an OpenAPI file. See [Public API](#public-api).
+- **CSV upload** of up to 500 links, with a preview of every problem and a result file.
 - **Expiry dates and click limits.** A link can stop at a set time or after a set number of clicks. The limit holds even when many people arrive at once.
 - **Passwords.** Visitors enter one before the link opens. Only a salted scrypt hash is stored, and wrong tries are limited.
 - **Campaign tags and tagged copies.** Build UTM addresses, and share a separate copy on WhatsApp, on Instagram or in a resume to see which one brings clicks.
@@ -41,6 +45,10 @@ All screenshots use sample data.
 - [Make short links with your AI assistant: MCP setup](https://usetaptrail.vercel.app/docs/mcp), with a guide for each app
 - [Example prompts for short links](https://usetaptrail.vercel.app/docs/prompts)
 - [Make a bio page for your links](https://usetaptrail.vercel.app/docs/bio-page)
+- [Group links into campaigns](https://usetaptrail.vercel.app/docs/campaigns)
+- [Make many short links from a CSV file](https://usetaptrail.vercel.app/docs/csv-upload)
+- [Share links with a team](https://usetaptrail.vercel.app/docs/teams)
+- [Use the API](https://usetaptrail.vercel.app/docs/api)
 - [How to track QR code scans on posters](https://usetaptrail.vercel.app/docs/track-qr-code-scans)
 - [How to change a QR code link after printing](https://usetaptrail.vercel.app/docs/change-qr-code-link)
 - [Password-protected and expiring links](https://usetaptrail.vercel.app/docs/password-and-expiring-links)
@@ -160,6 +168,21 @@ Each account has one page at `/@name`, made under **Bio page** in the dashboard.
 - Two tabs cannot overwrite each other: the older one is told to reload.
 - Nothing is erased. Removed links, earlier names and earlier photos stay in the database. Up to 30 photos for each page.
 - Admins find the pages under **Pages**. They can disable one, and erase a photo if it is illegal or harmful. Changes to all pages can be paused under **Security**.
+
+## Teams
+
+- A team has a row in `User` with the same ID, so links, campaigns and styles belong to it as they belong to a person. [space.ts](lib/teams/space.ts) is the one place that says whose data a request works with and what the person may do there.
+- The cookie `space` holds only which team someone chose. Every request asks the database again, and every write asks once more inside its transaction with `hold()`.
+- Every change of members begins with `lockTeam()` in [change.ts](lib/teams/change.ts). It waits for writes that have begun, so two owners cannot both be the last to leave.
+- Invite links work once, for 7 days. Only their SHA-256 hash is stored. TapTrail sends no email.
+- Bio pages, passkeys and AI assistants stay personal.
+
+## Public API
+
+- [gate.ts](lib/api/gate.ts) does the same steps for every request: pause switch, key, limits, permission, idempotency key, then the work. Links are made and changed by the same code as on the website.
+- Keys begin with `ttapi_`. Keys of AI assistants do not work here, and these do not work for assistants.
+- [openapi.ts](lib/api/openapi.ts) is served at `/api/v1/openapi.json`. A test compares it with the routes.
+- There are no CORS headers, so a key never belongs in a web page.
 
 ## Unsafe addresses
 

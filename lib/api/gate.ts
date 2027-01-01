@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { fail, type Answer } from "@/lib/api/answers";
 import { findToken, type Token } from "@/lib/api/caller";
@@ -80,7 +81,10 @@ function remember(token: Token, failed: boolean) {
   });
 }
 
-/** One address of the API. `need` is what its key must be allowed to do. */
+/**
+ * One address of the API. `need` is what its key must be allowed to do. Next.js types
+ * `params` as always there, but gives none to an address without a part in brackets.
+ */
 export function endpoint<Params = Record<string, never>>(need: "read" | "write", handle: Handle<Params>) {
   return async (request: Request, context: { params: Promise<Params> }): Promise<Response> => {
     let token: Token | undefined;
@@ -91,10 +95,12 @@ export function endpoint<Params = Record<string, never>>(need: "read" | "write",
       token = found;
       const { headers, refused } = await count(token);
       limits = headers;
-      const answer = refused ?? (await answerFor(request, token, need, (call) => context.params.then((params) => handle(call, params))));
+      const answer = refused ?? (await answerFor(request, token, need, async (call) => handle(call, (await context.params) ?? ({} as Params))));
       remember(token, answer.status >= 400);
       return send(answer, limits);
     } catch (error) {
+      // While it builds the site, Next.js tries every GET and stops it with an error of its own.
+      unstable_rethrow(error);
       if (token) remember(token, true);
       await reportError("API", error);
       return send(fail("server_error", "Something went wrong at TapTrail. Try again in a moment."), limits);

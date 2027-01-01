@@ -41,7 +41,8 @@ const request = (method: string, path: string, { key = keys.maya, json, headers 
     headers: { ...(key && { authorization: `Bearer ${key}` }), ...(json !== undefined && { "content-type": "application/json" }), "x-real-ip": "203.0.113.73", ...headers },
     body: body ?? (json === undefined ? undefined : JSON.stringify(json)),
   });
-const none = { params: Promise.resolve({}) };
+/** What Next.js really passes to an address without a part in brackets. */
+const none = { params: undefined } as unknown as { params: Promise<Record<string, never>> };
 const at = (id: string) => ({ params: Promise.resolve({ id }) });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- answers of many shapes
 const open = async (reply: Response) => ({ status: reply.status, body: (reply.status === 204 ? null : await reply.json()) as any, headers: reply.headers });

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { DocsPage } from "@/components/docs-page";
 import { Section } from "@/components/text-page";
+import { CARDS_MAX } from "@/lib/bio/design";
 import { ABOUT_MAX, ITEMS_MAX } from "@/lib/bio/limits";
+import { templates } from "@/lib/bio/templates";
 import { pageMetadata, pages } from "@/lib/pages";
 
 export const metadata: Metadata = pageMetadata(pages.bio);
@@ -16,18 +18,39 @@ export default function BioPageGuide() {
 
       <Section title="Make your page">
         <ol>
-          <li>Open “Bio page” in your dashboard and choose a name.</li>
-          <li>Add a photo, your name and up to {ABOUT_MAX} characters about you. All three are optional.</li>
-          <li>Press “Add a link” and choose one of your short links, or enter a new address. You can add up to {ITEMS_MAX}.</li>
-          <li>Look at the preview, then press “Publish”.</li>
+          <li>Open “Bio page” in your dashboard. A short guide asks for a name, a template and your first links.</li>
+          <li>Add a photo and up to {ABOUT_MAX} characters about you. Both are optional.</li>
+          <li>Add cards until the page looks right. Your draft is saved while you work.</li>
+          <li>Press “Publish”. Only then do visitors see your changes.</li>
         </ol>
         <p>Until you publish it, only you can see the page. “Take offline” hides it again, and its address then says that the page is not here.</p>
       </Section>
 
-      <Section title="Order, hide and remove links">
+      <Section title="Cards">
         <p>
-          Drag a link by the dots on its left, or use the arrows below it. “Hide” keeps a link in your list but not on the
-          page. “Remove” takes it off the page, and the short link itself goes on working.
+          A page holds up to {CARDS_MAX} cards with {ITEMS_MAX} different links. There are cards for links, featured links, social
+          profiles, headings, texts and pictures, in three sizes. TapTrail knows many sites, such as Instagram, GitHub and
+          YouTube, and puts a fitting icon on the card. You can choose another icon or upload your own logo.
+        </p>
+        <p>
+          Cards snap into a grid, so they never lie on top of each other. Drag a card to move it. On a phone, press and hold
+          first. With a keyboard, or if dragging is hard for you, use the buttons to move it up and down.
+        </p>
+        <p>“Hide” keeps a card for later without showing it. Removing a card never deletes the short link behind it.</p>
+      </Section>
+
+      <Section title="Templates and design">
+        <p>
+          Choose one of {templates.length} templates and look at it before you apply it. A template changes the look and never your
+          links, and “Undo” brings the old look back. After that, change colours, font, background, corners, spacing, shadows and
+          buttons, for light and for dark. TapTrail warns you when a text is hard to read on its background.
+        </p>
+      </Section>
+
+      <Section title="Work in two tabs, or without a connection">
+        <p>
+          If the connection is lost, the editor keeps your changes and saves them when it is back. If the page was changed in
+          another tab or on another device, TapTrail asks which version to keep, and never overwrites one in silence.
         </p>
       </Section>
 
