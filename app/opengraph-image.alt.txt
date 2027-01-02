@@ -1,1 +1,1 @@
-TapTrail: short links, just by asking your AI. A URL shortener with QR codes and click analytics, with a picture of its dashboard.
+TapTrail: one link for everything. Short links, QR codes, pages, API and MCP. Around it are a click chart, an AI app connected over MCP, a QR code, a page, an API key and a password-protected link.

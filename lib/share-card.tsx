@@ -5,9 +5,9 @@ const SIZE = { width: 1200, height: 630 };
 const svg = (inside: string, width: number, height: number, box = `0 0 ${width} ${height}`) =>
   `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${box}">${inside}</svg>`)}`;
 
-/** Thin squared lines, as behind the first part of the landing page. */
-const lines = svg(
-  '<defs><pattern id="g" width="70" height="70" patternUnits="userSpaceOnUse"><path d="M70 0H0V70" fill="none" stroke="#ececec" stroke-width="2"/></pattern></defs><rect width="1200" height="630" fill="url(#g)"/>',
+/** Dots, as behind the first part of the landing page. */
+const dots = svg(
+  '<defs><pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.5" fill="#d3d5c9"/></pattern></defs><rect width="1200" height="630" fill="url(#g)"/>',
   1200,
   630,
 );
@@ -24,12 +24,12 @@ export function shareCard({ kind, title, art }: { kind: string; title: string; a
           width: "100%",
           height: "100%",
           padding: "66px 74px 72px",
-          background: "#ffffff",
+          background: "#f8f8f3",
           color: "#171717",
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={lines} alt="" width={1200} height={630} style={{ position: "absolute", left: 0, top: 0 }} />
+        <img src={dots} alt="" width={1200} height={630} style={{ position: "absolute", left: 0, top: 0 }} />
         {art ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -49,7 +49,25 @@ export function shareCard({ kind, title, art }: { kind: string; title: string; a
           {site.name}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: art ? 18 : 28 }}>
-          <div style={{ fontSize: 34, color: "#14704b" }}>{kind}</div>
+          {/* A highlighted label with the two bars of the logo, like the changing word on the landing page. */}
+          <div
+            style={{
+              display: "flex",
+              position: "relative",
+              alignSelf: "flex-start",
+              padding: "8px 22px 10px",
+              border: "4px solid #14704b",
+              borderRadius: 16,
+              background: "#e6f3ec",
+              color: "#14704b",
+              fontSize: 36,
+              transform: "rotate(-1.5deg)",
+            }}
+          >
+            {kind}
+            <div style={{ position: "absolute", left: -18, bottom: -12, width: 9, height: 24, borderRadius: 3, background: "#f2b705" }} />
+            <div style={{ position: "absolute", right: -18, top: -12, width: 9, height: 24, borderRadius: 3, background: "#f2b705" }} />
+          </div>
           <div style={{ fontSize: art ? 72 : 84, lineHeight: 1.05, letterSpacing: "-0.04em", maxWidth: 1020 }}>{title}</div>
         </div>
       </div>

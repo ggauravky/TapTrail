@@ -1,8 +1,8 @@
 /** Facts about the site that pages, icons and share cards all use. */
 export const site = {
   name: "TapTrail",
-  title: "TapTrail: free URL shortener with QR codes and click analytics",
+  title: "TapTrail: free URL shortener, QR codes and link in bio page",
   description:
-    "TapTrail is a free URL shortener with QR codes and click analytics. Make, find and check short links on the website, or just ask your AI assistant.",
+    "One link for your menu, shop or portfolio. Shorten it, print its QR code, count the clicks and add it to your page. Works with AI apps over MCP, and has an API.",
   repo: "https://github.com/ggauravky/TapTrail",
 } as const;

@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scrub, scrubText } from "@/lib/sentry/scrub";
+
+describe("when Sentry gets anything", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each([
+    ["production", "https://key@sentry.example/1", true],
+    ["development", "https://key@sentry.example/1", false],
+    ["production", "", false],
+  ])("in %s with the address \"%s\": %s", async (mode, dsn, enabled) => {
+    vi.resetModules();
+    vi.stubEnv("NODE_ENV", mode);
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", dsn);
+    const { sentryOptions } = await import("@/lib/sentry/options");
+    expect(sentryOptions.enabled).toBe(enabled);
+  });
+});
 
 describe("what Sentry gets", () => {
   it("has no email addresses", () => {

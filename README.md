@@ -96,7 +96,7 @@ You need Node.js 24 or newer and free accounts with Google Cloud, Neon, Upstash 
    | `VISITOR_HASH_SECRET` | Any random text of 32 characters or more |
    | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. The codes from Google Search Console and Bing Webmaster Tools that prove the site is yours. Set them in Vercel, then deploy again |
    | `CRON_SECRET` | Only in Vercel. Any random text of 32 characters or more, see [Daily check](#daily-check) |
-   | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent |
+   | `NEXT_PUBLIC_SENTRY_DSN` | Optional. Sentry: project settings, Client Keys. Without it nothing is sent, and `npm run dev` never sends anything |
    | `SENTRY_AUTH_TOKEN` | Optional, only in Vercel. Uploads source maps, so errors point to the real code |
    | `ADMIN_EMAILS` | Addresses of the admins, separated by commas. Empty means nobody is an admin |
 
@@ -278,5 +278,5 @@ WHERE l."totalClicks" <> coalesce(d."clicks", 0) OR l."totalClicks" <> coalesce(
 - `lib/clicks/record.ts` saves a click and its counters in one SQL statement. If that fails it tries again. Each visit has a random ID that can be saved only once, so a second try or a button pressed twice never counts double.
 - A browser that loads a link ahead of time gets a `503` instead of the address. It then asks again when the link is really opened, and that visit is counted.
 - `app/api/export/route.ts` streams CSV files. Cells that a spreadsheet would run as a formula are turned into plain text.
-- `lib/sentry/options.ts` sets up error reporting for server and browser. In the browser it loads a few seconds after the page, or at once when something fails, so it does not hold up the first taps. It turns off everything Sentry collects about people, and `lib/sentry/scrub.ts` takes email addresses, IP addresses and query strings out of the rest. In production, one request in ten is traced.
+- `lib/sentry/options.ts` sets up error reporting for server and browser. In the browser it loads a few seconds after the page, or at once when something fails, so it does not hold up the first taps. It turns off everything Sentry collects about people, and `lib/sentry/scrub.ts` takes email addresses, IP addresses and query strings out of the rest. It sends nothing from `npm run dev`. In production, one request in ten is traced.
 - Unique visitors are counted with a keyed hash of link, day, IP address and browser. It changes every day, and the IP address itself is never stored.
